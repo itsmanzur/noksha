@@ -51,7 +51,8 @@ Privacy policy: https://www.whatsapp.com/legal/privacy-policy
 = bKash =
 
 With bKash merchant credentials set, the site gets an access token and searches the transaction ID a buyer entered (tokenized.pay.bka.sh, or tokenized.sandbox.bka.sh in sandbox mode) to confirm the payment. Sent: the transaction ID and the merchant credentials.
-Terms and privacy policy: https://www.bkash.com/en
+Terms: https://www.bkash.com/en/page/terms-and-conditions
+Privacy policy: https://www.bkash.com/en/page/privacy-notice
 
 = Nagad =
 
@@ -80,12 +81,14 @@ Privacy policy: https://pathao.com/privacy/
 = RedX =
 
 With a RedX API token set, booking a parcel sends the order number, recipient name, phone, address, area, cash to collect and parcel details to openapi.redx.com.bd (or sandbox.redx.com.bd in sandbox mode).
-Terms and privacy policy: https://redx.com.bd/privacy-policy/
+Terms: https://redx.com.bd/terms-n-conditions/
+Privacy policy: https://redx.com.bd/privacy-policy/
 
 = BulkSMSBD =
 
 With a BulkSMSBD API key and sender ID set, the site sends order SMS (placed, confirmed, shipped, delivered, cancelled) and test messages through bulksmsbd.net. Sent: the buyer's phone number and the message text, which can include their name, order number, amount and a courier tracking link.
 Service website: https://bulksmsbd.net
+Terms (shown on the sign-up page; no separate privacy policy is published): https://bulksmsbd.net/v2/register/rindex#/register
 
 == Installation ==
 
