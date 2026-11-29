@@ -1,0 +1,60 @@
+<?php
+/**
+ * Suggested privacy-policy text for Settings > Privacy.
+ *
+ * @package Noksha
+ */
+
+namespace Noksha\Admin;
+
+final class Privacy {
+    public function register(): void {
+        add_action('admin_init', [$this, 'add_policy_content']);
+    }
+
+    public function add_policy_content(): void {
+        if (!function_exists('wp_add_privacy_policy_content')) {
+            return;
+        }
+        wp_add_privacy_policy_content('Noksha', wp_kses_post(wpautop($this->content(), false)));
+    }
+
+    private function content(): string {
+        $sections = [
+            [
+                __('What we collect when you order', 'noksha'),
+                __('When you place an order on one of our landing pages we store your name, phone number, email address (if given), delivery address with division, district and upazila, the products and amounts ordered, the payment method and any payment transaction ID you enter.', 'noksha'),
+            ],
+            [
+                __('Technical and marketing data', 'noksha'),
+                __('With each order we also store your IP address and browser user agent, plus campaign details from the page address or cookies (UTM tags, fbclid, gclid, ttclid and the Meta _fbp and _fbc cookies). We use these to stop fraudulent or repeated orders and to measure which advertising works.', 'noksha'),
+            ],
+            [
+                __('Unfinished orders', 'noksha'),
+                __('If you type your name and phone number into the order form but do not finish, we may keep them as an incomplete order so our team can call you about it.', 'noksha'),
+            ],
+            [
+                __('Data kept in your browser', 'noksha'),
+                __('The landing page saves a random visit ID in your browser storage (localStorage) and the campaign details of your visit in session storage. They are used to count page views and checkouts and do not identify you by themselves.', 'noksha'),
+            ],
+            [
+                __('Who we share it with', 'noksha'),
+                __('Only the services we have switched on receive data, and only what they need: bKash receives the order amount and transaction details; SSLCommerz receives the order amount and your name, phone, email and address; the courier service (Steadfast, Pathao, RedX) receives your name, phone, address and the cash to collect; the SMS provider (BulkSMSBD) receives your phone number and the message text; Meta (Facebook) may receive your phone, email, name, district and division in hashed form, together with your IP address, browser user agent and Meta cookie IDs, to measure ad results. Each service handles the data under its own privacy policy.', 'noksha'),
+            ],
+            [
+                __('Fraud prevention', 'noksha'),
+                __('Phone numbers linked to fake or abusive orders may be added to a block list so further orders from them can be refused.', 'noksha'),
+            ],
+            [
+                __('How long we keep it', 'noksha'),
+                __('[Edit this: state how long you keep orders, incomplete orders and block-list entries, for example for as long as needed for accounting and delivery disputes.] You can ask us to see or delete the data we hold about you.', 'noksha'),
+            ],
+        ];
+
+        $html = '<p class="privacy-policy-tutorial">' . esc_html__('Noksha stores order and lead data in its own database tables. Adjust the text below to match the services you have turned on, then copy it into your privacy policy.', 'noksha') . '</p>';
+        foreach ($sections as $section) {
+            $html .= '<h3>' . esc_html($section[0]) . '</h3><p><strong class="privacy-policy-tutorial">' . esc_html__('Suggested text:', 'noksha') . ' </strong>' . esc_html($section[1]) . '</p>';
+        }
+        return $html;
+    }
+}
