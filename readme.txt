@@ -99,6 +99,7 @@ Terms (shown on the sign-up page; no separate privacy policy is published): http
 == Changelog ==
 
 = Unreleased =
+* CSS and JavaScript for HTML blocks: each HTML section has its own CSS and JavaScript boxes, and Page settings > More has page-wide custom code. CSS goes in the page head (and shows in the editor preview); scripts run at the end of the live page, one tag per block, not in the editor preview. As in WordPress, only users who may post unfiltered HTML can add or change scripts; others' saves keep them as they are. Backslashes in saved HTML and scripts are now kept.
 * Page settings in four tabs (Product & price, Delivery, Order form, More); rarely used settings are folded away and open by themselves when in use. Plainer names.
 * After publishing, the page address is shown to copy or open. The copy button also works on sites without https.
 * Home checklist: make a page, choose how buyers pay, place a test order, share the page.

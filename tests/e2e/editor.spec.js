@@ -335,6 +335,54 @@ test.describe('editor: WooCommerce product', () => {
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
 
+  test('an HTML block with its own CSS and JavaScript', async ({ page }, testInfo) => {
+    // Edits, publishes and opens the live page: slower than the others.
+    test.setTimeout(120000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(`${fixture.adminUrl}#/pages/${fixture.manyEditId}`);
+    await page.getByRole('button', { name: 'Add section' }).click({ timeout: 30000 });
+    await page.getByRole('dialog').getByText('Custom HTML', { exact: true }).click();
+    await page.getByLabel('HTML code').fill('<div class="e2e-code-box">Code box</div>');
+    await page.getByLabel('CSS', { exact: true }).fill('.e2e-code-box { color: rgb(255, 0, 0); }');
+    await page.getByLabel('JavaScript', { exact: true }).fill("document.querySelector('.e2e-code-box').setAttribute('data-ran', String('a1b2'.replace(/\\D/g, '')));");
+    await page.screenshot({ path: testInfo.outputPath('code-editor.png'), fullPage: true });
+
+    // The preview shows the CSS, and runs no script.
+    const frame = page.frameLocator('iframe.nk-editor-iframe');
+    const previewBox = frame.locator('.e2e-code-box');
+    await expect(previewBox).toHaveCSS('color', 'rgb(255, 0, 0)', { timeout: 20000 });
+    await expect(previewBox).not.toHaveAttribute('data-ran', /.*/);
+
+    // Save live, then open the page itself.
+    // A draft needs Publish. A live page that autosaved has nothing left to update.
+    const publish = page.getByRole('button', { name: /^(Publish|Update page)$/ }).first();
+    if (await publish.isEnabled()) {
+      await publish.click();
+    }
+    // A draft shows the look-over first (sample text); a live page saves at once.
+    const anyway = page.getByRole('button', { name: 'Publish anyway' });
+    // Wait until the saved page is live and holds the block.
+    const read = async () => {
+      if (await anyway.isVisible()) {
+        await anyway.click();
+      }
+      return readLink();
+    };
+    const readLink = () => page.evaluate(async (id) => {
+      const res = await fetch(window.nokshaBoot.root + 'pages/' + id, { credentials: 'same-origin', headers: { 'X-WP-Nonce': window.nokshaBoot.nonce } });
+      const data = await res.json();
+      return data.status === 'publish' && data.sections.some((s) => s.type === 'html' && s.props.js) ? data.link : '';
+    }, fixture.manyEditId);
+    await expect.poll(read, { timeout: 30000 }).not.toBe('');
+    await page.goto(await readLink());
+    const box = page.locator('.e2e-code-box');
+    await expect(box).toHaveCSS('color', 'rgb(255, 0, 0)');
+    // The script ran, with its backslash intact (\D keeps only digits).
+    await expect(box).toHaveAttribute('data-ran', '12');
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
   test('shared blocks', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));

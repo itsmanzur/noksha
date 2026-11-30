@@ -99,6 +99,7 @@ final class Repository {
             'tokens' => $doc['tokens'],
             'seo' => $doc['seo'],
             'ab' => $doc['ab'],
+            'code' => $doc['code'],
         ]);
         if (is_wp_error($saved)) {
             wp_delete_post($new_id, true);
@@ -145,6 +146,7 @@ final class Repository {
             'tokens' => $doc['tokens'],
             'seo' => $doc['seo'],
             'ab' => $doc['ab'],
+            'code' => $doc['code'],
             // The same page in the other language, if linked.
             'translation' => Translation::of($id),
         ];
@@ -160,6 +162,7 @@ final class Repository {
         $tokens = get_post_meta($id, '_noksha_tokens', true);
         $seo = get_post_meta($id, '_noksha_seo', true);
         $ab = get_post_meta($id, '_noksha_ab', true);
+        $code = get_post_meta($id, '_noksha_code', true);
         $doc = Sanitizer::document([
             'language' => is_string($language) ? $language : 'en',
             'motion' => is_string($motion) ? $motion : 'simple',
@@ -169,6 +172,7 @@ final class Repository {
             'tokens' => is_array($tokens) ? $tokens : null,
             'seo' => is_array($seo) ? $seo : [],
             'ab' => is_array($ab) ? $ab : [],
+            'code' => is_array($code) ? $code : [],
         ], null, true);
         // WooCommerce offers read name, price, image and stock live.
         $doc['offer'] = WcProduct::apply($doc['offer']);
@@ -182,11 +186,18 @@ final class Repository {
         unset(self::$payload_cache[$id]);
         update_post_meta($id, '_noksha_language', $doc['language']);
         update_post_meta($id, '_noksha_motion', $doc['motion'] ?? 'simple');
-        update_post_meta($id, '_noksha_sections', $doc['sections']);
+        // wp_slash: post meta strips one level of backslashes, and scripts and HTML need theirs.
+        update_post_meta($id, '_noksha_sections', wp_slash($doc['sections']));
         update_post_meta($id, '_noksha_checkout', $doc['checkout']);
         update_post_meta($id, '_noksha_offer', $doc['offer']);
         update_post_meta($id, '_noksha_seo', $doc['seo'] ?? Sanitizer::seo([]));
-        update_post_meta($id, '_noksha_ab', $doc['ab'] ?? Sanitizer::ab([]));
+        update_post_meta($id, '_noksha_ab', wp_slash($doc['ab'] ?? Sanitizer::ab([])));
+        $code = $doc['code'] ?? ['css' => '', 'js' => ''];
+        if ($code['css'] === '' && $code['js'] === '') {
+            delete_post_meta($id, '_noksha_code');
+        } else {
+            update_post_meta($id, '_noksha_code', wp_slash($code));
+        }
         if (is_array($doc['tokens'])) {
             update_post_meta($id, '_noksha_tokens', $doc['tokens']);
         } else {

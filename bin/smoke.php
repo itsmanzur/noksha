@@ -1371,6 +1371,65 @@ if (Noksha\Catalog\WcProduct::active()) {
         }
     }
 
+    // ---- The seller's own CSS and JavaScript ----
+    $cc_admin = (int) (get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0] ?? 0);
+    $cc_user_before = get_current_user_id();
+    wp_set_current_user($cc_admin);
+    $cc_page = Pages::create('blank', 'en', 'Smoke custom code');
+    $cc_doc = Pages::payload($cc_page);
+    $cc_script = "var n = '12a'.replace(/\\D+/g, ''); document.body.setAttribute('data-cc', n); // </script><b>x</b>";
+    $cc_sections = $cc_doc['sections'];
+    $cc_sections[] = ['id' => 's_cchtml1', 'type' => 'html', 'props' => ['html' => '<div class="cc-box">Hi</div>', 'css' => '.cc-box{color:red}</style><script>alert(1)</script>', 'js' => $cc_script]];
+    $cc_sections[] = ['id' => 's_cchide1', 'type' => 'html', 'hidden' => true, 'props' => ['html' => '<p>off</p>', 'css' => '.cc-hidden{}', 'js' => 'window.ccHidden=1;']];
+    Pages::update($cc_page, ['status' => 'publish', 'sections' => $cc_sections, 'code' => ['css' => 'body{--cc:1}', 'js' => 'window.ccPage = "a\\b";']]);
+    Pages::forget_cached($cc_page);
+    $cc = Pages::payload($cc_page);
+    $cc_block = array_values(array_filter($cc['sections'], static fn($s) => $s['id'] === 's_cchtml1'))[0] ?? null;
+    check(is_array($cc_block) && $cc_block['props']['js'] === $cc_script, 'a block keeps its JavaScript, backslashes included');
+    check($cc['code']['js'] === 'window.ccPage = "a\\b";' && $cc['code']['css'] === 'body{--cc:1}', 'the page keeps its own CSS and JavaScript');
+    check(!str_contains($cc_block['props']['css'], '<') && str_contains($cc_block['props']['css'], '.cc-box{color:red}'), 'CSS cannot open or close tags');
+    $cc_code = Renderer::custom_code($cc);
+    check(count($cc_code['js']) === 2 && $cc_code['js'][0] === $cc['code']['js'] && !str_contains($cc_code['css'], 'cc-hidden'), 'page code first, then each shown block; hidden blocks add nothing');
+    $cc_live = Renderer::document($cc, false);
+    check(str_contains($cc_live, '<style id="noksha-custom-css">body{--cc:1}') && str_contains($cc_live, '<\/script><b>x</b></script>'), 'the live page has the CSS and the scripts, which cannot end early');
+    $cc_preview = Renderer::document($cc, true);
+    check(str_contains($cc_preview, 'cc-box{color:red}') && !str_contains($cc_preview, 'data-cc'), 'the editor preview shows the CSS but runs no scripts');
+
+    // Someone who may not post unfiltered HTML: scripts stay as they were.
+    $cc_mgr = wp_insert_user(['user_login' => 'nk_cc_mgr_' . wp_generate_password(4, false, false), 'user_pass' => wp_generate_password(), 'role' => 'noksha_manager']);
+    wp_set_current_user((int) $cc_mgr);
+    check(!Noksha\Pages\Sanitizer::can_script(), 'a shop manager may not add scripts');
+    $cc_edit = $cc['sections'];
+    foreach ($cc_edit as $i => $s) {
+        if ($s['id'] === 's_cchtml1') {
+            $cc_edit[$i]['props']['js'] = 'stealCookies();';
+            $cc_edit[$i]['props']['css'] = '.cc-box{color:blue}';
+        }
+    }
+    $cc_edit[] = ['id' => 's_ccnew01', 'type' => 'html', 'props' => ['html' => '<p>new</p>', 'js' => 'stealMore();']];
+    Pages::update($cc_page, ['sections' => $cc_edit, 'code' => ['css' => 'body{--cc:2}', 'js' => 'stealPage();']]);
+    Pages::forget_cached($cc_page);
+    $cc_after = Pages::payload($cc_page);
+    $cc_by_id = array_column($cc_after['sections'], null, 'id');
+    check($cc_by_id['s_cchtml1']['props']['js'] === $cc_script && $cc_by_id['s_cchtml1']['props']['css'] === '.cc-box{color:blue}', 'their CSS change is saved, the script is kept as it was');
+    check($cc_by_id['s_ccnew01']['props']['js'] === '' && $cc_after['code']['js'] === 'window.ccPage = "a\\b";' && $cc_after['code']['css'] === 'body{--cc:2}', 'they cannot add a script to a block or the page');
+    wp_set_current_user($cc_admin);
+    require_once ABSPATH . 'wp-admin/includes/user.php';
+    wp_delete_user((int) $cc_mgr);
+
+    $cc_file = Noksha\Pages\Transfer::export($cc_page);
+    $cc_copy = Noksha\Pages\Transfer::import($cc_file);
+    $cc_copy_doc = is_array($cc_copy) ? Pages::payload($cc_copy['id']) : [];
+    check(($cc_copy_doc['code']['js'] ?? '') === $cc_after['code']['js'], 'export and import carry the page code');
+    $cc_dup = Pages::duplicate($cc_page);
+    check(!is_wp_error($cc_dup) && Pages::payload($cc_dup)['code']['css'] === 'body{--cc:2}', 'a duplicate carries it too');
+    foreach ([$cc_page, is_array($cc_copy) ? $cc_copy['id'] : 0, is_wp_error($cc_dup) ? 0 : $cc_dup] as $cc_id) {
+        if ($cc_id) {
+            wp_delete_post($cc_id, true);
+        }
+    }
+    wp_set_current_user($cc_user_before);
+
     // ---- Home checklist and the admin language ----
     $board_before = get_option('noksha_onboarding', []);
     $board = Options::update_onboarding(['shared' => false]);

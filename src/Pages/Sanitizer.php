@@ -10,6 +10,9 @@ namespace Noksha\Pages;
 use Noksha\Brand\Tokens;
 
 final class Sanitizer {
+    /** Characters of CSS, or of JavaScript, in one box. */
+    public const CODE_LIMIT = 50000;
+
     /**
      * @param bool $stored True when the input comes from post meta, whose HTML blocks were filtered on save.
      */
@@ -65,6 +68,16 @@ final class Sanitizer {
         $ab = array_key_exists('ab', $input)
             ? self::ab(is_array($input['ab']) ? $input['ab'] : [], $stored)
             : (is_array($fallback['ab'] ?? null) ? $fallback['ab'] : self::ab([], $stored));
+        $code = array_key_exists('code', $input)
+            ? self::code(is_array($input['code']) ? $input['code'] : [], $stored)
+            : (is_array($fallback['code'] ?? null) ? $fallback['code'] : self::code([], true));
+
+        // Someone who may not add scripts keeps the page's scripts as they were.
+        if (!$stored && !self::can_script()) {
+            $sections = self::keep_scripts($sections, (array) ($fallback['sections'] ?? []));
+            $ab['sections'] = self::keep_scripts($ab['sections'], (array) ($fallback['ab']['sections'] ?? []));
+            $code['js'] = (string) ($fallback['code']['js'] ?? '');
+        }
 
         return [
             'language' => $language,
@@ -75,7 +88,59 @@ final class Sanitizer {
             'tokens' => $tokens,
             'seo' => $seo,
             'ab' => $ab,
+            'code' => $code,
         ];
+    }
+
+    /**
+     * Adding JavaScript to a page follows WordPress: only users who may post
+     * unfiltered HTML (administrators on a single site) can.
+     */
+    public static function can_script(): bool {
+        return current_user_can('unfiltered_html');
+    }
+
+    /**
+     * The page's own CSS and JavaScript.
+     *
+     * @return array{css:string,js:string}
+     */
+    public static function code(array $code, bool $stored = false): array {
+        return [
+            'css' => self::css($code['css'] ?? ''),
+            'js' => ($stored || self::can_script()) ? self::js($code['js'] ?? '') : '',
+        ];
+    }
+
+    /** CSS goes inside a style tag. CSS has no tags, so any tag, or a broken style end, is removed. */
+    public static function css($value): string {
+        $css = noksha_clip(trim((string) $value), self::CODE_LIMIT);
+        return trim((string) preg_replace(['#<[^>]*>#', '#</?\s*style#i'], '', $css));
+    }
+
+    private static function js($value): string {
+        return noksha_clip(trim((string) $value), self::CODE_LIMIT);
+    }
+
+    /**
+     * Put back each HTML block's script from the saved page, by section id.
+     *
+     * @param list<array<string, mixed>> $sections
+     * @return list<array<string, mixed>>
+     */
+    private static function keep_scripts(array $sections, array $saved): array {
+        $old = [];
+        foreach ($saved as $section) {
+            if (is_array($section) && ($section['type'] ?? '') === 'html') {
+                $old[(string) ($section['id'] ?? '')] = (string) ($section['props']['js'] ?? '');
+            }
+        }
+        foreach ($sections as $i => $section) {
+            if ($section['type'] === 'html') {
+                $sections[$i]['props']['js'] = $old[(string) $section['id']] ?? '';
+            }
+        }
+        return $sections;
     }
 
     public static function seo(array $seo): array {
@@ -250,6 +315,9 @@ final class Sanitizer {
             ],
             'html' => [
                 'html' => self::html($props['html'] ?? '', $stored),
+                // This block's own CSS and JavaScript.
+                'css' => self::css($props['css'] ?? ''),
+                'js' => ($stored || self::can_script()) ? self::js($props['js'] ?? '') : '',
             ],
             default => null,
         };

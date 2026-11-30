@@ -82,16 +82,68 @@ final class Renderer {
         $seo = self::seo_tags($payload);
         $title = esc_html((string) ($seo['title'] !== '' ? $seo['title'] : ($payload['title'] ?? '')));
         $article = self::article($payload, $preview);
+        $code = self::custom_code($payload);
 
         return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<title>' . $title . '</title>'
             . $seo['html']
             . '<link rel="stylesheet" href="' . $fonts . '">'
             . '<link rel="stylesheet" href="' . $css . '">'
-            . '<style>' . $style . '</style></head><body class="noksha-landing-body">'
+            . '<style>' . $style . '</style>'
+            . ($code['css'] !== '' ? '<style id="noksha-custom-css">' . $code['css'] . '</style>' : '')
+            . '</head><body class="noksha-landing-body">'
             . $article
             . '<script>window.nokshaFront = ' . $config . ';</script>'
-            . '<script src="' . $js . '" defer></script></body></html>';
+            . '<script src="' . $js . '" defer></script>'
+            // The seller's scripts run on the real page, not inside the editor.
+            . ($preview ? '' : self::script_tags($code['js']))
+            . '</body></html>';
+    }
+
+    /**
+     * The seller's own CSS and JavaScript: the page's, then each HTML block's in
+     * page order (shared blocks included). Hidden sections add nothing.
+     *
+     * @return array{css:string,js:list<string>}
+     */
+    public static function custom_code(array $payload): array {
+        $css = [];
+        $js = [];
+        $add = static function (array $code) use (&$css, &$js): void {
+            if (($code['css'] ?? '') !== '') {
+                $css[] = (string) $code['css'];
+            }
+            if (($code['js'] ?? '') !== '') {
+                $js[] = (string) $code['js'];
+            }
+        };
+        $add(is_array($payload['code'] ?? null) ? $payload['code'] : []);
+        foreach ((array) ($payload['sections'] ?? []) as $section) {
+            if (!is_array($section) || !empty($section['hidden'])) {
+                continue;
+            }
+            if (($section['type'] ?? '') === 'shared') {
+                $section = Library::shared_section((string) ($section['props']['ref'] ?? '')) ?? [];
+            }
+            if (($section['type'] ?? '') === 'html') {
+                $add((array) ($section['props'] ?? []));
+            }
+        }
+        return ['css' => implode("\n", $css), 'js' => $js];
+    }
+
+    /**
+     * One script tag per block, so an error in one does not stop the others.
+     *
+     * @param list<string> $scripts
+     */
+    public static function script_tags(array $scripts): string {
+        $html = '';
+        foreach ($scripts as $script) {
+            // A closing tag inside the code would end the script early.
+            $html .= '<script>' . str_ireplace('</script', '<\/script', $script) . '</script>';
+        }
+        return $html;
     }
 
     public static function seo_tags(array $payload): array {

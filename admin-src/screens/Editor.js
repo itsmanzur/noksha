@@ -51,6 +51,29 @@ function insertIndex(sections, type, selectedId) {
   return formIndex >= 0 ? formIndex : sections.length;
 }
 const HTML_LIMIT = 20000;
+const CODE_LIMIT = 50000;
+// JavaScript is only for users WordPress lets post unfiltered HTML.
+const CAN_SCRIPT = Boolean(window.nokshaBoot && window.nokshaBoot.unfilteredHtml);
+
+/** A CSS or JavaScript box. Scripts are read-only for users who may not add them. */
+function CodeBox({ t, kind, value, onChange }) {
+  const locked = kind === 'js' && !CAN_SCRIPT;
+  return (
+    <Field label={t('code.' + kind)} help={locked ? t('code.jsLocked') : t('code.' + kind + 'Help')}>
+      <textarea
+        className="nk-code"
+        rows={kind === 'js' ? 8 : 6}
+        spellCheck="false"
+        dir="ltr"
+        value={value || ''}
+        maxLength={CODE_LIMIT}
+        readOnly={locked}
+        placeholder={kind === 'js' ? "document.querySelector('.my-button')…" : '.my-box { padding: 16px; }'}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </Field>
+  );
+}
 const METHODS = ['cod', 'manual_bkash', 'manual_nagad', 'sslcommerz'];
 const ITEM_LIMITS = { benefits: 6, reviews: 8, faq: 12, steps: 6 };
 const SINGLE_TYPES = ['order_form', 'whatsapp'];
@@ -94,7 +117,7 @@ function blankSection(type, t) {
     reviews: { title: t('section.reviews'), items: [{ name: '', text: '', rating: 5 }] },
     faq: { title: t('section.faq'), items: [{ q: '', a: '' }] },
     guarantee: { title: t('section.guarantee'), text: '' },
-    html: { html: '' },
+    html: { html: '', css: '', js: '' },
     order_form: { title: t('section.order_form'), buttonLabel: t('editor.orderNow') },
     gallery: { title: t('section.gallery'), images: [] },
     video: { title: t('section.video'), url: '', caption: '' },
@@ -186,6 +209,7 @@ export function Editor({ t, id, go }) {
   const pageRef = useRef(null);
   const actionsRef = useRef({});
   const autosaveRef = useRef(0);
+  const queuedRef = useRef(null);
   const skipHistoryRef = useRef(false);
   const editingRef = useRef(false);
   const [toolbar, setToolbar] = useState(null);
@@ -662,9 +686,23 @@ export function Editor({ t, id, go }) {
     }
   }
 
+  // A save asked for while another runs (Publish during an autosave): done right after it.
+  function runQueued() {
+    const queued = queuedRef.current;
+    queuedRef.current = null;
+    if (queued !== null) {
+      window.setTimeout(() => actionsRef.current.saveAs(queued || undefined), 0);
+    }
+  }
+
   function save(nextStatus) {
     const current = pageRef.current;
-    if (!current || saving) {
+    if (!current) {
+      return;
+    }
+    if (saving) {
+      // Publishing wins over a plain save that was already waiting.
+      queuedRef.current = nextStatus || queuedRef.current || '';
       return;
     }
     const target = nextStatus || current.status;
@@ -689,9 +727,11 @@ export function Editor({ t, id, go }) {
       setSaving('');
       setJustSaved(true);
       window.setTimeout(() => setJustSaved(false), 2500);
+      runQueued();
     }).catch((err) => {
       setError(err.message);
       setSaving('');
+      queuedRef.current = null;
     });
   }
 
@@ -765,6 +805,7 @@ export function Editor({ t, id, go }) {
 
   actionsRef.current = {
     save: () => save(),
+    saveAs: (status) => save(status),
     undo,
     redo,
     pick: (sectionId) => setView({ kind: 'section', id: sectionId, from: 'preview' }),
@@ -1145,6 +1186,11 @@ function EditorInspector({
             defaultName={page.title}
             onSave={(name) => api('library', { method: 'POST', body: { kind: 'page', name, pageId: page.id, page: { language: page.language, sections: page.sections, checkout: page.checkout, offer: page.offer, tokens: page.tokens } } }).then((data) => onLibraryChange && onLibraryChange(data.items || []))}
           />
+          </More>
+          <More title={t('code.title')} open={Boolean(page.code && (page.code.css || page.code.js))}>
+            <p className="nk-muted">{t('code.pageHelp')}</p>
+            <CodeBox t={t} kind="css" value={page.code && page.code.css} onChange={(css) => onPatch({ code: { ...(page.code || {}), css } })} />
+            <CodeBox t={t} kind="js" value={page.code && page.code.js} onChange={(js) => onPatch({ code: { ...(page.code || {}), js } })} />
           </More>
           <More title={t('editor.seoTab')}>
             <PageSeoFields t={t} page={page} onChange={onPatch} />
@@ -1876,6 +1922,7 @@ function SectionFields({ t, section, onChange, onOpen, offer }) {
         </>
       ) : null}
       {type === 'html' ? (
+        <>
         <Field label={t('prop.html')} help={t('help.htmlSafe')}>
           <textarea
             className="nk-code"
@@ -1888,6 +1935,9 @@ function SectionFields({ t, section, onChange, onOpen, offer }) {
             onChange={(event) => onChange({ html: event.target.value })}
           />
         </Field>
+        <CodeBox t={t} kind="css" value={props.css} onChange={(css) => onChange({ css })} />
+        <CodeBox t={t} kind="js" value={props.js} onChange={(js) => onChange({ js })} />
+        </>
       ) : null}
       {type === 'benefits' || type === 'reviews' || type === 'faq' || type === 'steps' ? (
         <>

@@ -85,6 +85,10 @@ final class Library {
             }
             $section['type'] = $item['data']['type'];
             $clean = Sanitizer::section($section);
+            // Someone who may not add scripts keeps the block's script as it was.
+            if ($clean !== null && $clean['type'] === 'html' && !Sanitizer::can_script()) {
+                $clean['props']['js'] = (string) ($item['data']['props']['js'] ?? '');
+            }
             if ($clean === null) {
                 return new \WP_Error('noksha_invalid_section', 'This section cannot be saved.', ['status' => 400]);
             }

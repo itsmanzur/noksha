@@ -64,6 +64,7 @@ final class Transfer {
             'checkout' => $doc['checkout'],
             'tokens' => $doc['tokens'],
             'seo' => $doc['seo'],
+            'code' => $doc['code'],
         ];
     }
 
@@ -99,6 +100,8 @@ final class Transfer {
             'checkout' => is_array($data['checkout'] ?? null) ? $data['checkout'] : [],
             'tokens' => is_array($data['tokens'] ?? null) ? $data['tokens'] : null,
             'seo' => is_array($data['seo'] ?? null) ? $data['seo'] : [],
+            // Scripts come in only for someone who may add them (see Sanitizer::code).
+            'code' => is_array($data['code'] ?? null) ? $data['code'] : [],
         ]);
         if (is_wp_error($saved)) {
             wp_delete_post($page_id, true);

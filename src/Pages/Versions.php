@@ -17,7 +17,7 @@ final class Versions {
     public const KEEP = 20;
     public const GAP = 600;
     private const META = '_noksha_doc';
-    private const FIELDS = ['language', 'motion', 'sections', 'offer', 'checkout', 'tokens', 'seo', 'ab'];
+    private const FIELDS = ['language', 'motion', 'sections', 'offer', 'checkout', 'tokens', 'seo', 'ab', 'code'];
 
     public static function register_type(): void {
         register_post_type(self::TYPE, [
