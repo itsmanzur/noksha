@@ -168,7 +168,8 @@ final class Sms {
             return '';
         }
         return match ($courier) {
-            'steadfast' => 'https://steadfast.com.bd/t/' . rawurlencode($track),
+            // Steadfast's public /t/ links only accept their 20-64 character link codes, not the short API tracking code.
+            'steadfast' => preg_match('/^[A-Za-z0-9_-]{20,64}$/', $track) ? 'https://steadfast.com.bd/t/' . rawurlencode($track) : '',
             'pathao' => 'https://merchant.pathao.com/tracking?consignment_id=' . rawurlencode($track) . '&phone=' . rawurlencode(preg_replace('/\D+/', '', $phone) ?? ''),
             'redx' => 'https://redx.com.bd/track-global-parcel/?trackingId=' . rawurlencode($track),
             default => '',
