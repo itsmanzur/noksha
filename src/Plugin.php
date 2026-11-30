@@ -8,6 +8,7 @@
 namespace Noksha;
 
 use Noksha\Admin\Menu;
+use Noksha\Admin\Privacy;
 use Noksha\Front\Assets;
 use Noksha\I18n\Locale;
 use Noksha\Orders\Repository as Orders;
@@ -32,6 +33,7 @@ final class Plugin {
         (new Locale())->register();
         (new PostType())->register();
         (new Menu())->register();
+        (new Privacy())->register();
         (new Controller())->register();
         (new Assets())->register();
     }
