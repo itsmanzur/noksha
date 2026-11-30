@@ -39,14 +39,18 @@ final class WcRates {
 
         $contents = [];
         $cost = 0.0;
-        $main_id = (int) ($offer['variationId'] ?? 0) ?: (int) $offer['productId'];
-        $main = wc_get_product($main_id);
-        if (!$main) {
+        foreach (\Noksha\Orders\Cart::lines($offer, $qty) as $line) {
+            $product = wc_get_product($line['buyId']);
+            if (!$product) {
+                return null;
+            }
+            $amount = (float) $line['price'] * (int) $line['qty'];
+            $contents[] = self::item($product, (int) $line['qty'], $amount);
+            $cost += $amount;
+        }
+        if ($contents === []) {
             return null;
         }
-        $line = (float) $offer['price'] * max(1, $qty);
-        $contents[] = self::item($main, max(1, $qty), $line);
-        $cost += $line;
         foreach ($bumps as $bump) {
             $product = (int) ($bump['productId'] ?? 0) > 0 ? wc_get_product((int) $bump['productId']) : null;
             if ($product) {
@@ -147,7 +151,8 @@ final class WcRates {
 
     public static function source(array $offer): string {
         $source = (string) ($offer['shippingSource'] ?? self::SOURCE_NOKSHA);
-        if (!WcProduct::is_wc_offer($offer) || !in_array($source, [self::SOURCE_WC, self::SOURCE_AUTO], true)) {
+        // A buyer who picks the delivery area pays that area's charge.
+        if (!empty($offer['shippingChoice']) || !WcProduct::is_wc_offer($offer) || !in_array($source, [self::SOURCE_WC, self::SOURCE_AUTO], true)) {
             return self::SOURCE_NOKSHA;
         }
         return $source;

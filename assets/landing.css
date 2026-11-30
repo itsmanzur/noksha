@@ -2062,3 +2062,193 @@
 .nk-lang-switch a:focus-visible {
   border-color: var(--noksha-color-brand);
 }
+
+/* Several products: tick any, set each quantity. */
+.nk-order > .nk-picker {
+  grid-column: 1 / -1;
+}
+.nk-order > .nk-picker + .nk-order-layout {
+  grid-column: 1 / -1;
+}
+.nk-picker {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.nk-picker legend {
+  margin-block-end: 0.75rem;
+  padding: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.nk-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+}
+.nk-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius);
+  background: var(--noksha-color-card);
+}
+.nk-pick.is-picked {
+  border-color: var(--noksha-color-brand);
+  box-shadow: 0 0 0 1px var(--noksha-color-brand);
+  background: color-mix(in srgb, var(--noksha-color-brand) 6%, var(--noksha-color-card));
+}
+.nk-pick.is-sold-out {
+  opacity: 0.6;
+}
+.nk-pick-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.nk-pick.is-sold-out .nk-pick-main {
+  cursor: default;
+}
+.nk-pick-main input {
+  flex: 0 0 auto;
+  inline-size: 22px;
+  block-size: 22px;
+  accent-color: var(--noksha-color-brand);
+}
+.nk-pick-main img,
+.nk-pick-noimg {
+  flex: 0 0 72px;
+  inline-size: 72px;
+  block-size: 72px;
+  object-fit: cover;
+  border-radius: calc(var(--noksha-radius) / 2);
+  background: var(--noksha-color-border);
+}
+.nk-pick-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.nk-pick-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: auto;
+}
+.nk-pick-foot .nk-qty-stepper {
+  max-inline-size: 9rem;
+}
+.nk-pick-foot .nk-qty-stepper button {
+  flex-basis: 40px;
+  min-block-size: 40px;
+}
+.nk-pick-foot .nk-qty-stepper input {
+  inline-size: 3rem;
+  min-block-size: 40px;
+  border: 1px solid var(--noksha-color-border);
+  border-inline: 0;
+  background: var(--noksha-color-canvas);
+  color: inherit;
+  font: inherit;
+}
+.nk-pick-price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.nk-pick-price s {
+  color: var(--noksha-color-muted);
+  font-size: 0.9em;
+}
+.nk-pick-out {
+  color: var(--noksha-color-danger);
+  font-weight: 600;
+}
+
+/* The ticked products in the order summary. */
+.nk-lines {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.nk-lines li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 8px;
+  border-block-end: 1px dashed var(--noksha-color-border);
+}
+.nk-lines img {
+  flex: 0 0 44px;
+  inline-size: 44px;
+  block-size: 44px;
+  object-fit: cover;
+  border-radius: calc(var(--noksha-radius) / 2);
+}
+.nk-line-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.nk-line-name em {
+  color: var(--noksha-color-muted);
+  font-style: normal;
+  white-space: nowrap;
+}
+.nk-lines .nk-lines-empty {
+  color: var(--noksha-color-muted);
+}
+span.nk-tier {
+  display: inline-flex;
+  align-items: center;
+  cursor: default;
+}
+
+/* The buyer picks the delivery area. */
+.nk-areas {
+  margin: 0 0 calc(var(--noksha-space, 16px) * 0.85);
+  padding: 0;
+  border: 0;
+}
+.nk-areas legend {
+  margin-block-end: 0.5rem;
+  padding: 0;
+  font-weight: 600;
+}
+.nk-form label.nk-area {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 48px;
+  margin-block-end: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius);
+  font-weight: 400;
+  cursor: pointer;
+}
+.nk-form label.nk-area:has(input:checked) {
+  border-color: var(--noksha-color-brand);
+  background: color-mix(in srgb, var(--noksha-color-brand) 8%, var(--noksha-color-card));
+}
+.nk-form label.nk-area input {
+  flex: 0 0 auto;
+  inline-size: 20px;
+  min-block-size: 20px;
+  block-size: 20px;
+  accent-color: var(--noksha-color-brand);
+}
+.nk-area span {
+  flex: 1 1 auto;
+}
+.nk-area em {
+  font-style: normal;
+  font-weight: 600;
+}

@@ -1961,7 +1961,7 @@ function ItemsEditor({ t, type, items, onChange }) {
  * Picks a WooCommerce product. Only ids are saved; name, price, image and
  * stock shown here are read live from WooCommerce and cannot be edited.
  */
-function WcSearchList({ t, selectedId, simpleOnly, onPick }) {
+function WcSearchList({ t, selectedId, simpleOnly, withOptions, onPick }) {
   const [query, setQuery] = useState('');
   const [state, setState] = useState({ status: 'loading', active: true, products: [] });
 
@@ -1969,7 +1969,7 @@ function WcSearchList({ t, selectedId, simpleOnly, onPick }) {
     let cancelled = false;
     const timer = window.setTimeout(() => {
       setState((prev) => ({ ...prev, status: 'loading' }));
-      api('wc-products?q=' + encodeURIComponent(query) + (simpleOnly ? '&simple=1' : ''))
+      api('wc-products?q=' + encodeURIComponent(query) + (simpleOnly ? '&simple=1' : '') + (withOptions ? '&options=1' : ''))
         .then((data) => {
           if (!cancelled) setState({ status: 'ready', active: data.active !== false, products: data.products || [] });
         })
@@ -1981,7 +1981,7 @@ function WcSearchList({ t, selectedId, simpleOnly, onPick }) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query, simpleOnly]);
+  }, [query, simpleOnly, withOptions]);
 
   if (state.status !== 'loading' && !state.active) {
     return <p className="nk-banner" role="alert">{t('offer.wcInactive')}</p>;
@@ -2053,6 +2053,104 @@ function WcProductPicker({ t, offer, onChange }) {
       )}
       <p className="nk-help">{t('offer.wcLive')}</p>
       <WcSearchList t={t} selectedId={offer.productId} onPick={pick} />
+    </div>
+  );
+}
+
+const MAX_ITEMS = 20;
+const MAX_AREAS = 6;
+
+/** The page's own product fields follow the first product in the list. */
+function withItems(offer, items) {
+  const first = items[0] || null;
+  return {
+    ...offer,
+    items,
+    productId: first ? first.productId : 0,
+    variationId: first ? first.variationId : 0,
+  };
+}
+
+/**
+ * Several store products: the buyer ticks any of them. Only ids and "ticked
+ * from the start" are saved; the rest is read live from WooCommerce.
+ */
+function WcItemList({ t, offer, onChange }) {
+  const items = Array.isArray(offer.items) ? offer.items : [];
+  const set = (next) => onChange(withItems(offer, next));
+  const move = (index, direction) => {
+    const next = items.slice();
+    next.splice(index + direction, 0, next.splice(index, 1)[0]);
+    set(next);
+  };
+  function add(product) {
+    // A product with options is listed one option at a time.
+    const found = product.type === 'variable'
+      ? (product.options || []).map((option) => ({ ...option, productId: product.id, variationId: option.id }))
+      : [{ productId: product.id, variationId: 0, name: product.name, price: product.price, imageUrl: product.imageUrl || '', available: product.inStock }];
+    const have = new Set(items.map((item) => item.variationId || item.productId));
+    const fresh = found.filter((item) => !have.has(item.variationId || item.productId))
+      .map((item) => ({ ...item, selected: false }));
+    if (fresh.length) set(items.concat(fresh).slice(0, MAX_ITEMS));
+  }
+  return (
+    <div className="nk-wc-picker">
+      <p className="nk-help">{t('offer.itemsHelp')}</p>
+      {items.length === 0 ? <p className="nk-muted">{t('offer.itemsNone')}</p> : null}
+      <ul className="nk-wc-items">
+        {items.map((item, index) => {
+          const name = item.name || '#' + (item.variationId || item.productId);
+          return (
+            <li key={item.variationId || item.productId}>
+              {item.imageUrl ? <img src={item.imageUrl} alt="" width="40" height="40" /> : <span className="nk-wc-noimg" />}
+              <div className="nk-wc-item-text">
+                <strong>{name}</strong>
+                <small className="nk-muted">{item.price ? money(item.price) : ''}{item.available === false ? ' · ' + t('offer.wcUnavailable') : ''}</small>
+                <label>
+                  <input type="checkbox" checked={Boolean(item.selected)} onChange={(event) => set(items.map((row, i) => (i === index ? { ...row, selected: event.target.checked } : row)))} />
+                  {' '}{t('offer.itemSelected')}
+                </label>
+              </div>
+              <span className="nk-wc-item-tools">
+                <IconButton icon="up" label={t('checkout.moveUp') + ': ' + name} disabled={index === 0} onClick={() => move(index, -1)} />
+                <IconButton icon="down" label={t('checkout.moveDown') + ': ' + name} disabled={index === items.length - 1} onClick={() => move(index, 1)} />
+                <IconButton icon="trash" label={t('offer.itemRemove') + ': ' + name} onClick={() => set(items.filter((_, i) => i !== index))} />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {items.length < MAX_ITEMS ? (
+        <WcSearchList t={t} selectedId={0} withOptions onPick={add} />
+      ) : <p className="nk-help">{t('items.limit').replace('{n}', String(MAX_ITEMS))}</p>}
+    </div>
+  );
+}
+
+/** The delivery areas the buyer picks from, with the page owner's own names and charges. */
+function AreaFields({ t, offer, onChange }) {
+  const areas = Array.isArray(offer.shippingOptions) ? offer.shippingOptions : [];
+  const set = (shippingOptions) => onChange({ ...offer, shippingOptions });
+  const patch = (index, partial) => set(areas.map((area, i) => (i === index ? { ...area, ...partial } : area)));
+  const newId = () => 'a_' + Math.random().toString(36).slice(2, 8);
+  return (
+    <div className="nk-form-stack">
+      {areas.length === 0 ? <p className="nk-help">{t('offer.areasDefault')}</p> : null}
+      {areas.map((area, index) => (
+        <div className="nk-area-edit" key={area.id}>
+          <TextField label={t('offer.areaName')} value={area.label} maxLength={80} onChange={(label) => patch(index, { label })} />
+          <MoneyField label={t('offer.areaPrice')} value={area.price} onChange={(price) => patch(index, { price })} />
+          <IconButton icon="trash" label={t('offer.areaRemove')} onClick={() => set(areas.filter((_, i) => i !== index))} />
+        </div>
+      ))}
+      {areas.length < MAX_AREAS ? (
+        <button type="button" className="nk-add-row" onClick={() => set(areas.length ? areas.concat({ id: newId(), label: '', price: 0 }) : [
+          { id: 'inside_dhaka', label: '', price: Number(offer.shippingInside) || 0 },
+          { id: 'outside_dhaka', label: '', price: Number(offer.shippingOutside) || 0 },
+        ])}>
+          <Icon name="plus" size={16} /> {areas.length ? t('offer.areaAdd') : t('offer.areaOwn')}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -2279,6 +2377,23 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
     });
   }
   const isWc = offer.source === 'woocommerce';
+  const isMulti = isWc && Boolean(offer.multi);
+  const choosesArea = Boolean(offer.shippingChoice);
+  const ownAreas = choosesArea && Array.isArray(offer.shippingOptions) && offer.shippingOptions.length > 0;
+  function setMulti(multi) {
+    const items = Array.isArray(offer.items) ? offer.items : [];
+    if (multi) {
+      // Start the list with the product already chosen.
+      const start = items.length || !(offer.productId > 0) ? items : [{
+        productId: offer.productId, variationId: offer.variationId || 0, selected: true,
+        name: offer.productName, price: offer.price, imageUrl: offer.imageUrl, available: true,
+      }];
+      onChange({ ...withItems(offer, start), multi: true });
+      return;
+    }
+    const first = items[0];
+    onChange({ ...offer, multi: false, ...(first ? { productName: first.name, price: first.price, imageUrl: first.imageUrl || '', wc: null } : {}) });
+  }
   const tiers = Array.isArray(offer.tiers) ? offer.tiers : [];
   function setTier(index, partial) {
     onChange({ ...offer, tiers: tiers.map((tier, i) => (i === index ? { ...tier, ...partial } : tier)) });
@@ -2301,7 +2416,10 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
           {' '}{t('offer.sourceWc')}
         </label>
       </fieldset>
-      {isWc ? (
+      {isWc ? <Switch checked={isMulti} label={t('offer.multi')} onChange={setMulti} /> : null}
+      {isMulti ? (
+        <WcItemList t={t} offer={offer} onChange={onChange} />
+      ) : isWc ? (
         <>
           <WcProductPicker t={t} offer={offer} onChange={onChange} />
           <Switch checked={offer.gallery !== false} label={t('offer.gallery')} onChange={(gallery) => onChange({ ...offer, gallery })} />
@@ -2326,7 +2444,7 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
       )}
       <div className="nk-ed-group">
         <h3 className="nk-group-title">{t('offer.tiersTitle')}</h3>
-        <p className="nk-muted">{t('offer.tiersHelp')}</p>
+        <p className="nk-muted">{t(isMulti ? 'offer.tiersHelpMulti' : 'offer.tiersHelp')}</p>
         {tiers.map((tier, index) => (
           <div className="nk-tier-edit" key={index}>
             <label className="nk-field">
@@ -2335,7 +2453,7 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
             </label>
             <MoneyField label={t('offer.tierDiscount')} value={tier.discount} onChange={(value) => setTier(index, { discount: value })} />
             <IconButton icon="trash" label={t('offer.tierRemove')} onClick={() => onChange({ ...offer, tiers: tiers.filter((_, i) => i !== index) })} />
-            <small className="nk-help">{t('offer.tierPays').replace('{n}', String(tier.qty)).replace('{total}', money(Math.max(0, price * tier.qty - (Number(tier.discount) || 0))))}</small>
+            {isMulti ? null : <small className="nk-help">{t('offer.tierPays').replace('{n}', String(tier.qty)).replace('{total}', money(Math.max(0, price * tier.qty - (Number(tier.discount) || 0))))}</small>}
           </div>
         ))}
         {tiers.length < 4 ? (
@@ -2344,7 +2462,9 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
           </button>
         ) : null}
       </div>
-      {isWc ? (
+      <Switch checked={choosesArea} label={t('offer.shippingChoice')} onChange={(shippingChoice) => onChange({ ...offer, shippingChoice })} />
+      <p className="nk-help">{t('offer.shippingChoiceHelp')}</p>
+      {isWc && !choosesArea ? (
         <label className="nk-field">
           <span>{t('offer.shippingSource')}</span>
           <select value={offer.shippingSource || 'noksha'} onChange={(event) => onChange({ ...offer, shippingSource: event.target.value })}>
@@ -2355,11 +2475,14 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
           <small className="nk-help">{t('offer.shippingSourceHelp')}</small>
         </label>
       ) : null}
-      <div className="nk-two">
-        <MoneyField label={t('offer.shippingInside')} help={t('offer.shippingInsideHelp')} value={inside} onChange={(value) => setShipping({ shippingInside: value })} />
-        <MoneyField label={t('offer.shippingOutside')} help={t('offer.shippingOutsideHelp')} value={outside} onChange={(value) => setShipping({ shippingOutside: value })} />
-      </div>
-      <div className="nk-total">
+      {ownAreas ? null : (
+        <div className="nk-two">
+          <MoneyField label={t('offer.shippingInside')} help={t('offer.shippingInsideHelp')} value={inside} onChange={(value) => setShipping({ shippingInside: value })} />
+          <MoneyField label={t('offer.shippingOutside')} help={t('offer.shippingOutsideHelp')} value={outside} onChange={(value) => setShipping({ shippingOutside: value })} />
+        </div>
+      )}
+      {choosesArea ? <AreaFields t={t} offer={offer} onChange={onChange} /> : null}
+      {isMulti || ownAreas ? null : <div className="nk-total">
         <div>
           <span className="nk-muted">{t('offer.customerPays')}</span>
           <strong>{money(price + inside)} / {money(price + outside)}</strong>
@@ -2368,7 +2491,7 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
           {t('offer.shippingZones').replace('{inside}', money(inside)).replace('{outside}', money(outside))}
           {off > 0 ? <em className="nk-tag is-ok">{t('offer.off').replace('{n}', String(off))}</em> : null}
         </small>
-      </div>
+      </div>}
       {isWc ? null : (
         <ImageField t={t} label={t('offer.image')} value={offer.imageUrl} onChange={(imageUrl) => onChange({ ...offer, imageUrl })} />
       )}

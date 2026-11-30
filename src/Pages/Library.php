@@ -198,6 +198,8 @@ final class Library {
         $offer['source'] = 'custom';
         $offer['productId'] = 0;
         $offer['variationId'] = 0;
+        $offer['multi'] = false;
+        $offer['items'] = [];
         $offer['shippingSource'] = 'noksha';
         $bumps = [];
         foreach ((array) ($offer['bumps'] ?? []) as $bump) {

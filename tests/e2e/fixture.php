@@ -189,6 +189,33 @@ foreach (Noksha\Region\Geo::data()['divisions'] as $division) {
     }
 }
 
+// A page selling several products: the buyer ticks any of them and picks the delivery area.
+$many_page_id = Pages::create('single', 'en', 'E2E many');
+$many_doc = Pages::payload($many_page_id);
+$many_offer = $many_doc['offer'];
+$many_offer['source'] = 'woocommerce';
+$many_offer['multi'] = true;
+$many_offer['items'] = [
+    ['productId' => $addon_id, 'selected' => true],
+    ['productId' => $shirt_id, 'variationId' => $variations['S']],
+    ['productId' => $shirt_id, 'variationId' => $variations['L']],
+];
+$many_offer['shippingChoice'] = true;
+$many_offer['shippingOptions'] = [['id' => 'all', 'label' => 'All Bangladesh', 'price' => 85], ['id' => 'city', 'label' => 'Dhaka city', 'price' => 55]];
+$many_offer['bumps'] = [];
+$many_offer['bump'] = ['enabled' => false];
+$many_offer['tiers'] = [['qty' => 3, 'discount' => 50]];
+$many_checkout = $many_doc['checkout'];
+foreach (['division', 'district', 'upazila', 'address'] as $field) {
+    $many_checkout['fields'][$field] = ['enabled' => false, 'required' => false];
+}
+$many_checkout['payments'] = ['cod'];
+$many_checkout['coupon'] = true;
+Pages::update($many_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-many', 'offer' => $many_offer, 'checkout' => $many_checkout]);
+
+// A copy for the editor test to change and save.
+$many_edit_id = Pages::duplicate($many_page_id, 'E2E many for editing');
+
 // An administrator to open the editor with.
 $login = 'nk_e2e';
 $password = wp_generate_password(24, false);
@@ -210,6 +237,8 @@ update_option('noksha_e2e_state', [
     'couponId' => $coupon_id,
     'userId' => (int) $user_id,
     'shipPageId' => $ship_page_id,
+    'manyPageId' => $many_page_id,
+    'manyEditId' => $many_edit_id,
     'attachmentIds' => $images,
 ], false);
 
@@ -222,6 +251,9 @@ file_put_contents($out, wp_json_encode([
     'shipPageId' => $ship_page_id,
     'shipUrl' => get_permalink($ship_page_id),
     'districts' => $districts,
+    'manyPageId' => $many_page_id,
+    'manyUrl' => get_permalink($many_page_id),
+    'manyEditId' => $many_edit_id,
     'variations' => $variations,
     'addonId' => $addon_id,
     'user' => $login,

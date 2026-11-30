@@ -136,13 +136,14 @@ final class Checkout {
         }
 
         $qty = (int) ($input['qty'] ?? 1);
-        $qty = max(1, min(10, $qty));
+        $qty = max(1, min(Cart::MAX_QTY, $qty));
 
         // WooCommerce offers: price, name and stock come from the product now,
         // never from what the browser sent.
         $requested_variation = max(0, (int) ($input['variation_id'] ?? 0));
         $doc['offer'] = WcProduct::apply($doc['offer'], $requested_variation);
-        if (WcProduct::is_wc_offer($doc['offer'])) {
+        $multi = Cart::is_multi($doc['offer']);
+        if (!$multi && WcProduct::is_wc_offer($doc['offer'])) {
             $wc = $doc['offer']['wc'];
             if (empty($wc['available'])) {
                 return $this->error('out_of_stock', $lang, 409);
@@ -167,6 +168,18 @@ final class Checkout {
         $bump_price = round(array_sum(array_column($chosen_bumps, 'price')), 2);
         $bump_indexes = array_column($chosen_bumps, 'index');
 
+        // Several products: the buyer's picks, priced from the store now.
+        if ($multi) {
+            $cart = Cart::from_input($doc['offer'], $input['items'] ?? [], $chosen_bumps);
+            if ($cart['problem'] !== '') {
+                return $this->error($cart['problem'], $lang, $cart['problem'] === 'choose_product' ? 400 : 409);
+            }
+            $doc['offer']['cart'] = $cart['lines'];
+            $qty = Cart::pieces($cart['lines']);
+        }
+        $lines = Cart::lines($doc['offer'], $qty);
+        $lines_total = Cart::total($lines);
+
         // A coupon is checked by WooCommerce before anything is saved.
         $coupon_code = '';
         if (WcCoupon::enabled_for($doc) && !empty($input['coupon'])) {
@@ -183,18 +196,21 @@ final class Checkout {
         $expected_bump = isset($input['expected_bumps_total'])
             ? round((float) $input['expected_bumps_total'], 2)
             : (isset($input['expected_bump_price']) ? round((float) $input['expected_bump_price'], 2) : 0.0);
-        if (($expected > 0 && abs($expected - $price) > 0.009)
+        $expected_items = isset($input['expected_items_total']) ? round((float) $input['expected_items_total'], 2) : 0.0;
+        if (($multi && $expected_items > 0 && abs($expected_items - $lines_total) > 0.009)
+            || (!$multi && $expected > 0 && abs($expected - $price) > 0.009)
             || ($want_bump && $expected_bump > 0 && abs($expected_bump - $bump_price) > 0.009)) {
             return new \WP_Error('noksha_price_changed', Catalog::line($lang, 'price_changed'), [
                 'status' => 409,
                 'price' => $price,
                 'bump_price' => $bump_price,
                 'bump_prices' => self::bump_prices($doc['offer']),
+                'item_prices' => $multi ? (object) array_column($doc['offer']['items'], 'price', 'buyId') : null,
             ]);
         }
         // Quantity discount from the page's steps. A cached page may show old steps;
         // like the price, a different amount is sent back for the buyer to confirm.
-        $tier = Pricing::tier_discount($doc['offer'], $qty, $price * $qty);
+        $tier = Pricing::tier_discount($doc['offer'], $qty, $lines_total);
         if (isset($input['expected_tier_discount']) && abs(round((float) $input['expected_tier_discount'], 2) - $tier) > 0.009) {
             return new \WP_Error('noksha_price_changed', Catalog::line($lang, 'price_changed'), [
                 'status' => 409,
@@ -216,6 +232,18 @@ final class Checkout {
                 return $this->error('no_delivery', $lang, 400);
             }
         }
+        // The delivery area the buyer picked, when the page asks them to.
+        $areas = Cart::areas($doc['offer'], $lang);
+        if ($areas !== []) {
+            $picked = sanitize_key((string) ($input['shipping_zone'] ?? ''));
+            $area = array_column($areas, null, 'id')[$picked] ?? null;
+            if ($area === null) {
+                return $this->error('choose_delivery', $lang, 400);
+            }
+            $shipping = $area['price'];
+            $ship_rate = ['label' => $area['label']];
+            $extra[] = ['label' => Catalog::line($lang, 'delivery_area'), 'value' => $area['label']];
+        }
         // A page that showed another delivery charge (old cache, or the charge was still loading).
         if (isset($input['expected_shipping']) && $input['expected_shipping'] !== '' && abs(round((float) $input['expected_shipping'], 2) - $shipping) > 0.009) {
             return new \WP_Error('noksha_price_changed', Catalog::line($lang, 'shipping_changed'), [
@@ -224,7 +252,7 @@ final class Checkout {
                 'shipping' => $shipping,
             ]);
         }
-        $subtotal = round(($price * $qty) + $bump_price, 2);
+        $subtotal = round($lines_total + $bump_price, 2);
         $total = round($subtotal - $tier + $shipping, 2);
         $event_id = self::event_id((string) ($input['event_id'] ?? ''), $number = Repository::next_number());
         $attribution = self::attribution($input);
@@ -262,13 +290,18 @@ final class Checkout {
         }
 
         $is_wc = WcProduct::is_wc_offer($doc['offer']);
-        $items = [[
-            'name' => $doc['offer']['productName'] !== '' ? $doc['offer']['productName'] : $post->post_title,
-            'qty' => $qty,
-            'price' => $price,
-            'product_id' => $is_wc ? (int) $doc['offer']['productId'] : 0,
-            'variation_id' => $is_wc ? (int) $doc['offer']['variationId'] : 0,
-        ]];
+        $items = [];
+        foreach ($lines as $line) {
+            $items[] = [
+                'name' => $line['name'] !== '' ? $line['name'] : $post->post_title,
+                'qty' => $line['qty'],
+                'price' => $line['price'],
+                'product_id' => $is_wc ? $line['productId'] : 0,
+                'variation_id' => $is_wc ? $line['variationId'] : 0,
+            ];
+        }
+        $product_name = Cart::title($lines);
+        $product_name = $product_name !== '' ? $product_name : $post->post_title;
         foreach ($chosen_bumps as $chosen) {
             $items[] = [
                 'name' => $chosen['name'],
@@ -327,7 +360,7 @@ final class Checkout {
             $wpdb->query('ROLLBACK');
             return $this->error('page_closed', $lang, 500);
         }
-        $order['product_name'] = $doc['offer']['productName'] !== '' ? $doc['offer']['productName'] : $post->post_title;
+        $order['product_name'] = $product_name;
 
         // WooCommerce product: create the real WC order (items, totals, stock) now,
         // inside the same transaction, so a failure leaves nothing behind.
@@ -358,7 +391,7 @@ final class Checkout {
                 'collect_amount' => $total,
             ], false);
             $order = Repository::find($id) ?: $order;
-            $order['product_name'] = $doc['offer']['productName'] !== '' ? $doc['offer']['productName'] : $post->post_title;
+            $order['product_name'] = $product_name;
         }
 
         // Network gateways: commit insert first so row locks are not held during HTTP.
@@ -451,15 +484,16 @@ final class Checkout {
         $content_id = \Noksha\Analytics\ContentId::for_offer($doc['offer'], $page_id);
         // Do not fire Purchase before an external payment redirect completes.
         if (empty($result['redirect'])) {
+            $contents = \Noksha\Analytics\ContentId::contents(Repository::items($id), $page_id);
             $payload['purchase'] = [
                 'value' => (float) $order['total'],
                 'currency' => 'BDT',
                 'event_id' => $order['event_id'],
                 'order_number' => $order['order_number'],
-                'content_name' => $doc['offer']['productName'],
-                'content_ids' => [$content_id],
+                'content_name' => $product_name,
+                'content_ids' => $multi ? array_column($contents, 'id') : [$content_id],
                 'num_items' => (int) $order['qty'],
-                'contents' => \Noksha\Analytics\ContentId::contents(Repository::items($id), $page_id),
+                'contents' => $contents,
             ];
         }
         return $payload;

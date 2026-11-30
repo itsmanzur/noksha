@@ -6,6 +6,92 @@ const fixture = JSON.parse(fs.readFileSync(process.env.NK_E2E_FIXTURE, 'utf8'));
 // "৳1,350" -> 1350
 const amount = (text) => Number(String(text).replace(/[^\d.]/g, '')) || 0;
 
+test.describe('landing page with several products', () => {
+  test('tick products, set quantities, pick the area and order', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    await page.goto(fixture.manyUrl);
+    const cards = page.locator('[data-pick]');
+    await expect(cards).toHaveCount(3);
+    const addon = page.locator(`[data-pick="${fixture.addonId}"]`);
+    const small = page.locator(`[data-pick="${fixture.variations.S}"]`);
+    const large = page.locator(`[data-pick="${fixture.variations.L}"]`);
+    const lines = page.locator('[data-lines] li');
+    const subtotal = page.locator('[data-subtotal]');
+    const total = page.locator('[data-total]');
+
+    // The page starts with the ticked product and the first delivery area.
+    await expect(addon.locator('[data-pick-check]')).toBeChecked();
+    await expect(small.locator('[data-pick-check]')).not.toBeChecked();
+    await expect(lines).toHaveCount(1);
+    await expect(subtotal).toContainText('200');
+    await expect(total).toContainText('285');
+
+    // Pressing + on a card ticks it.
+    await small.locator('[data-pick-inc]').click();
+    await expect(small.locator('[data-pick-check]')).toBeChecked();
+    await expect(small.locator('[data-pick-qty]')).toHaveValue('2');
+    await expect(lines).toHaveCount(2);
+    await expect(subtotal).toContainText('1,200');
+    // Three pieces reach the quantity step.
+    await expect(page.locator('[data-tier]')).toContainText('50');
+    await expect(total).toContainText('1,235');
+
+    // Size L has 3 in stock.
+    await large.locator('[data-pick-qty]').fill('9');
+    await large.locator('[data-pick-qty]').dispatchEvent('change');
+    await expect(large.locator('[data-pick-qty]')).toHaveValue('3');
+    await large.locator('[data-pick-check]').uncheck();
+    await expect(lines).toHaveCount(2);
+
+    // The delivery area changes the total.
+    await page.getByText('Dhaka city').click();
+    await expect(page.locator('[data-shipping]')).toContainText('55');
+    await expect(total).toContainText('1,205');
+
+    // Coupon: 10% of the ticked products, asked again when the choice changes.
+    await page.locator('#nk-coupon-code').fill('e2e10');
+    await page.locator('[data-coupon-apply]').click();
+    await expect(page.locator('[data-discount]')).toContainText('120');
+    await addon.locator('[data-pick-check]').uncheck();
+    await expect(page.locator('[data-discount]')).toContainText('100');
+    await expect(subtotal).toContainText('1,000');
+    await expect(page.locator('.nk-sticky-cta-price')).toContainText('1,000');
+
+    // Nothing ticked: no order.
+    await small.locator('[data-pick-check]').uncheck();
+    await expect(page.locator('.nk-lines-empty')).toBeVisible();
+    await page.locator('input[name="name"]').fill('E2E Buyer');
+    await page.locator('input[name="phone"]').fill('01999000111');
+    await page.locator('.nk-submit').click();
+    await expect(page.locator('.nk-form-error').first()).toContainText('Choose at least one product');
+
+    await addon.locator('[data-pick-check]').check();
+    await small.locator('[data-pick-check]').check();
+    await expect(page.locator('[data-discount]')).toContainText('120');
+    await page.screenshot({ path: testInfo.outputPath('many-desktop.png'), fullPage: true });
+
+    // Phone width: one column, no sideways scroll.
+    await page.setViewportSize({ width: 375, height: 800 });
+    const first = await addon.boundingBox();
+    const second = await small.boundingBox();
+    expect(second.y).toBeGreaterThan(first.y + first.height - 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await page.screenshot({ path: testInfo.outputPath('many-phone.png'), fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // One shirt only: the other tests need the rest of the stock.
+    await small.locator('[data-pick-dec]').click();
+    await expect(small.locator('[data-pick-qty]')).toHaveValue('1');
+    await page.locator('.nk-submit').click();
+    await page.waitForURL(/nk_order=/, { timeout: 30000 });
+    await expect(page.locator('.nk-thanks')).toContainText('E2E Addon');
+    await expect(page.locator('.nk-thanks')).toContainText('E2E Shirt');
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+});
+
 test.describe('landing page for a WooCommerce product', () => {
   test('options, add-on, coupon and order', async ({ page }) => {
     const errors = [];

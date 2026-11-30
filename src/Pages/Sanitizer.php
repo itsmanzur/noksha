@@ -320,6 +320,14 @@ final class Sanitizer {
             ? $offer['bumps']
             : (is_array($offer['bump'] ?? null) ? [$offer['bump']] : []);
         $product_id = max(0, (int) ($offer['productId'] ?? 0));
+        // Several products: the buyer ticks any of these. The first one also stands as the page's product.
+        $items = self::offer_items($offer['items'] ?? []);
+        $multi = !empty($offer['multi']) && ($offer['source'] ?? '') === 'woocommerce';
+        $variation_id = max(0, (int) ($offer['variationId'] ?? 0));
+        if ($multi && $items !== []) {
+            $product_id = $items[0]['productId'];
+            $variation_id = $items[0]['variationId'];
+        }
         $source = ($offer['source'] ?? '') === 'woocommerce' && $product_id > 0 ? 'woocommerce' : 'custom';
         $bumps = [];
         foreach (array_slice($raw_bumps, 0, 3) as $raw) {
@@ -352,7 +360,12 @@ final class Sanitizer {
             'stockHintMax' => max(1, min(50, (int) ($offer['stockHintMax'] ?? 10))),
             'source' => $source,
             'productId' => $source === 'woocommerce' ? $product_id : 0,
-            'variationId' => $source === 'woocommerce' ? max(0, (int) ($offer['variationId'] ?? 0)) : 0,
+            'variationId' => $source === 'woocommerce' ? $variation_id : 0,
+            'multi' => $multi && $source === 'woocommerce' && $items !== [],
+            'items' => $source === 'woocommerce' ? $items : [],
+            // The buyer picks the delivery area (and its charge) instead of it following the address.
+            'shippingChoice' => !empty($offer['shippingChoice']),
+            'shippingOptions' => self::shipping_options($offer['shippingOptions'] ?? []),
             'productName' => self::short($offer['productName'] ?? '', 180),
             'price' => self::money($offer['price'] ?? 0),
             'compareAt' => self::money($offer['compareAt'] ?? 0),
@@ -370,6 +383,52 @@ final class Sanitizer {
             'bumps' => $bumps,
             'bump' => $bumps[0] ?? self::bump([], 'custom'),
         ];
+    }
+
+    /**
+     * The products of a several-products page: only ids and "ticked from the start" are saved.
+     *
+     * @param mixed $items
+     * @return list<array{productId:int,variationId:int,selected:bool}>
+     */
+    private static function offer_items($items): array {
+        $out = [];
+        foreach ((array) $items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $product_id = max(0, (int) ($item['productId'] ?? 0));
+            $variation_id = max(0, (int) ($item['variationId'] ?? 0));
+            $key = $variation_id ?: $product_id;
+            if ($product_id <= 0 || isset($out[$key])) {
+                continue;
+            }
+            $out[$key] = ['productId' => $product_id, 'variationId' => $variation_id, 'selected' => !empty($item['selected'])];
+        }
+        return array_slice(array_values($out), 0, \Noksha\Orders\Cart::MAX_ITEMS);
+    }
+
+    /**
+     * @param mixed $options
+     * @return list<array{id:string,label:string,price:float}>
+     */
+    private static function shipping_options($options): array {
+        $out = [];
+        foreach (array_slice((array) $options, 0, \Noksha\Orders\Cart::MAX_AREAS) as $option) {
+            if (!is_array($option)) {
+                continue;
+            }
+            $id = sanitize_key((string) ($option['id'] ?? ''));
+            if ($id === '' || isset($out[$id])) {
+                $id = 'a_' . strtolower(wp_generate_password(6, false, false));
+            }
+            $out[$id] = [
+                'id' => $id,
+                'label' => self::short($option['label'] ?? '', 80),
+                'price' => self::money($option['price'] ?? 0),
+            ];
+        }
+        return array_values($out);
     }
 
     /**

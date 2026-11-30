@@ -41,15 +41,20 @@ final class WcCoupon {
         if (!$coupon->get_id()) {
             return new \WP_Error('noksha_coupon_invalid', '');
         }
-        $buy_id = (int) ($offer['variationId'] ?? 0) ?: (int) ($offer['productId'] ?? 0);
-        $product = wc_get_product($buy_id);
-        if (!$product) {
+        $lines = \Noksha\Orders\Cart::lines($offer, $qty);
+        if ($lines === []) {
             return new \WP_Error('noksha_coupon_invalid', '');
         }
 
         $order = new \WC_Order();
-        $line = (float) $offer['price'] * max(1, $qty);
-        $order->add_product($product, max(1, $qty), ['subtotal' => $line, 'total' => $line]);
+        foreach ($lines as $line) {
+            $product = wc_get_product($line['buyId']);
+            if (!$product) {
+                return new \WP_Error('noksha_coupon_invalid', '');
+            }
+            $amount = (float) $line['price'] * (int) $line['qty'];
+            $order->add_product($product, (int) $line['qty'], ['subtotal' => $amount, 'total' => $amount]);
+        }
         // $bumps: chosen add-on indexes (older callers pass true for the first one).
         $indexes = is_array($bumps) ? $bumps : ($bumps ? [0] : []);
         foreach (\Noksha\Orders\Pricing::chosen_bumps($offer, ['bumps' => $indexes]) as $bump) {

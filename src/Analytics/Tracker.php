@@ -480,7 +480,7 @@ final class Tracker {
         $statuses = self::status_sql();
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT i.order_id, i.name, i.qty, i.price, i.product_id, i.variation_id, o.page_id,
-                (i.id = (SELECT MIN(first.id) FROM {$items} first WHERE first.order_id = i.order_id)) AS is_main
+                ((SELECT COALESCE(SUM(earlier.qty), 0) FROM {$items} earlier WHERE earlier.order_id = i.order_id AND earlier.id < i.id) < o.qty) AS is_main
              FROM {$items} i
              INNER JOIN {$orders} o ON o.id = i.order_id
              WHERE o.created_at >= %s AND o.status IN ($statuses)",

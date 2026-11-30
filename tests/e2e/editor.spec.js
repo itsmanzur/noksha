@@ -221,6 +221,57 @@ test.describe('editor: WooCommerce product', () => {
     await expect(preview.locator('.nk-bundles')).toHaveCount(0, { timeout: 20000 });
   });
 
+  test('several products and delivery areas in the editor', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    await page.goto(`${fixture.adminUrl}#/pages/${fixture.manyEditId}`);
+    await page.getByRole('button', { name: /Page settings/ }).first().click();
+    await expect(page.getByRole('switch', { name: /Several products/ })).toBeChecked({ timeout: 20000 });
+    const rows = page.locator('.nk-wc-items li');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first()).toContainText('E2E Addon');
+
+    // Remove one, then add the product with options back: only the missing option returns.
+    await rows.nth(2).getByRole('button', { name: /^Remove/ }).click();
+    await expect(rows).toHaveCount(2);
+    await page.getByPlaceholder('Name or SKU').first().fill('E2E Shirt');
+    await page.locator('.nk-wc-result', { hasText: 'E2E Shirt' }).first().click();
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(2)).toContainText('E2E Shirt - L');
+
+    // Move it up and tick it from the start.
+    await rows.nth(2).getByRole('button', { name: /^Move up/ }).click();
+    await expect(rows.nth(1)).toContainText('E2E Shirt - L');
+    await rows.nth(1).getByRole('checkbox').check();
+
+    // Delivery areas.
+    await expect(page.getByRole('switch', { name: /delivery area/ })).toBeChecked();
+    await expect(page.locator('.nk-area-edit')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Add an area' }).click();
+    await expect(page.locator('.nk-area-edit')).toHaveCount(3);
+    await page.locator('.nk-area-edit').nth(2).getByLabel('Area name').fill('Suburbs');
+    await page.screenshot({ path: testInfo.outputPath('many-editor.png'), fullPage: true });
+
+    // The preview follows, and the change survives a save.
+    const frame = page.frameLocator('iframe').first();
+    await expect(frame.locator('[data-pick]')).toHaveCount(3, { timeout: 20000 });
+    await expect(frame.getByText('Suburbs')).toBeVisible();
+    const saved = page.waitForResponse((res) => res.url().includes(`pages/${fixture.manyEditId}`) && res.request().method() !== 'GET');
+    await page.getByRole('button', { name: /^(Publish|Update page)$/ }).first().click();
+    expect((await saved).ok()).toBeTruthy();
+    await page.reload();
+    await page.getByRole('button', { name: /Page settings/ }).first().click();
+    await expect(rows.nth(1)).toContainText('E2E Shirt - L');
+    await expect(rows.nth(1).getByRole('checkbox')).toBeChecked();
+    await expect(page.locator('.nk-area-edit')).toHaveCount(3);
+
+    // Back to one product: the first in the list.
+    await page.getByRole('switch', { name: /Several products/ }).click({ force: true });
+    await expect(page.locator('.nk-wc-selected').first()).toContainText('E2E Addon');
+    expect(errors, 'no JavaScript errors in the editor').toEqual([]);
+  });
+
   test('shared blocks', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));

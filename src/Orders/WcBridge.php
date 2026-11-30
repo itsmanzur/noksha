@@ -116,9 +116,15 @@ final class WcBridge {
         if (!WcProduct::active()) {
             return new \WP_Error('noksha_wc_inactive', 'WooCommerce is not active.');
         }
-        $buy_id = (int) ($offer['variationId'] ?? 0) ?: (int) ($offer['productId'] ?? 0);
-        $product = wc_get_product($buy_id);
-        if (!$product) {
+        $lines = [];
+        foreach (Cart::lines($offer, $qty) as $line) {
+            $product = wc_get_product($line['buyId']);
+            if (!$product) {
+                return new \WP_Error('noksha_out_of_stock', 'Product not found.');
+            }
+            $lines[] = [$product, (int) $line['qty'], (float) $line['price'] * (int) $line['qty']];
+        }
+        if ($lines === []) {
             return new \WP_Error('noksha_out_of_stock', 'Product not found.');
         }
 
@@ -134,8 +140,9 @@ final class WcBridge {
                 return $order;
             }
 
-            $line = (float) $offer['price'] * $qty;
-            $order->add_product($product, $qty, ['subtotal' => $line, 'total' => $line]);
+            foreach ($lines as [$product, $count, $amount]) {
+                $order->add_product($product, $count, ['subtotal' => $amount, 'total' => $amount]);
+            }
 
             foreach ($bumps as $bump) {
             $bump_product = (int) ($bump['productId'] ?? 0) > 0 ? wc_get_product((int) $bump['productId']) : null;

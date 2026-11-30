@@ -10,6 +10,7 @@ namespace Noksha\Pages;
 use Noksha\Brand\Tokens;
 use Noksha\Catalog\WcProduct;
 use Noksha\I18n\Catalog;
+use Noksha\Orders\Cart;
 use Noksha\Options;
 
 final class Renderer {
@@ -172,8 +173,12 @@ final class Renderer {
         $cannot_order = isset($offer_for_cta['wc']) && empty($offer_for_cta['wc']['available']);
         if ($has_form && !$cannot_order && self::thanks($payload) === '') {
             $offer = is_array($payload['offer'] ?? null) ? $payload['offer'] : [];
+            // With several products there is no one price; the script shows what the buyer ticked.
+            $sticky = Cart::is_multi($offer)
+                ? Cart::total(self::default_picks($offer))
+                : (float) ($offer['price'] ?? 0);
             $html .= '<div class="nk-sticky-cta" role="complementary">'
-                . '<div class="nk-sticky-cta-price">' . esc_html(self::money((float) ($offer['price'] ?? 0), $lang)) . '</div>'
+                . '<div class="nk-sticky-cta-price">' . esc_html($sticky > 0 || !Cart::is_multi($offer) ? self::money($sticky, $lang) : '') . '</div>'
                 . '<a class="nk-btn" href="#nk-order">' . esc_html(Catalog::line($lang, 'place_order')) . '</a>'
                 . '</div>';
         }
@@ -213,6 +218,9 @@ final class Renderer {
             'tiers' => is_array($offer['tiers'] ?? null) ? $offer['tiers'] : [],
             'maxQty' => WcProduct::max_qty($offer) !== null ? max(1, min(10, (int) WcProduct::max_qty($offer))) : 10,
             'bumps' => is_array($offer['bumps'] ?? null) ? $offer['bumps'] : [],
+            'multi' => Cart::is_multi($offer),
+            'items' => self::script_items($offer, (int) ($payload['id'] ?? 0)),
+            'areas' => Cart::areas($offer, $lang),
             'variant' => (string) ($payload['variant'] ?? 'a'),
             'otpMode' => (string) (Options::settings()['sms']['otp_mode'] ?? 'risk'),
             'otpReady' => \Noksha\Notify\Otp::ready(),
@@ -241,6 +249,8 @@ final class Renderer {
                 'otpSent' => Catalog::line($lang, 'otp_sent'),
                 'otpResend' => Catalog::line($lang, 'otp_resend'),
                 'bumpAdd' => Catalog::line($lang, 'bump_add'),
+                'chooseProduct' => Catalog::line($lang, 'choose_product'),
+                'soldOut' => Catalog::line($lang, 'sold_out'),
                 'couponApplied' => Catalog::line($lang, 'coupon_applied'),
                 'stockLeft' => Catalog::line($lang, 'stock_left'),
                 'noDelivery' => Catalog::line($lang, 'no_delivery'),
@@ -392,7 +402,7 @@ final class Renderer {
         $price = (float) ($offer['price'] ?? 0);
         $compare = (float) ($offer['compareAt'] ?? 0);
         $price_block = '';
-        if ($price > 0) {
+        if ($price > 0 && !Cart::is_multi($offer)) {
             $save = $compare > $price ? ($compare - $price) : 0;
             $price_block = '<div class="nk-price-block">'
                 . '<strong class="nk-price-now">' . esc_html(self::money($price, $lang)) . '</strong>'
@@ -448,7 +458,7 @@ final class Renderer {
         $compare = (float) $offer['compareAt'];
         $img = $props['imageUrl'] ?: ($offer['imageUrl'] ?? '');
         $gallery = '<div class="nk-gallery">' . self::image($img, $props['title'], false) . '</div>';
-        $price_html = '<div class="nk-price-block">'
+        $price_html = Cart::is_multi($offer) ? '' : '<div class="nk-price-block">'
             . '<strong class="nk-price-now">' . esc_html(self::money($price, $lang)) . '</strong>'
             . ($compare > $price ? '<s class="nk-price-was">' . esc_html(Catalog::line($lang, 'was') . ' ' . self::money($compare, $lang)) . '</s>' : '')
             . '</div>';
@@ -755,8 +765,22 @@ final class Renderer {
             $badges .= '<li>' . esc_html(Catalog::line($lang, 'trust_' . $badge)) . '</li>';
         }
 
+        $multi = Cart::is_multi($offer);
+        $picks = $multi ? self::default_picks($offer) : [];
         $price = (float) $offer['price'];
         $shipping = (float) $offer['shipping'];
+        $areas = Cart::areas($offer, $lang);
+        $area_html = '';
+        if ($areas !== []) {
+            $shipping = $areas[0]['price'];
+            foreach ($areas as $i => $area) {
+                $area_html .= '<label class="nk-area"><input type="radio" name="shipping_zone" value="' . esc_attr($area['id']) . '" data-price="' . esc_attr((string) $area['price']) . '"' . ($i === 0 ? ' checked' : '') . '>'
+                    . '<span>' . esc_html($area['label']) . '</span>'
+                    . '<em>' . esc_html(self::money($area['price'], $lang)) . '</em></label>';
+            }
+            $area_html = '<fieldset class="nk-areas"><legend>' . esc_html(Catalog::line($lang, 'delivery_area')) . '</legend>' . $area_html . '</fieldset>';
+            $fields .= $area_html;
+        }
         $wc = is_array($offer['wc'] ?? null) ? $offer['wc'] : null;
         $sold_out = $wc !== null && empty($wc['available']);
         $button = $props['buttonLabel'] !== '' ? $props['buttonLabel'] : Catalog::line($lang, 'place_order');
@@ -841,6 +865,10 @@ final class Renderer {
             ? '<p class="nk-form-error nk-sold-out" role="alert">' . esc_html(Catalog::line($lang, $unavailable_key)) . '</p>'
             : '';
 
+        if ($multi) {
+            $variation_html = '';
+        }
+
         $coupon_html = '';
         if (!empty($checkout['coupon']) && WcProduct::is_wc_offer($offer) && !$sold_out) {
             $coupon_html = '<div class="nk-coupon">'
@@ -853,34 +881,128 @@ final class Renderer {
                 . '</div>';
         }
 
+        if ($multi) {
+            // The ticked products, one line each; the script keeps the list in step.
+            $subtotal = Cart::total($picks);
+            $chosen = '<ul class="nk-lines" data-lines>' . self::summary_lines($picks, $offer, $lang) . '</ul>' . $sold_out_html;
+        } else {
+            $subtotal = $price;
+            $chosen = '<p class="nk-summary-name">' . esc_html($offer['productName']) . '</p>'
+                . self::stock_hint($offer, $lang)
+                . $variation_html
+                . $sold_out_html
+                . '<div class="nk-qty">'
+                . '<span>' . esc_html(Catalog::line($lang, 'qty')) . '</span>'
+                . '<div class="nk-qty-stepper">'
+                . '<button type="button" class="nk-qty-btn" data-qty-dec aria-label="-">−</button>'
+                . '<input name="qty" form="nk-order-form" type="number" min="1" max="' . esc_attr((string) $qty_max) . '" value="1" inputmode="numeric">'
+                . '<button type="button" class="nk-qty-btn" data-qty-inc aria-label="+">+</button>'
+                . '</div></div>';
+        }
         $summary = '<aside class="nk-summary"><h3>' . esc_html(Catalog::line($lang, 'summary')) . '</h3>'
-            . '<p class="nk-summary-name">' . esc_html($offer['productName']) . '</p>'
-            . self::stock_hint($offer, $lang)
-            . $variation_html
-            . $sold_out_html
-            . '<div class="nk-qty">'
-            . '<span>' . esc_html(Catalog::line($lang, 'qty')) . '</span>'
-            . '<div class="nk-qty-stepper">'
-            . '<button type="button" class="nk-qty-btn" data-qty-dec aria-label="-">−</button>'
-            . '<input name="qty" form="nk-order-form" type="number" min="1" max="' . esc_attr((string) $qty_max) . '" value="1" inputmode="numeric">'
-            . '<button type="button" class="nk-qty-btn" data-qty-inc aria-label="+">+</button>'
-            . '</div></div>'
+            . $chosen
             . self::tiers_html($offer, $lang, $qty_max)
             . $bump_html
             . $coupon_html
             . '<dl>'
-            . '<div><dt>' . esc_html(Catalog::line($lang, 'subtotal')) . '</dt><dd data-subtotal>' . esc_html(self::money($price, $lang)) . '</dd></div>'
+            . '<div><dt>' . esc_html(Catalog::line($lang, 'subtotal')) . '</dt><dd data-subtotal>' . esc_html($subtotal > 0 ? self::money($subtotal, $lang) : '৳0') . '</dd></div>'
             . '<div><dt>' . esc_html(Catalog::line($lang, 'shipping')) . '</dt><dd data-shipping>' . esc_html(self::money($shipping, $lang)) . '</dd></div>'
             . '<div class="nk-tier-row" data-tier-row hidden><dt>' . esc_html(Catalog::line($lang, 'tier_discount')) . '</dt><dd data-tier></dd></div>'
             . '<div class="nk-discount-row" data-discount-row hidden><dt>' . esc_html(Catalog::line($lang, 'discount')) . '</dt><dd data-discount></dd></div>'
-            . '<div class="nk-total-row"><dt>' . esc_html(Catalog::line($lang, 'total')) . '</dt><dd data-total>' . esc_html(self::money($price + $shipping, $lang)) . '</dd></div>'
+            . '<div class="nk-total-row"><dt>' . esc_html(Catalog::line($lang, 'total')) . '</dt><dd data-total>' . esc_html(self::money($subtotal + $shipping, $lang)) . '</dd></div>'
             . '</dl>'
             . ($checkout['deliveryNote'] !== '' ? '<p class="nk-note">' . esc_html($checkout['deliveryNote']) . '</p>' : '')
             . ($badges !== '' ? '<ul class="nk-trust">' . $badges . '</ul>' : '')
             . '</aside>';
 
         return '<section class="nk-section nk-order nk-order-' . esc_attr($position) . '" id="nk-order">'
+            . ($multi ? self::picker($offer, $lang) : '')
             . '<div class="nk-order-layout">' . $form . $summary . '</div></section>';
+    }
+
+    /**
+     * The products ticked when the page opens, as order lines.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function default_picks(array $offer): array {
+        $out = [];
+        foreach ((array) ($offer['items'] ?? []) as $item) {
+            if (!empty($item['selected']) && !empty($item['available'])) {
+                $out[] = $item + ['qty' => 1];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Product cards above the order form: tick any, set each quantity.
+     */
+    private static function picker(array $offer, string $lang): string {
+        $cards = '';
+        foreach ($offer['items'] as $item) {
+            // A product deleted or unpublished in the store is left out.
+            if ((string) ($item['name'] ?? '') === '') {
+                continue;
+            }
+            $id = (string) $item['buyId'];
+            $open = !empty($item['available']);
+            $checked = $open && !empty($item['selected']);
+            $image = (string) $item['imageUrl'] !== ''
+                ? '<img src="' . esc_url($item['imageUrl']) . '" alt="" width="72" height="72" loading="lazy">'
+                : '<span class="nk-pick-noimg" aria-hidden="true"></span>';
+            $was = (float) $item['regularPrice'] > (float) $item['price'];
+            $cards .= '<div class="nk-pick' . ($checked ? ' is-picked' : '') . ($open ? '' : ' is-sold-out') . '" data-pick="' . esc_attr($id) . '">'
+                . '<label class="nk-pick-main"><input type="checkbox" data-pick-check' . ($checked ? ' checked' : '') . ($open ? '' : ' disabled') . '>'
+                . $image
+                . '<span class="nk-pick-name">' . esc_html($item['name']) . '</span></label>'
+                . '<div class="nk-pick-foot">'
+                . ($open
+                    ? '<div class="nk-qty-stepper">'
+                        . '<button type="button" class="nk-qty-btn" data-pick-dec aria-label="' . esc_attr(Catalog::line($lang, 'qty_less') . ': ' . $item['name']) . '">−</button>'
+                        . '<input type="number" data-pick-qty min="1" max="' . esc_attr((string) $item['maxQty']) . '" value="1" inputmode="numeric" aria-label="' . esc_attr(Catalog::line($lang, 'qty') . ': ' . $item['name']) . '">'
+                        . '<button type="button" class="nk-qty-btn" data-pick-inc aria-label="' . esc_attr(Catalog::line($lang, 'qty_more') . ': ' . $item['name']) . '">+</button>'
+                        . '</div>'
+                    : '<span class="nk-pick-out">' . esc_html(Catalog::line($lang, 'sold_out')) . '</span>')
+                . '<span class="nk-pick-price"><strong data-pick-price>' . esc_html(self::money((float) $item['price'], $lang)) . '</strong>'
+                . '<s data-pick-was' . ($was ? '' : ' hidden') . '>' . esc_html($was ? self::money((float) $item['regularPrice'], $lang) : '') . '</s></span>'
+                . '</div></div>';
+        }
+        return '<fieldset class="nk-picker"><legend>' . esc_html(Catalog::line($lang, 'choose_products')) . '</legend>'
+            . '<div class="nk-picker-grid">' . $cards . '</div></fieldset>';
+    }
+
+    private static function summary_lines(array $picks, array $offer, string $lang): string {
+        $html = '';
+        foreach ($picks as $line) {
+            $html .= '<li>'
+                . ((string) $line['imageUrl'] !== '' ? '<img src="' . esc_url($line['imageUrl']) . '" alt="" width="44" height="44">' : '')
+                . '<span class="nk-line-name">' . esc_html($line['name']) . ' <em>× ' . esc_html((string) $line['qty']) . '</em></span>'
+                . '<strong>' . esc_html(self::money((float) $line['price'] * (int) $line['qty'], $lang)) . '</strong></li>';
+        }
+        return $html !== '' ? $html : '<li class="nk-lines-empty">' . esc_html(Catalog::line($lang, 'choose_product')) . '</li>';
+    }
+
+    /**
+     * What the script needs to know about each listed product.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function script_items(array $offer, int $page_id): array {
+        if (!Cart::is_multi($offer)) {
+            return [];
+        }
+        return array_values(array_map(static function (array $item) use ($page_id): array {
+            return [
+                'id' => (int) $item['buyId'],
+                'name' => (string) $item['name'],
+                'price' => (float) $item['price'],
+                'imageUrl' => (string) $item['imageUrl'],
+                'maxQty' => (int) $item['maxQty'],
+                'available' => !empty($item['available']),
+                'contentId' => \Noksha\Analytics\ContentId::for_ids($page_id, (int) $item['productId'], (int) $item['variationId']),
+            ];
+        }, $offer['items']));
     }
 
     /**
@@ -1037,7 +1159,7 @@ final class Renderer {
             'event_id' => (string) ($order['event_id'] ?: ('nk_' . $order['order_number'])),
             'order_number' => $order['order_number'],
             'content_name' => (string) ($payload['offer']['productName'] ?? ''),
-            'content_ids' => [$contents !== [] ? $contents[0]['id'] : \Noksha\Analytics\ContentId::for_ids((int) ($payload['id'] ?? 0))],
+            'content_ids' => $contents !== [] ? array_values(array_unique(array_column($contents, 'id'))) : [\Noksha\Analytics\ContentId::for_ids((int) ($payload['id'] ?? 0))],
             'contents' => $contents,
             'num_items' => (int) $order['qty'],
         ];
@@ -1117,6 +1239,10 @@ final class Renderer {
      * the quantity. Without steps the section shows nothing on the live page.
      */
     private static function bundles(array $props, array $payload, bool $preview): string {
+        // Bundle cards set the quantity of one product; a several-products page has no such thing.
+        if (Cart::is_multi(is_array($payload['offer'] ?? null) ? $payload['offer'] : [])) {
+            return $preview ? '<section class="nk-section nk-bundles"><p class="nk-note">' . esc_html(Catalog::line((string) ($payload['language'] ?? 'en'), 'choose_products')) . '</p></section>' : '';
+        }
         $lang = ($payload['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
         $offer = is_array($payload['offer'] ?? null) ? $payload['offer'] : [];
         $tiers = is_array($offer['tiers'] ?? null) ? $offer['tiers'] : [];
@@ -1162,6 +1288,11 @@ final class Renderer {
         $buttons = '';
         foreach ($tiers as $tier) {
             $label = sprintf(Catalog::line($lang, 'tier_label'), (int) $tier['qty'], self::money((float) $tier['discount'], $lang));
+            if (Cart::is_multi($offer)) {
+                // Counted over all the pieces ticked, so there is no one quantity to set.
+                $buttons .= '<span class="nk-tier">' . esc_html($label) . '</span>';
+                continue;
+            }
             $buttons .= '<button type="button" class="nk-tier" data-tier-qty="' . esc_attr((string) $tier['qty']) . '" aria-pressed="false"'
                 . ((int) $tier['qty'] > $qty_max ? ' disabled' : '') . '>' . esc_html($label) . '</button>';
         }

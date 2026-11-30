@@ -33,7 +33,101 @@ final class WcProduct {
      * @param int $variation_id Chosen variation, 0 for the default one.
      */
     public static function apply(array $offer, int $variation_id = 0): array {
+        if (\Noksha\Orders\Cart::is_multi($offer)) {
+            return self::apply_bump(self::apply_items($offer));
+        }
         return self::apply_bump(self::apply_main($offer, $variation_id));
+    }
+
+    /**
+     * Several products: each gets its live name, price, image and stock. The
+     * page's own product fields follow the first ticked one that can be bought.
+     */
+    private static function apply_items(array $offer): array {
+        $lead = null;
+        $any = false;
+        foreach ($offer['items'] as $i => $item) {
+            $live = self::item((int) ($item['productId'] ?? 0), (int) ($item['variationId'] ?? 0));
+            $offer['items'][$i] = array_merge($item, $live);
+            if (!$live['available']) {
+                continue;
+            }
+            // The first ticked product wins; without one, the first that can be bought.
+            if ($lead === null || (!empty($item['selected']) && empty($offer['items'][$lead]['selected']))) {
+                $lead = $i;
+            }
+            $any = true;
+        }
+        if ($lead === null) {
+            $offer['wc'] = self::unavailable(self::active() ? 'out_of_stock' : 'inactive');
+            return $offer;
+        }
+        $row = $offer['items'][$lead];
+        $offer['productId'] = $row['productId'];
+        $offer['variationId'] = $row['variationId'];
+        $offer['productName'] = $row['name'];
+        $offer['price'] = $row['price'];
+        $offer['compareAt'] = $row['regularPrice'] > $row['price'] ? $row['regularPrice'] : 0.0;
+        if ($row['imageUrl'] !== '') {
+            $offer['imageUrl'] = $row['imageUrl'];
+        }
+        $offer['wc'] = array_merge(self::unavailable(''), ['available' => $any, 'type' => 'multi']);
+        return $offer;
+    }
+
+    /**
+     * One product or option of a several-products page. A product with options
+     * is listed one option at a time, so a bare parent cannot be bought.
+     *
+     * @return array<string, mixed>
+     */
+    private static function item(int $product_id, int $variation_id): array {
+        $out = [
+            'buyId' => $variation_id ?: $product_id,
+            'name' => '',
+            'price' => 0.0,
+            'regularPrice' => 0.0,
+            'imageUrl' => '',
+            'sku' => '',
+            'available' => false,
+            'stock' => null,
+            'stockId' => 0,
+            'maxQty' => 0,
+        ];
+        if (!self::active() || $product_id <= 0) {
+            return $out;
+        }
+        $parent = wc_get_product($product_id);
+        if (!$parent || $parent->get_status() !== 'publish') {
+            return $out;
+        }
+        $buy = $parent;
+        $name = $parent->get_name();
+        if ($variation_id > 0) {
+            $buy = wc_get_product($variation_id);
+            if (!$buy instanceof \WC_Product_Variation || $buy->get_parent_id() !== $product_id || $buy->get_status() !== 'publish') {
+                return $out;
+            }
+            $name .= ' - ' . self::variation_label($buy);
+        } elseif (!$parent->is_type('simple')) {
+            return $out;
+        }
+        $price = (float) $buy->get_price();
+        $stock = self::stock_of($buy);
+        $limited = $stock !== null && !$buy->backorders_allowed();
+        $max = $limited ? min(\Noksha\Orders\Cart::MAX_QTY, $stock) : \Noksha\Orders\Cart::MAX_QTY;
+        $available = $buy->is_in_stock() && $buy->is_purchasable() && $price > 0 && $max > 0;
+        return array_merge($out, [
+            'name' => $name,
+            'price' => round($price, 2),
+            'regularPrice' => $buy->is_on_sale() ? round((float) $buy->get_regular_price(), 2) : round($price, 2),
+            'imageUrl' => self::image_url($buy) ?: self::image_url($parent),
+            'sku' => (string) $buy->get_sku(),
+            'available' => $available,
+            'stock' => $limited ? $stock : null,
+            'stockId' => (int) $buy->get_stock_managed_by_id(),
+            'maxQty' => $available ? $max : 0,
+        ]);
     }
 
     /**
@@ -261,6 +355,22 @@ final class WcProduct {
     }
 
     /**
+     * A product's options, for adding them to a several-products page.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function options(\WC_Product $parent): array {
+        $out = [];
+        foreach ($parent->get_children() as $child_id) {
+            $row = self::item($parent->get_id(), (int) $child_id);
+            if ($row['name'] !== '') {
+                $out[] = ['id' => (int) $child_id] + $row;
+            }
+        }
+        return $out;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private static function unavailable(string $reason): array {
@@ -283,7 +393,7 @@ final class WcProduct {
      *
      * @return list<array<string, mixed>>
      */
-    public static function search(string $term, int $limit = 20, bool $simple_only = false): array {
+    public static function search(string $term, int $limit = 20, bool $simple_only = false, bool $with_options = false): array {
         if (!self::active()) {
             return [];
         }
@@ -318,7 +428,7 @@ final class WcProduct {
                 'imageUrl' => self::image_url($product),
                 // Landing pages (published or draft) already selling it.
                 'pages' => count(\Noksha\Front\CachePurge::pages_using($product->get_id(), ['publish', 'draft'])),
-            ];
+            ] + ($with_options && $product->is_type('variable') ? ['options' => self::options($product)] : []);
         }
         return $out;
     }

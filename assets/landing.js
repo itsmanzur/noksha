@@ -122,6 +122,49 @@
     return String(cfg.contentId || cfg.pageId || '');
   }
 
+  /* ---- Several products: what the buyer ticked ---- */
+
+  function itemOf(id) {
+    var found = null;
+    (cfg.items || []).forEach(function (item) {
+      if (Number(item.id) === id) {
+        found = item;
+      }
+    });
+    return found;
+  }
+
+  function pickQty(item, value) {
+    return Math.max(1, Math.min(Number(item.maxQty) || 1, Math.floor(Number(value)) || 1));
+  }
+
+  function pickedLines() {
+    var out = [];
+    landing.querySelectorAll('[data-pick]').forEach(function (card) {
+      var check = card.querySelector('[data-pick-check]');
+      var item = itemOf(Number(card.getAttribute('data-pick')));
+      if (!check || !check.checked || check.disabled || !item) {
+        return;
+      }
+      var input = card.querySelector('[data-pick-qty]');
+      out.push({ id: Number(item.id), item: item, qty: pickQty(item, input && input.value) });
+    });
+    return out;
+  }
+
+  function pickPieces(lines) {
+    return lines.reduce(function (sum, line) { return sum + line.qty; }, 0);
+  }
+
+  function pickTotal(lines) {
+    return lines.reduce(function (sum, line) { return sum + Number(line.item.price || 0) * line.qty; }, 0);
+  }
+
+  // What the server is told: ids and quantities only.
+  function orderItems() {
+    return pickedLines().map(function (line) { return { id: line.id, qty: line.qty }; });
+  }
+
   function productPayload(extra) {
     var count = Number((document.querySelector('[name="qty"]') || {}).value) || 1;
     var base = {
@@ -133,6 +176,14 @@
       value: Number(cfg.price || 0),
       num_items: 1
     };
+    var lines = cfg.multi ? pickedLines() : [];
+    if (lines.length) {
+      base.content_name = lines[0].item.name;
+      base.content_ids = lines.map(function (line) { return String(line.item.contentId); });
+      base.contents = lines.map(function (line) { return { id: String(line.item.contentId), quantity: line.qty, item_price: Number(line.item.price || 0) }; });
+      base.value = pickTotal(lines);
+      base.num_items = pickPieces(lines);
+    }
     Object.keys(extra || {}).forEach(function (key) {
       base[key] = extra[key];
     });
@@ -527,6 +578,7 @@
         + '&variation_id=' + encodeURIComponent(String(variationSelect ? Number(variationSelect.value) || 0 : 0))
         + '&coupon=' + encodeURIComponent(couponApplied || '')
         + chosenBumps().map(function (i) { return '&bumps[]=' + i; }).join('')
+        + (cfg.multi ? orderItems().map(function (row) { return '&items[]=' + row.id + ':' + row.qty; }).join('') : '')
         + '&_=' + Date.now();
       window.fetch(cfg.root + 'shipping?' + params, { credentials: 'same-origin' })
         .then(function (res) { return res.ok ? res.json() : null; })
@@ -535,7 +587,7 @@
             return;
           }
           wcShip.cost = quote.cost == null ? null : Number(quote.cost);
-          if (wcShip.cost == null && cfg.shippingSource === 'woocommerce') {
+          if (wcShip.cost == null && cfg.shippingSource === 'woocommerce' && quote.ready !== false) {
             showFormError(strings.noDelivery || 'No delivery to this area', 'district_id');
           }
           updateTotals();
@@ -545,6 +597,11 @@
   }
 
   function currentShipping() {
+    // The buyer picks the delivery area.
+    if (cfg.areas && cfg.areas.length) {
+      var area = form.querySelector('[name="shipping_zone"]:checked');
+      return area ? Number(area.getAttribute('data-price')) || 0 : 0;
+    }
     if (usesWcShipping() && wcShip.cost != null) {
       return wcShip.cost;
     }
@@ -618,7 +675,8 @@
       code: code,
       qty: Number(qty && qty.value) || 1,
       variation_id: variationSelect ? Number(variationSelect.value) || 0 : 0,
-      bumps: chosenBumps()
+      bumps: chosenBumps(),
+      items: cfg.multi ? orderItems() : []
     }).then(function (result) {
       couponDiscount = Number(result.discount) || 0;
       couponApplied = result.code || code;
@@ -832,6 +890,10 @@
         if (!live || live.source !== 'woocommerce') {
           return;
         }
+        if (cfg.multi) {
+          (live.items || []).forEach(updateItem);
+          updateTotals();
+        }
         if (Array.isArray(live.bumps) && Array.isArray(cfg.bumps)) {
           live.bumps.forEach(function (row, index) {
             if (cfg.bumps[index]) {
@@ -858,7 +920,7 @@
             });
           });
           applyVariation();
-        } else {
+        } else if (!cfg.multi) {
           cfg.price = Number(live.price) || cfg.price;
           cfg.maxQty = live.stock == null || live.backorders ? 10 : Math.max(1, Math.min(10, Number(live.stock)));
           if (qty) {
@@ -954,10 +1016,13 @@
       row.removeChild(row.firstChild);
     }
     (cfg.tiers || []).forEach(function (tier) {
-      var button = document.createElement('button');
-      button.type = 'button';
+      // With several products the step counts all pieces: a label, not a button.
+      var button = document.createElement(cfg.multi ? 'span' : 'button');
       button.className = 'nk-tier';
-      button.setAttribute('data-tier-qty', String(tier.qty));
+      if (!cfg.multi) {
+        button.type = 'button';
+        button.setAttribute('data-tier-qty', String(tier.qty));
+      }
       button.textContent = String(strings.tierLabel || '%1$d · %2$s')
         .replace('%1$d', String(tier.qty))
         .replace('%2$s', money(Number(tier.discount) || 0));
@@ -997,12 +1062,96 @@
     }, 0);
   }
 
+  // The order summary's list of ticked products.
+  function renderLines(picked) {
+    var list = landing.querySelector('[data-lines]');
+    if (!list) {
+      return;
+    }
+    clearChildren(list);
+    picked.forEach(function (line) {
+      var row = document.createElement('li');
+      if (line.item.imageUrl) {
+        var image = document.createElement('img');
+        image.src = line.item.imageUrl;
+        image.alt = '';
+        image.width = 44;
+        image.height = 44;
+        row.appendChild(image);
+      }
+      var name = document.createElement('span');
+      name.className = 'nk-line-name';
+      name.textContent = line.item.name + ' ';
+      var count = document.createElement('em');
+      count.textContent = '× ' + line.qty;
+      name.appendChild(count);
+      var amount = document.createElement('strong');
+      amount.textContent = money(Number(line.item.price || 0) * line.qty);
+      row.appendChild(name);
+      row.appendChild(amount);
+      list.appendChild(row);
+    });
+    if (!picked.length) {
+      var empty = document.createElement('li');
+      empty.className = 'nk-lines-empty';
+      empty.textContent = strings.chooseProduct || 'Choose a product';
+      list.appendChild(empty);
+    }
+  }
+
+  // Price and stock of one card, from the live check or a refused order.
+  function updateItem(row) {
+    var item = itemOf(Number(row.id));
+    var card = landing.querySelector('[data-pick="' + Number(row.id) + '"]');
+    if (!item || !card) {
+      return;
+    }
+    item.price = Number(row.price) || item.price;
+    var price = card.querySelector('[data-pick-price]');
+    if (price) {
+      price.textContent = money(item.price);
+    }
+    var was = card.querySelector('[data-pick-was]');
+    if (was && row.regularPrice !== undefined) {
+      var regular = Number(row.regularPrice) || 0;
+      was.hidden = regular <= item.price;
+      was.textContent = regular > item.price ? money(regular) : '';
+    }
+    if (row.available === undefined) {
+      return;
+    }
+    item.available = Boolean(row.available);
+    item.maxQty = Number(row.maxQty) || 0;
+    var check = card.querySelector('[data-pick-check]');
+    var input = card.querySelector('[data-pick-qty]');
+    if (check) {
+      check.disabled = !item.available;
+      check.checked = check.checked && item.available;
+    }
+    if (input) {
+      input.max = String(item.maxQty);
+      input.value = String(pickQty(item, input.value));
+    }
+    card.classList.toggle('is-sold-out', !item.available);
+    card.classList.toggle('is-picked', Boolean(check && check.checked));
+  }
+
   function updateTotals() {
+    var picked = cfg.multi ? pickedLines() : [];
     var count = Math.max(1, Math.min(maxQty(), Number(qty && qty.value) || 1));
     if (qty) {
       qty.value = String(count);
     }
     var lines = Number(cfg.price || 0) * count;
+    if (cfg.multi) {
+      count = pickPieces(picked);
+      lines = pickTotal(picked);
+      renderLines(picked);
+      var stickyPrice = landing.querySelector('.nk-sticky-cta-price');
+      if (stickyPrice) {
+        stickyPrice.textContent = lines > 0 ? money(lines) : '';
+      }
+    }
     var sub = lines + bumpPrice();
     var shipping = currentShipping();
     var tier = Math.min(tierDiscount(count), lines);
@@ -1019,7 +1168,7 @@
     var shipEl = landing.querySelector('[data-shipping]');
     var totalEl = landing.querySelector('[data-total]');
     if (subEl) {
-      subEl.textContent = money(sub);
+      subEl.textContent = sub > 0 ? money(sub) : '৳0';
     }
     if (shipEl) {
       shipEl.textContent = money(shipping);
@@ -1242,6 +1391,56 @@
   }
 
   form.addEventListener('focusin', startCheckout);
+
+  /* ---- Product cards ---- */
+
+  function picksChanged() {
+    // "Choose a product" is answered once something is ticked.
+    if (errorBox && errorBox.textContent === strings.chooseProduct && pickedLines().length) {
+      errorBox.hidden = true;
+    }
+    updateTotals();
+    refreshCoupon();
+    refreshWcShipping();
+    startCheckout();
+  }
+
+  landing.querySelectorAll('[data-pick]').forEach(function (card) {
+    var check = card.querySelector('[data-pick-check]');
+    var input = card.querySelector('[data-pick-qty]');
+    if (!check) {
+      return;
+    }
+    // Changing a quantity also ticks the product.
+    function setPick(value) {
+      var item = itemOf(Number(card.getAttribute('data-pick')));
+      if (!item || check.disabled || !input) {
+        return;
+      }
+      input.value = String(pickQty(item, value));
+      check.checked = true;
+      card.classList.add('is-picked');
+      picksChanged();
+    }
+    check.addEventListener('change', function () {
+      card.classList.toggle('is-picked', check.checked);
+      picksChanged();
+    });
+    if (input) {
+      input.addEventListener('change', function () { setPick(input.value); });
+    }
+    var dec = card.querySelector('[data-pick-dec]');
+    var inc = card.querySelector('[data-pick-inc]');
+    if (dec) {
+      dec.addEventListener('click', function () { setPick((Number(input.value) || 1) - 1); });
+    }
+    if (inc) {
+      inc.addEventListener('click', function () { setPick((Number(input.value) || 1) + 1); });
+    }
+  });
+  form.querySelectorAll('[name="shipping_zone"]').forEach(function (input) {
+    input.addEventListener('change', updateTotals);
+  });
 
   /* ---- Quantity stepper ---- */
 
@@ -1658,6 +1857,10 @@
     var messages = [];
     clearFieldErrors();
 
+    if (cfg.multi && !pickedLines().length) {
+      messages.push(strings.chooseProduct || 'Choose a product');
+    }
+
     var required = root.querySelectorAll('[required]');
     for (var i = 0; i < required.length; i += 1) {
       var el = required[i];
@@ -1755,6 +1958,8 @@
       data.set('qty', qty.value);
     }
     var purchaseEventId = eventId();
+    var picked = cfg.multi ? pickedLines() : [];
+    var pieces = cfg.multi ? pickPieces(picked) : Number(data.get('qty') || 1);
 
     post('checkout', {
       nonce: cfg.nonce,
@@ -1769,7 +1974,10 @@
       custom: collectCustom(),
       expected_price: Number(cfg.price) || 0,
       expected_shipping: currentShipping(),
-      expected_tier_discount: tierDiscount(Number(data.get('qty') || 1)),
+      items: cfg.multi ? orderItems() : [],
+      expected_items_total: cfg.multi ? pickTotal(picked) : 0,
+      shipping_zone: data.get('shipping_zone') || '',
+      expected_tier_discount: Math.min(tierDiscount(pieces), cfg.multi ? pickTotal(picked) : (Number(cfg.price) || 0) * pieces),
       expected_bumps_total: bumpPrice(),
       otp_code: data.get('otp_code') || '',
       name: data.get('name') || '',
@@ -1782,7 +1990,7 @@
       note: data.get('note') || '',
       payment_method: data.get('payment_method') || '',
       trx_id: data.get('trx_id') || '',
-      qty: Number(data.get('qty') || 1),
+      qty: pieces,
       company_website: data.get('company_website') || ''
     }).then(function (result) {
       if (result.redirect) {
@@ -1824,9 +2032,23 @@
             }
           });
         }
-        landing.querySelectorAll('.nk-price-now').forEach(function (el) {
-          el.textContent = money(cfg.price);
-        });
+        if (cfg.multi) {
+          Object.keys(payload.data.item_prices || {}).forEach(function (id) {
+            updateItem({ id: id, price: payload.data.item_prices[id] });
+          });
+        } else {
+          landing.querySelectorAll('.nk-price-now').forEach(function (el) {
+            el.textContent = money(cfg.price);
+          });
+        }
+        var area = form.querySelector('[name="shipping_zone"]:checked');
+        if (area && payload.data.shipping != null) {
+          area.setAttribute('data-price', String(payload.data.shipping));
+          var charge = area.parentNode.querySelector('em');
+          if (charge) {
+            charge.textContent = money(Number(payload.data.shipping));
+          }
+        }
         if (payload.data.shipping != null && usesWcShipping()) {
           wcShip.cost = Number(payload.data.shipping);
         }

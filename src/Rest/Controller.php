@@ -521,7 +521,7 @@ final class Controller {
         return [
             'active' => $active,
             'products' => $active
-                ? \Noksha\Catalog\WcProduct::search(sanitize_text_field((string) $request->get_param('q')), 20, !empty($request->get_param('simple')))
+                ? \Noksha\Catalog\WcProduct::search(sanitize_text_field((string) $request->get_param('q')), 20, !empty($request->get_param('simple')), !empty($request->get_param('options')))
                 : [],
         ];
     }
@@ -948,12 +948,21 @@ final class Controller {
         $doc = Pages::document($page_id);
         $offer = \Noksha\Catalog\WcProduct::apply($doc['offer'], max(0, (int) $request->get_param('variation_id')));
         $source = \Noksha\Shipping\WcRates::source($offer);
-        $data = ['source' => $source, 'cost' => null, 'label' => '', 'fallback' => $source === 'auto'];
+        $data = ['source' => $source, 'cost' => null, 'label' => '', 'fallback' => $source === 'auto', 'ready' => true];
         $district = \Noksha\Region\Geo::district(sanitize_text_field((string) $request->get_param('district_id')));
-        if ($source !== 'noksha' && $district !== null) {
-            $qty = max(1, min(10, (int) ($request->get_param('qty') ?: 1)));
-            $bumps = \Noksha\Orders\Pricing::chosen_bumps($offer, ['bumps' => (array) $request->get_param('bumps')]);
-            $tier = \Noksha\Orders\Pricing::tier_discount($offer, $qty, (float) $offer['price'] * $qty);
+        $bumps = \Noksha\Orders\Pricing::chosen_bumps($offer, ['bumps' => (array) $request->get_param('bumps')]);
+        $qty = max(1, min(10, (int) ($request->get_param('qty') ?: 1)));
+        $ready = true;
+        if (\Noksha\Orders\Cart::is_multi($offer)) {
+            $cart = \Noksha\Orders\Cart::from_input($offer, $request->get_param('items'), $bumps);
+            $ready = $cart['problem'] === '';
+            $offer['cart'] = $cart['lines'];
+            $qty = \Noksha\Orders\Cart::pieces($cart['lines']);
+            // Nothing picked yet is not "no delivery": the page keeps its own charge.
+            $data['ready'] = $ready;
+        }
+        if ($source !== 'noksha' && $district !== null && $ready) {
+            $tier = \Noksha\Orders\Pricing::tier_discount($offer, $qty, \Noksha\Orders\Cart::total(\Noksha\Orders\Cart::lines($offer, $qty)));
             $coupon = \Noksha\Catalog\WcCoupon::clean((string) $request->get_param('coupon'));
             $coupon_discount = 0.0;
             if ($coupon !== '' && \Noksha\Catalog\WcCoupon::enabled_for($doc)) {
@@ -1011,6 +1020,17 @@ final class Controller {
                     return ['enabled' => !empty($bump['enabled']), 'price' => (float) ($bump['price'] ?? 0)];
                 }, is_array($offer['bumps'] ?? null) ? $offer['bumps'] : []),
             ];
+            if (\Noksha\Orders\Cart::is_multi($offer)) {
+                $data['items'] = array_map(static function (array $row): array {
+                    return [
+                        'id' => (int) $row['buyId'],
+                        'price' => (float) $row['price'],
+                        'regularPrice' => (float) $row['regularPrice'],
+                        'available' => !empty($row['available']),
+                        'maxQty' => (int) $row['maxQty'],
+                    ];
+                }, $offer['items']);
+            }
         }
         $response = new \WP_REST_Response($data);
         $response->header('Cache-Control', 'no-store, max-age=0');
@@ -1042,6 +1062,14 @@ final class Controller {
         $offer = \Noksha\Catalog\WcProduct::apply($doc['offer'], max(0, (int) ($params['variation_id'] ?? 0)));
         $qty = max(1, min(10, (int) ($params['qty'] ?? 1)));
         $indexes = array_column(\Noksha\Orders\Pricing::chosen_bumps($offer, $params), 'index');
+        if (\Noksha\Orders\Cart::is_multi($offer)) {
+            $cart = \Noksha\Orders\Cart::from_input($offer, $params['items'] ?? []);
+            if ($cart['problem'] !== '') {
+                return new \WP_Error('noksha_coupon_invalid', \Noksha\I18n\Catalog::line($lang, $cart['problem']), ['status' => 400]);
+            }
+            $offer['cart'] = $cart['lines'];
+            $qty = \Noksha\Orders\Cart::pieces($cart['lines']);
+        }
         $result = \Noksha\Catalog\WcCoupon::preview($offer, $qty, $indexes, (string) ($params['code'] ?? ''));
         if (is_wp_error($result)) {
             $message = $result->get_error_message();

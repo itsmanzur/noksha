@@ -1134,6 +1134,182 @@ if (Noksha\Catalog\WcProduct::active()) {
     wp_delete_post($wc_page, true);
     wp_delete_post($variable_id, true);
     wp_delete_post($simple_id, true);
+
+    // ---- Several products on one page: the buyer ticks any of them ----
+    $mp_simple = static function (string $name, string $price, ?int $stock = null, string $sku = ''): int {
+        $product = new WC_Product_Simple();
+        $product->set_name($name);
+        $product->set_regular_price($price);
+        if ($stock !== null) {
+            $product->set_manage_stock(true);
+            $product->set_stock_quantity($stock);
+        }
+        if ($sku !== '') {
+            $product->set_sku($sku);
+        }
+        $product->set_status('publish');
+        return $product->save();
+    };
+    $mp_sku = 'NKMP' . wp_generate_password(6, false, false);
+    $mp_a = $mp_simple('Smoke book A', '295', null, $mp_sku . 'A');
+    $mp_b = $mp_simple('Smoke book B', '262', 3, $mp_sku . 'B');
+    $mp_c = $mp_simple('Smoke book C', '100', 0);
+    $mp_parent = new WC_Product_Variable();
+    $mp_parent->set_name('Smoke shirt');
+    $mp_attr = new WC_Product_Attribute();
+    $mp_attr->set_name('Size');
+    $mp_attr->set_options(['M', 'XL']);
+    $mp_attr->set_variation(true);
+    $mp_parent->set_attributes([$mp_attr]);
+    // The two sizes share the product's stock.
+    $mp_parent->set_manage_stock(true);
+    $mp_parent->set_stock_quantity(4);
+    $mp_parent->set_status('publish');
+    $mp_parent_id = $mp_parent->save();
+    $mp_sizes = [];
+    foreach (['M' => '500', 'XL' => '600'] as $size => $amount) {
+        $variation = new WC_Product_Variation();
+        $variation->set_parent_id($mp_parent_id);
+        $variation->set_attributes(['size' => $size]);
+        $variation->set_regular_price($amount);
+        $variation->set_status('publish');
+        $mp_sizes[$size] = $variation->save();
+    }
+    WC_Product_Variable::sync($mp_parent_id);
+
+    $found = Noksha\Catalog\WcProduct::search('Smoke shirt', 5, false, true);
+    check(count($found[0]['options'] ?? []) === 2 && str_contains($found[0]['options'][0]['name'], 'Smoke shirt - '), 'the picker lists each option of a product');
+
+    $mp_page = Pages::create('single', 'en', 'Smoke many products');
+    $mp_offer = Pages::payload($mp_page)['offer'];
+    $mp_offer['source'] = 'woocommerce';
+    $mp_offer['multi'] = true;
+    $mp_offer['productId'] = 0;
+    $mp_offer['items'] = [
+        ['productId' => $mp_c, 'selected' => true],
+        ['productId' => $mp_a, 'selected' => true, 'price' => 1],
+        ['productId' => $mp_b],
+        ['productId' => $mp_a],
+        ['productId' => $mp_parent_id, 'variationId' => $mp_sizes['M']],
+        ['productId' => $mp_parent_id, 'variationId' => $mp_sizes['XL']],
+    ];
+    $mp_offer['shippingChoice'] = true;
+    $mp_offer['shippingOptions'] = [
+        ['id' => 'all', 'label' => 'All Bangladesh', 'price' => 85],
+        ['id' => 'city', 'label' => 'Dhaka city', 'price' => 55],
+    ];
+    $mp_offer['shippingSource'] = 'woocommerce';
+    $mp_offer['tiers'] = [['qty' => 3, 'discount' => 50]];
+    $mp_checkout = Pages::payload($mp_page)['checkout'];
+    $mp_checkout['coupon'] = true;
+    Pages::update($mp_page, ['status' => 'publish', 'offer' => $mp_offer, 'checkout' => $mp_checkout]);
+    Pages::forget_cached($mp_page);
+    $mp = Pages::payload($mp_page)['offer'];
+    check($mp['multi'] === true && count($mp['items']) === 5, 'the page keeps its product list, each product once');
+    check($mp['items'][1]['name'] === 'Smoke book A' && $mp['items'][1]['price'] === 295.0, 'names and prices are read live, never from the browser');
+    check($mp['items'][0]['available'] === false && $mp['productId'] === $mp_a, 'the first ticked product in stock leads the page');
+    $mp_stored = get_post_meta($mp_page, '_noksha_offer', true);
+    check(!isset($mp_stored['items'][1]['name'], $mp_stored['items'][1]['price']), 'only ids and ticks are stored');
+    check(WcRates::source($mp) === 'noksha', 'a buyer-picked area replaces the store zones');
+    check(in_array($mp_page, CachePurge::pages_using($mp_b), true), 'a change to any listed product clears the page cache');
+
+    $mp_html = Renderer::article_for_post($mp_page);
+    check(substr_count($mp_html, 'data-pick="') === 5, 'the page draws one card per product');
+    check(str_contains($mp_html, 'is-sold-out" data-pick="' . $mp_c . '"'), 'a sold-out product shows as sold out');
+    check(str_contains($mp_html, 'name="shipping_zone" value="all"') && str_contains($mp_html, 'Dhaka city'), 'the delivery areas are on the form');
+    check(!str_contains($mp_html, 'data-qty-inc') && !str_contains($mp_html, 'data-variation'), 'no single-product quantity or option box');
+
+    $mp_base = [
+        'nonce' => PublicNonce::create(), 'page_id' => $mp_page, 'name' => 'Many Buyer', 'division_id' => '6',
+        'district_id' => '47', 'upazila_id' => 'thana-dhanmondi', 'address' => 'Road 2', 'payment_method' => 'cod',
+        'session_id' => 'smokemulti01', 'shipping_zone' => 'city',
+    ];
+    $mp_try = static fn(string $phone, array $more) => $checkout->place($more + ['phone' => $phone] + $mp_base);
+    $code = static fn($result): string => is_wp_error($result) ? $result->get_error_code() : '';
+    check($code($mp_try('01712340101', ['items' => []])) === 'noksha_choose_product', 'an order with nothing ticked is refused');
+    check($code($mp_try('01712340102', ['items' => [['id' => $mp_c, 'qty' => 1]]])) === 'noksha_out_of_stock', 'a sold-out product is refused');
+    check($code($mp_try('01712340103', ['items' => [['id' => $simple_id, 'qty' => 1]]])) === 'noksha_out_of_stock', 'a product that is not on the page is refused');
+    check($code($mp_try('01712340104', ['items' => [['id' => $mp_b, 'qty' => 4]]])) === 'noksha_stock_limit', 'more than the stock is refused');
+    check($code($mp_try('01712340105', ['items' => [['id' => $mp_sizes['M'], 'qty' => 3], ['id' => $mp_sizes['XL'], 'qty' => 2]]])) === 'noksha_stock_limit', 'options sharing stock are counted together');
+    $two = [['id' => $mp_a, 'qty' => 2], ['id' => $mp_b, 'qty' => 1]];
+    check($code($mp_try('01712340106', ['items' => $two, 'shipping_zone' => 'moon'])) === 'noksha_choose_delivery', 'an unknown delivery area is refused');
+    check($code($mp_try('01712340107', ['items' => $two, 'expected_items_total' => 10])) === 'noksha_price_changed', 'a page showing old prices must confirm the new total');
+    check($code($mp_try('01712340108', ['items' => $two, 'expected_shipping' => 85])) === 'noksha_price_changed', 'a wrong delivery charge must be confirmed');
+
+    $mp_order = $mp_try('01712340109', ['items' => $two, 'expected_items_total' => 852, 'expected_shipping' => 55, 'expected_tier_discount' => 50]);
+    check(is_array($mp_order), 'order with two products placed ' . $code($mp_order));
+    if (is_array($mp_order)) {
+        $row = Orders::find_by_number($mp_order['orderNumber']);
+        $lines = Orders::items((int) $row['id']);
+        check(count($lines) === 2 && (int) $row['qty'] === 3, 'the order has both lines and three pieces');
+        check((float) $row['subtotal'] === 852.0 && (float) $row['shipping'] === 55.0 && (float) $row['total'] === 857.0, 'subtotal, chosen delivery and the three-piece discount add up ' . $row['total']);
+        check(str_contains((string) $row['extra'], 'Dhaka city'), 'the chosen area is kept on the order');
+        $wc_order = wc_get_order((int) $row['wc_order_id']);
+        $wc_lines = $wc_order ? array_values($wc_order->get_items()) : [];
+        check(count($wc_lines) === 2 && (float) $wc_order->get_total() === 857.0, 'one WooCommerce order holds both products');
+        check($wc_order && (float) $wc_order->get_shipping_total() === 55.0 && $wc_order->get_shipping_method() === 'Dhaka city', 'the WooCommerce order names the delivery area');
+        check((int) wc_get_product($mp_b)->get_stock_quantity() === 2, 'stock goes down for each product');
+        check(count($mp_order['purchase']['content_ids']) === 2 && $mp_order['purchase']['num_items'] === 3, 'the purchase event lists both products');
+        $mp_sales = array_column(Noksha\Analytics\Tracker::by_product(wp_date('Y-m-d 00:00:00', current_time('timestamp') - DAY_IN_SECONDS), 1000), null, 'key');
+        check(($mp_sales['p' . $mp_b]['units'] ?? 0) === 1 && ($mp_sales['p' . $mp_b]['addonUnits'] ?? -1) === 0, 'sales by product: a ticked product is not counted as an add-on');
+    }
+    $mp_mix = $mp_try('01712340110', ['items' => [['id' => $mp_sizes['XL'], 'qty' => 1]]]);
+    check(is_array($mp_mix), 'an option card can be ordered ' . $code($mp_mix));
+    if (is_array($mp_mix)) {
+        $line = Orders::items((int) Orders::find_by_number($mp_mix['orderNumber'])['id'])[0];
+        check((int) $line['product_id'] === $mp_parent_id && (int) $line['variation_id'] === $mp_sizes['XL'] && (float) $line['price'] === 600.0, 'the line records the product and option');
+    }
+
+    $mp_coupon = new WC_Coupon();
+    $mp_coupon->set_code('nkmulti10');
+    $mp_coupon->set_discount_type('percent');
+    $mp_coupon->set_amount(10);
+    $mp_coupon_id = $mp_coupon->save();
+    $mp_with = $mp_try('01712340111', ['items' => [['id' => $mp_a, 'qty' => 1], ['id' => $mp_sizes['M'], 'qty' => 1]], 'coupon' => 'nkmulti10']);
+    check(is_array($mp_with) && (float) $mp_with['value'] === round(795 - 79.5 + 55, 2), 'a coupon applies to all the ticked products ' . (is_array($mp_with) ? $mp_with['value'] : $code($mp_with)));
+    $coupon_req = new WP_REST_Request('POST', '/noksha/v1/coupon');
+    $coupon_req->set_body(wp_json_encode(['nonce' => PublicNonce::create(), 'page_id' => $mp_page, 'code' => 'nkmulti10', 'items' => [['id' => $mp_a, 'qty' => 2]]]));
+    $coupon_req->set_header('content-type', 'application/json');
+    $coupon_res = rest_do_request($coupon_req);
+    check((float) ($coupon_res->get_data()['discount'] ?? 0) === 59.0, 'the coupon preview uses the ticked products ' . wp_json_encode($coupon_res->get_data()));
+
+    Pages::forget_cached($mp_page);
+    $live_req = new WP_REST_Request('GET', '/noksha/v1/live');
+    $live_req->set_query_params(['page_id' => $mp_page]);
+    $live_items = rest_do_request($live_req)->get_data()->data ?? null;
+    $live_items = $live_items ?? rest_do_request($live_req)->get_data();
+    check(is_array($live_items) && count($live_items['items'] ?? []) === 5, 'the live check returns each product\'s price and stock');
+
+    // Without the area choice, the store's zones price the whole basket.
+    $mp_zone_offer = Pages::payload($mp_page)['offer'];
+    $mp_zone_offer['shippingChoice'] = false;
+    Pages::update($mp_page, ['offer' => $mp_zone_offer]);
+    Pages::forget_cached($mp_page);
+    $basket = Pages::document($mp_page)['offer'];
+    $basket['cart'] = Noksha\Orders\Cart::from_input($basket, [$mp_a . ':2', $mp_sizes['M'] . ':1'])['lines'];
+    check(count($basket['cart']) === 2 && Noksha\Orders\Cart::total($basket['cart']) === 1090.0, 'the delivery quote reads id:qty picks');
+    check(Noksha\Orders\Cart::areas($basket, 'bn') === [], 'no areas when the charge follows the address');
+    $default_areas = Noksha\Orders\Cart::areas(['shippingChoice' => true, 'shippingInside' => 60, 'shippingOutside' => 120], 'bn');
+    check($default_areas[0]['label'] === 'ঢাকার ভেতরে' && $default_areas[1]['price'] === 120.0, 'unnamed areas use inside and outside Dhaka in the page language');
+
+    $mp_file = Noksha\Pages\Transfer::export($mp_page);
+    check(($mp_file['offer']['items'][1]['sku'] ?? '') === $mp_sku . 'A' && !isset($mp_file['offer']['items'][1]['price']), 'export keeps ids and SKUs');
+    $mp_file['site'] = 'elsewhere';
+    foreach ($mp_file['offer']['items'] as $i => $item) {
+        $mp_file['offer']['items'][$i]['productId'] = 999999;
+        $mp_file['offer']['items'][$i]['variationId'] = 0;
+    }
+    $mp_in = Noksha\Pages\Transfer::import($mp_file);
+    $in_items = is_array($mp_in) ? Pages::payload($mp_in['id'])['offer']['items'] : [];
+    check(count($in_items) === 2 && $in_items[0]['productId'] === $mp_a && $mp_in['productDropped'] === true, 'on another site products are matched by SKU and the rest reported');
+    $stripped = Noksha\Pages\Library::without_product($basket);
+    check($stripped['multi'] === false && $stripped['items'] === [], 'a copy without a product drops the list');
+
+    foreach ([$mp_page, is_array($mp_in) ? $mp_in['id'] : 0, $mp_coupon_id, $mp_a, $mp_b, $mp_c, $mp_parent_id] as $mp_id) {
+        if ($mp_id) {
+            wp_delete_post($mp_id, true);
+        }
+    }
 } else {
     echo "skip WooCommerce checks (plugin not active)\n";
 }

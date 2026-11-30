@@ -99,6 +99,8 @@ Terms (shown on the sign-up page; no separate privacy policy is published): http
 == Changelog ==
 
 = Unreleased =
+* Several products on one page (Offer tab, WooCommerce): list up to 20 products or options; the buyer ticks any of them and sets each quantity on cards (one column on phones). The summary, delivery charge, coupon and quantity discounts (counted over all pieces) follow. Checkout reads every price and stock from the store and makes one WooCommerce order with all the lines.
+* The buyer picks the delivery area (Offer tab): the order form shows up to six areas with their charges, instead of working the charge out from the address.
 * Shared blocks: make a section shared and add it to other pages. Edit it once and every page that shows it changes (their caches are cleared). A page can turn it back into its own copy. The order form cannot be shared.
 * Table section (size chart, specs): up to 6 columns and 20 rows, a note below, live words in cells, scrolls sideways on phones.
 * Formatted text section: bold, italic, lists, links and small headings, with a simple toolbar. Other tags, scripts and javascript: links are removed.

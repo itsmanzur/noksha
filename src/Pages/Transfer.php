@@ -29,6 +29,15 @@ final class Transfer {
         $offer = $doc['offer'];
         unset($offer['wc']);
         $offer['productSku'] = self::sku((int) ($offer['productId'] ?? 0));
+        foreach ((array) ($offer['items'] ?? []) as $i => $item) {
+            // Only the ids travel, with the SKU to find the product elsewhere.
+            $offer['items'][$i] = [
+                'productId' => (int) $item['productId'],
+                'variationId' => (int) $item['variationId'],
+                'selected' => !empty($item['selected']),
+                'sku' => (string) ($item['sku'] ?? ''),
+            ];
+        }
         $sections = [];
         foreach ($doc['sections'] as $section) {
             if (($section['type'] ?? '') === 'shared') {
@@ -109,6 +118,20 @@ final class Transfer {
         if (($offer['source'] ?? '') !== 'woocommerce') {
             return [$offer, false, false];
         }
+        if (!empty($offer['multi'])) {
+            $items = self::local_items((array) ($offer['items'] ?? []), $same_site);
+            if ($items === []) {
+                return [Library::without_product($offer), false, true];
+            }
+            // Some products may be missing here; say so, and keep the rest.
+            $dropped = count($items) < count((array) $offer['items']);
+            $offer['items'] = $items;
+            if (!$same_site) {
+                $offer['bumps'] = self::local_bumps($offer['bumps'] ?? []);
+                $offer['bump'] = $offer['bumps'][0] ?? ['enabled' => false];
+            }
+            return [$offer, true, $dropped];
+        }
         $id = (int) ($offer['productId'] ?? 0);
         $found = 0;
         if ($same_site && $id > 0 && function_exists('wc_get_product') && wc_get_product($id)) {
@@ -129,6 +152,37 @@ final class Transfer {
             return [$offer, true, false];
         }
         return [Library::without_product($offer), false, true];
+    }
+
+    /**
+     * The listed products that exist on this site: by id on the same site, else by SKU.
+     *
+     * @return list<array{productId:int,variationId:int,selected:bool}>
+     */
+    private static function local_items(array $items, bool $same_site): array {
+        if (!function_exists('wc_get_product')) {
+            return [];
+        }
+        $out = [];
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $product_id = (int) ($item['productId'] ?? 0);
+            $variation_id = (int) ($item['variationId'] ?? 0);
+            if (!$same_site || !wc_get_product($variation_id ?: $product_id)) {
+                $sku = sanitize_text_field((string) ($item['sku'] ?? ''));
+                $found = $sku !== '' ? (int) wc_get_product_id_by_sku($sku) : 0;
+                $product = $found > 0 ? wc_get_product($found) : null;
+                if (!$product) {
+                    continue;
+                }
+                $product_id = $product->is_type('variation') ? (int) $product->get_parent_id() : $found;
+                $variation_id = $product->is_type('variation') ? $found : 0;
+            }
+            $out[] = ['productId' => $product_id, 'variationId' => $variation_id, 'selected' => !empty($item['selected'])];
+        }
+        return $out;
     }
 
     /**
