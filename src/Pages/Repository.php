@@ -7,6 +7,8 @@
 
 namespace Noksha\Pages;
 
+use Noksha\Catalog\WcProduct;
+
 final class Repository {
     public static function create(string $template, string $lang, string $title = ''): int|\WP_Error {
         $doc = Templates::make($template, $lang);
@@ -23,10 +25,16 @@ final class Repository {
             return $id;
         }
         self::write_meta((int) $id, $doc);
+        // Its first save is the template being filled in; no version for that.
+        update_post_meta((int) $id, '_noksha_fresh', 1);
         return (int) $id;
     }
 
-    public static function update(int $id, array $input): array|\WP_Error {
+    /**
+     * @param string $history 'auto' keeps the earlier state in the version history
+     *                        (grouped while editing); 'none' skips it.
+     */
+    public static function update(int $id, array $input, string $history = 'auto'): array|\WP_Error {
         $post = get_post($id);
         if (!$post || $post->post_type !== PostType::TYPE) {
             return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
@@ -38,6 +46,18 @@ final class Repository {
             $title = $post->post_title;
         }
         $status = ($input['status'] ?? $post->post_status) === 'publish' ? 'publish' : 'draft';
+        // A page saved for the first time has no earlier state worth keeping.
+        $fresh = (bool) get_post_meta($id, '_noksha_fresh', true);
+        if ($fresh) {
+            delete_post_meta($id, '_noksha_fresh');
+        } elseif ($history !== 'none') {
+            Versions::before_save(
+                $id,
+                Versions::snapshot($current, $post->post_title),
+                Versions::snapshot($doc, $title),
+                $status === 'publish' && $post->post_status !== 'publish' ? 'publish' : 'auto'
+            );
+        }
         $slug = sanitize_title((string) ($input['slug'] ?? $post->post_name));
         if ($slug === '') {
             $slug = sanitize_title($title);
@@ -55,8 +75,50 @@ final class Repository {
         return self::payload($id);
     }
 
+    /**
+     * A full copy as a draft: sections, offer, order form, colors, SEO and A/B test.
+     *
+     * @return int|\WP_Error New page id.
+     */
+    public static function duplicate(int $id, string $title = '') {
+        $post = get_post($id);
+        if (!$post || $post->post_type !== PostType::TYPE) {
+            return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+        }
+        $doc = self::document($id);
+        $title = $title !== '' ? $title : $post->post_title . ' (2)';
+        $new_id = self::create('blank', $doc['language'], $title);
+        if (is_wp_error($new_id)) {
+            return $new_id;
+        }
+        $saved = self::update($new_id, [
+            'status' => 'draft',
+            'sections' => $doc['sections'],
+            'offer' => $doc['offer'],
+            'checkout' => $doc['checkout'],
+            'tokens' => $doc['tokens'],
+            'seo' => $doc['seo'],
+            'ab' => $doc['ab'],
+            'code' => $doc['code'],
+        ]);
+        if (is_wp_error($saved)) {
+            wp_delete_post($new_id, true);
+            return $saved;
+        }
+        return (int) $new_id;
+    }
+
     /** @var array<int, array|\WP_Error> */
     private static array $payload_cache = [];
+
+    /**
+     * Drop the payload kept for this request, so the next read is fresh.
+     * A request reads each page once; this is for code that changes a product
+     * and then reads the page again (long scripts, tests).
+     */
+    public static function forget_cached(int $id): void {
+        unset(self::$payload_cache[$id]);
+    }
 
     public static function payload(int $id): array|\WP_Error {
         if (array_key_exists($id, self::$payload_cache)) {
@@ -84,6 +146,9 @@ final class Repository {
             'tokens' => $doc['tokens'],
             'seo' => $doc['seo'],
             'ab' => $doc['ab'],
+            'code' => $doc['code'],
+            // The same page in the other language, if linked.
+            'translation' => Translation::of($id),
         ];
         return self::$payload_cache[$id];
     }
@@ -97,7 +162,8 @@ final class Repository {
         $tokens = get_post_meta($id, '_noksha_tokens', true);
         $seo = get_post_meta($id, '_noksha_seo', true);
         $ab = get_post_meta($id, '_noksha_ab', true);
-        return Sanitizer::document([
+        $code = get_post_meta($id, '_noksha_code', true);
+        $doc = Sanitizer::document([
             'language' => is_string($language) ? $language : 'en',
             'motion' => is_string($motion) ? $motion : 'simple',
             'sections' => is_array($sections) ? $sections : [],
@@ -106,17 +172,32 @@ final class Repository {
             'tokens' => is_array($tokens) ? $tokens : null,
             'seo' => is_array($seo) ? $seo : [],
             'ab' => is_array($ab) ? $ab : [],
+            'code' => is_array($code) ? $code : [],
         ], null, true);
+        // WooCommerce offers read name, price, image and stock live.
+        $doc['offer'] = WcProduct::apply($doc['offer']);
+        return $doc;
     }
 
     private static function write_meta(int $id, array $doc): void {
+        // Live WooCommerce data is never stored on the page; only the ids are.
+        unset($doc['offer']['wc']);
+        // A saved page must not be answered from a payload cached before the save.
+        unset(self::$payload_cache[$id]);
         update_post_meta($id, '_noksha_language', $doc['language']);
         update_post_meta($id, '_noksha_motion', $doc['motion'] ?? 'simple');
-        update_post_meta($id, '_noksha_sections', $doc['sections']);
+        // wp_slash: post meta strips one level of backslashes, and scripts and HTML need theirs.
+        update_post_meta($id, '_noksha_sections', wp_slash($doc['sections']));
         update_post_meta($id, '_noksha_checkout', $doc['checkout']);
         update_post_meta($id, '_noksha_offer', $doc['offer']);
         update_post_meta($id, '_noksha_seo', $doc['seo'] ?? Sanitizer::seo([]));
-        update_post_meta($id, '_noksha_ab', $doc['ab'] ?? Sanitizer::ab([]));
+        update_post_meta($id, '_noksha_ab', wp_slash($doc['ab'] ?? Sanitizer::ab([])));
+        $code = $doc['code'] ?? ['css' => '', 'js' => ''];
+        if ($code['css'] === '' && $code['js'] === '') {
+            delete_post_meta($id, '_noksha_code');
+        } else {
+            update_post_meta($id, '_noksha_code', wp_slash($code));
+        }
         if (is_array($doc['tokens'])) {
             update_post_meta($id, '_noksha_tokens', $doc['tokens']);
         } else {

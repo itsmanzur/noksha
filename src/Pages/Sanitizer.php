@@ -10,6 +10,9 @@ namespace Noksha\Pages;
 use Noksha\Brand\Tokens;
 
 final class Sanitizer {
+    /** Characters of CSS, or of JavaScript, in one box. */
+    public const CODE_LIMIT = 50000;
+
     /**
      * @param bool $stored True when the input comes from post meta, whose HTML blocks were filtered on save.
      */
@@ -48,7 +51,7 @@ final class Sanitizer {
         }
 
         $offer = array_key_exists('offer', $input)
-            ? self::offer(is_array($input['offer']) ? $input['offer'] : [])
+            ? self::offer(is_array($input['offer']) ? $input['offer'] : [], is_array($fallback['offer'] ?? null) ? $fallback['offer'] : null)
             : (is_array($fallback['offer'] ?? null) ? $fallback['offer'] : self::offer([]));
         $checkout = array_key_exists('checkout', $input)
             ? self::checkout(is_array($input['checkout']) ? $input['checkout'] : [])
@@ -65,6 +68,16 @@ final class Sanitizer {
         $ab = array_key_exists('ab', $input)
             ? self::ab(is_array($input['ab']) ? $input['ab'] : [], $stored)
             : (is_array($fallback['ab'] ?? null) ? $fallback['ab'] : self::ab([], $stored));
+        $code = array_key_exists('code', $input)
+            ? self::code(is_array($input['code']) ? $input['code'] : [], $stored)
+            : (is_array($fallback['code'] ?? null) ? $fallback['code'] : self::code([], true));
+
+        // Someone who may not add scripts keeps the page's scripts as they were.
+        if (!$stored && !self::can_script()) {
+            $sections = self::keep_scripts($sections, (array) ($fallback['sections'] ?? []));
+            $ab['sections'] = self::keep_scripts($ab['sections'], (array) ($fallback['ab']['sections'] ?? []));
+            $code['js'] = (string) ($fallback['code']['js'] ?? '');
+        }
 
         return [
             'language' => $language,
@@ -75,7 +88,59 @@ final class Sanitizer {
             'tokens' => $tokens,
             'seo' => $seo,
             'ab' => $ab,
+            'code' => $code,
         ];
+    }
+
+    /**
+     * Adding JavaScript to a page follows WordPress: only users who may post
+     * unfiltered HTML (administrators on a single site) can.
+     */
+    public static function can_script(): bool {
+        return current_user_can('unfiltered_html');
+    }
+
+    /**
+     * The page's own CSS and JavaScript.
+     *
+     * @return array{css:string,js:string}
+     */
+    public static function code(array $code, bool $stored = false): array {
+        return [
+            'css' => self::css($code['css'] ?? ''),
+            'js' => ($stored || self::can_script()) ? self::js($code['js'] ?? '') : '',
+        ];
+    }
+
+    /** CSS goes inside a style tag. CSS has no tags, so any tag, or a broken style end, is removed. */
+    public static function css($value): string {
+        $css = noksha_clip(trim((string) $value), self::CODE_LIMIT);
+        return trim((string) preg_replace(['#<[^>]*>#', '#</?\s*style#i'], '', $css));
+    }
+
+    private static function js($value): string {
+        return noksha_clip(trim((string) $value), self::CODE_LIMIT);
+    }
+
+    /**
+     * Put back each HTML block's script from the saved page, by section id.
+     *
+     * @param list<array<string, mixed>> $sections
+     * @return list<array<string, mixed>>
+     */
+    private static function keep_scripts(array $sections, array $saved): array {
+        $old = [];
+        foreach ($saved as $section) {
+            if (is_array($section) && ($section['type'] ?? '') === 'html') {
+                $old[(string) ($section['id'] ?? '')] = (string) ($section['props']['js'] ?? '');
+            }
+        }
+        foreach ($sections as $i => $section) {
+            if ($section['type'] === 'html') {
+                $sections[$i]['props']['js'] = $old[(string) $section['id']] ?? '';
+            }
+        }
+        return $sections;
     }
 
     public static function seo(array $seo): array {
@@ -98,6 +163,8 @@ final class Sanitizer {
     public const BACKGROUNDS = ['none', 'soft', 'warm', 'dark', 'brand', 'gradient'];
 
     public const SPACINGS = ['compact', 'normal', 'roomy'];
+    public const SHOWS = ['all', 'mobile', 'desktop'];
+    public const WHENS = ['always', 'sale', 'not_sale', 'in_stock', 'sold_out', 'dates'];
     public const SIZES = ['sm', 'md', 'lg', 'xl'];
     public const RATIOS = ['auto', 'square', '4-3', '16-9', '3-4'];
     public const FITS = ['cover', 'contain'];
@@ -114,7 +181,8 @@ final class Sanitizer {
     public static function style(string $type, $raw): array {
         $raw = is_array($raw) ? $raw : [];
         if (in_array($type, self::SINGLE_TYPES, true)) {
-            return ['layout' => '', 'bg' => 'none', 'space' => 'normal', 'size' => 'md', 'ratio' => 'auto', 'fit' => 'cover', 'round' => 'md'];
+            // The order form and WhatsApp button show everywhere.
+            return ['layout' => '', 'bg' => 'none', 'space' => 'normal', 'size' => 'md', 'ratio' => 'auto', 'fit' => 'cover', 'round' => 'md', 'show' => 'all', 'when' => 'always', 'from' => '', 'to' => ''];
         }
         $layouts = self::LAYOUTS[$type] ?? [];
         $layout = sanitize_key((string) ($raw['layout'] ?? ''));
@@ -142,7 +210,24 @@ final class Sanitizer {
             'ratio' => $image ? $pick('ratio', self::RATIOS, 'auto') : 'auto',
             'fit' => $image ? $pick('fit', self::FITS, 'cover') : 'cover',
             'round' => $image ? $pick('round', self::ROUNDS, 'md') : 'md',
+            // Where the section shows: every screen, phones only (under 768px), or larger screens only.
+            'show' => $pick('show', self::SHOWS, 'all'),
+            // When it shows: always, during a sale or not, in stock or sold out, or between two dates.
+            'when' => $pick('when', self::WHENS, 'always'),
+            'from' => self::local_time($raw['from'] ?? ''),
+            'to' => self::local_time($raw['to'] ?? ''),
         ];
+    }
+
+    /**
+     * A date and time in the site's time zone, as the editor sends it (2026-12-01T09:00), or ''.
+     */
+    private static function local_time($value): string {
+        $value = substr(trim((string) $value), 0, 16);
+        if (!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$/', $value)) {
+            return '';
+        }
+        return date_create_immutable(str_replace('T', ' ', $value), wp_timezone()) ? $value : '';
     }
 
     public static function section(array $section, bool $stored = false): ?array {
@@ -205,6 +290,24 @@ final class Sanitizer {
                 'themLabel' => self::short($props['themLabel'] ?? '', 40),
                 'rows' => self::compare_rows($props['rows'] ?? []),
             ],
+            // A table (size chart, specs): up to 6 columns and 20 rows of short text.
+            'table' => self::table($props),
+            // Formatted text: paragraphs, bold, italic, lists, links and small headings only.
+            'text' => [
+                'title' => self::short($props['title'] ?? ''),
+                'body' => self::rich($props['body'] ?? ''),
+            ],
+            // A shared block: the page shows the library section it points to.
+            'shared' => [
+                'ref' => sanitize_key((string) ($props['ref'] ?? '')),
+                'name' => self::short($props['name'] ?? '', 80),
+            ],
+            // Bundle cards: the page's quantity steps as cards (1 piece, 2 pieces ...).
+            'bundles' => [
+                'title' => self::short($props['title'] ?? ''),
+                'popular' => max(0, min(10, (int) ($props['popular'] ?? 0))),
+                'showSingle' => !array_key_exists('showSingle', $props) || !empty($props['showSingle']),
+            ],
             'whatsapp' => [
                 'number' => substr(preg_replace('/[^0-9]/', '', (string) ($props['number'] ?? '')) ?? '', 0, 15),
                 'label' => self::short($props['label'] ?? '', 40),
@@ -212,6 +315,9 @@ final class Sanitizer {
             ],
             'html' => [
                 'html' => self::html($props['html'] ?? '', $stored),
+                // This block's own CSS and JavaScript.
+                'css' => self::css($props['css'] ?? ''),
+                'js' => ($stored || self::can_script()) ? self::js($props['js'] ?? '') : '',
             ],
             default => null,
         };
@@ -231,32 +337,166 @@ final class Sanitizer {
         ];
     }
 
-    public static function offer(array $offer): array {
+    /**
+     * Whether two add-ons are the same choice. A store product's name and price are
+     * read live, so only what the page owner picks is compared.
+     */
+    private static function same_bump(array $a, array $b): bool {
+        $key = static function (array $bump): array {
+            $custom = $bump['source'] !== 'woocommerce';
+            return [
+                (bool) $bump['enabled'],
+                $bump['source'],
+                (int) $bump['productId'],
+                (bool) $bump['checkedDefault'],
+                $custom ? $bump['name'] : '',
+                $custom ? (float) $bump['price'] : 0.0,
+            ];
+        };
+        return $key($a) === $key($b);
+    }
+
+    /**
+     * One add-on. A store product only when the main product is one too.
+     *
+     * @return array<string, mixed>
+     */
+    private static function bump(array $bump, string $source): array {
+        $is_wc = $source === 'woocommerce' && ($bump['source'] ?? '') === 'woocommerce' && (int) ($bump['productId'] ?? 0) > 0;
+        return [
+            'source' => $is_wc ? 'woocommerce' : 'custom',
+            'productId' => $is_wc ? max(0, (int) $bump['productId']) : 0,
+            'enabled' => !empty($bump['enabled']),
+            'name' => self::short($bump['name'] ?? '', 120),
+            'price' => self::money($bump['price'] ?? 0),
+            'imageUrl' => self::url($bump['imageUrl'] ?? ''),
+            'checkedDefault' => !empty($bump['checkedDefault']),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed>|null $stored The page's saved offer, to tell which add-on field a client changed.
+     */
+    public static function offer(array $offer, ?array $stored = null): array {
         $outside = self::money($offer['shippingOutside'] ?? $offer['shipping'] ?? 0);
         $inside = array_key_exists('shippingInside', $offer)
             ? self::money($offer['shippingInside'])
             : $outside;
         $default_shipping = self::money($offer['shippingDefault'] ?? $outside);
         $zones = self::shipping_zones($offer, $inside, $outside, $default_shipping);
-        $bump = is_array($offer['bump'] ?? null) ? $offer['bump'] : [];
+        $raw_bumps = is_array($offer['bumps'] ?? null) && $offer['bumps'] !== []
+            ? $offer['bumps']
+            : (is_array($offer['bump'] ?? null) ? [$offer['bump']] : []);
+        $product_id = max(0, (int) ($offer['productId'] ?? 0));
+        // Several products: the buyer ticks any of these. The first one also stands as the page's product.
+        $items = self::offer_items($offer['items'] ?? []);
+        $multi = !empty($offer['multi']) && ($offer['source'] ?? '') === 'woocommerce';
+        $variation_id = max(0, (int) ($offer['variationId'] ?? 0));
+        if ($multi && $items !== []) {
+            $product_id = $items[0]['productId'];
+            $variation_id = $items[0]['variationId'];
+        }
+        $source = ($offer['source'] ?? '') === 'woocommerce' && $product_id > 0 ? 'woocommerce' : 'custom';
+        $bumps = [];
+        foreach (array_slice($raw_bumps, 0, 3) as $raw) {
+            if (is_array($raw)) {
+                $bumps[] = self::bump($raw, $source);
+            }
+        }
+        // An older client edits only 'bump' and sends back the 'bumps' it read; a newer one
+        // edits 'bumps' and may send back the old 'bump'. Compared with the saved page, the
+        // field that changed is the one the client meant.
+        if (is_array($offer['bump'] ?? null) && is_array($offer['bumps'] ?? null)) {
+            $legacy = self::bump($offer['bump'], $source);
+            if ($bumps === []) {
+                $bumps = [$legacy];
+            } elseif ($stored !== null) {
+                $saved_list = is_array($stored['bumps'] ?? null) && $stored['bumps'] !== []
+                    ? $stored['bumps']
+                    : (is_array($stored['bump'] ?? null) ? [$stored['bump']] : []);
+                $saved_first = isset($saved_list[0]) && is_array($saved_list[0]) ? self::bump($saved_list[0], $source) : self::bump([], $source);
+                if (self::same_bump($legacy, $saved_first) === false && self::same_bump($bumps[0], $saved_first)) {
+                    $bumps[0] = $legacy;
+                }
+            }
+        }
         return [
+            // Show the product's gallery under the main image (store products with several images).
+            'gallery' => !array_key_exists('gallery', $offer) || !empty($offer['gallery']),
+            // "Only 3 left", from the real stock, when it is at or below this number.
+            'stockHint' => !empty($offer['stockHint']),
+            'stockHintMax' => max(1, min(50, (int) ($offer['stockHintMax'] ?? 10))),
+            'source' => $source,
+            'productId' => $source === 'woocommerce' ? $product_id : 0,
+            'variationId' => $source === 'woocommerce' ? $variation_id : 0,
+            'multi' => $multi && $source === 'woocommerce' && $items !== [],
+            'items' => $source === 'woocommerce' ? $items : [],
+            // The buyer picks the delivery area (and its charge) instead of it following the address.
+            'shippingChoice' => !empty($offer['shippingChoice']),
+            'shippingOptions' => self::shipping_options($offer['shippingOptions'] ?? []),
             'productName' => self::short($offer['productName'] ?? '', 180),
             'price' => self::money($offer['price'] ?? 0),
             'compareAt' => self::money($offer['compareAt'] ?? 0),
+            // Quantity discounts: "buy 2 or more, save 50".
+            'tiers' => \Noksha\Orders\Pricing::clean_tiers($offer['tiers'] ?? []),
             'shipping' => $default_shipping,
             'shippingDefault' => $default_shipping,
             'shippingInside' => $inside,
             'shippingOutside' => $outside,
             'shippingZones' => $zones,
+            // Delivery charge: these zones, the store's WooCommerce zones, or WooCommerce first and these when no zone matches.
+            'shippingSource' => $source === 'woocommerce' && in_array($offer['shippingSource'] ?? '', ['woocommerce', 'auto'], true) ? (string) $offer['shippingSource'] : 'noksha',
             'imageUrl' => self::url($offer['imageUrl'] ?? ''),
-            'bump' => [
-                'enabled' => !empty($bump['enabled']),
-                'name' => self::short($bump['name'] ?? '', 120),
-                'price' => self::money($bump['price'] ?? 0),
-                'imageUrl' => self::url($bump['imageUrl'] ?? ''),
-                'checkedDefault' => !empty($bump['checkedDefault']),
-            ],
+            // Add-ons beside the order summary (up to 3); 'bump' stays as the first, for older readers.
+            'bumps' => $bumps,
+            'bump' => $bumps[0] ?? self::bump([], 'custom'),
         ];
+    }
+
+    /**
+     * The products of a several-products page: only ids and "ticked from the start" are saved.
+     *
+     * @param mixed $items
+     * @return list<array{productId:int,variationId:int,selected:bool}>
+     */
+    private static function offer_items($items): array {
+        $out = [];
+        foreach ((array) $items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $product_id = max(0, (int) ($item['productId'] ?? 0));
+            $variation_id = max(0, (int) ($item['variationId'] ?? 0));
+            $key = $variation_id ?: $product_id;
+            if ($product_id <= 0 || isset($out[$key])) {
+                continue;
+            }
+            $out[$key] = ['productId' => $product_id, 'variationId' => $variation_id, 'selected' => !empty($item['selected'])];
+        }
+        return array_slice(array_values($out), 0, \Noksha\Orders\Cart::MAX_ITEMS);
+    }
+
+    /**
+     * @param mixed $options
+     * @return list<array{id:string,label:string,price:float}>
+     */
+    private static function shipping_options($options): array {
+        $out = [];
+        foreach (array_slice((array) $options, 0, \Noksha\Orders\Cart::MAX_AREAS) as $option) {
+            if (!is_array($option)) {
+                continue;
+            }
+            $id = sanitize_key((string) ($option['id'] ?? ''));
+            if ($id === '' || isset($out[$id])) {
+                $id = 'a_' . strtolower(wp_generate_password(6, false, false));
+            }
+            $out[$id] = [
+                'id' => $id,
+                'label' => self::short($option['label'] ?? '', 80),
+                'price' => self::money($option['price'] ?? 0),
+            ];
+        }
+        return array_values($out);
     }
 
     /**
@@ -348,6 +588,8 @@ final class Sanitizer {
             $base['fields'][$key] = [
                 'enabled' => $enabled,
                 'required' => $required,
+                // The page owner's own name for the field ('' = the standard one).
+                'label' => self::short($incoming['label'] ?? '', 60),
             ];
         }
         $base['fields']['name']['enabled'] = true;
@@ -377,7 +619,124 @@ final class Sanitizer {
         }
         $base['trustBadges'] = $badges;
         $base['deliveryNote'] = self::long($checkout['deliveryNote'] ?? '', 300);
+        // A coupon field, offered only for a WooCommerce product.
+        $base['coupon'] = !empty($checkout['coupon']);
+        // Two steps: the buyer's details first, then payment.
+        $base['multiStep'] = !empty($checkout['multiStep']);
+        $base['customFields'] = self::custom_fields($checkout['customFields'] ?? []);
+        $base['fieldOrder'] = self::field_order($checkout['fieldOrder'] ?? [], $base['customFields']);
         return $base;
+    }
+
+    /**
+     * @return array{title:string,headers:list<string>,rows:list<list<string>>,note:string}
+     */
+    private static function table(array $props): array {
+        $headers = [];
+        foreach (array_slice((array) ($props['headers'] ?? []), 0, 6) as $header) {
+            $headers[] = self::short($header, 60);
+        }
+        if ($headers === []) {
+            $headers = [''];
+        }
+        $width = count($headers);
+        $rows = [];
+        foreach (array_slice((array) ($props['rows'] ?? []), 0, 20) as $row) {
+            $cells = [];
+            $row = array_values((array) $row);
+            for ($i = 0; $i < $width; $i++) {
+                $cells[] = self::short($row[$i] ?? '', 80);
+            }
+            $rows[] = $cells;
+        }
+        return [
+            'title' => self::short($props['title'] ?? ''),
+            'headers' => $headers,
+            'rows' => $rows,
+            'note' => self::long($props['note'] ?? '', 300),
+        ];
+    }
+
+    /**
+     * Formatted text, kept to a few safe tags. Links get rel="noopener".
+     */
+    public static function rich($value): string {
+        $allowed = [
+            'p' => [], 'br' => [], 'strong' => [], 'b' => [], 'em' => [], 'i' => [], 'u' => [],
+            'ul' => [], 'ol' => [], 'li' => [], 'h3' => [], 'h4' => [], 'blockquote' => [],
+            'a' => ['href' => true, 'target' => true, 'rel' => true],
+        ];
+        $html = wp_kses(noksha_clip((string) $value, 8000), $allowed, ['http', 'https', 'mailto', 'tel']);
+        $html = (string) preg_replace('/<a /i', '<a rel="noopener" ', $html);
+        $html = (string) preg_replace('/(<a [^>]*)rel="noopener" ([^>]*rel=)/i', '$1$2', $html);
+        return trim($html);
+    }
+
+    public const CUSTOM_TYPES = ['text', 'textarea', 'select', 'date'];
+    public const STANDARD_ORDER = ['name', 'phone', 'email', 'area', 'address', 'note'];
+
+    /**
+     * Fields the page owner adds to the order form (up to 5): a label, a kind
+     * (text, long text, a choice from a list, a date) and whether it is required.
+     *
+     * @param mixed $raw
+     * @return list<array{id:string,label:string,type:string,options:list<string>,required:bool}>
+     */
+    public static function custom_fields($raw): array {
+        $out = [];
+        $seen = [];
+        foreach (array_slice((array) $raw, 0, 20) as $field) {
+            if (!is_array($field) || count($out) >= 5) {
+                continue;
+            }
+            $label = self::short($field['label'] ?? '', 60);
+            if ($label === '') {
+                continue;
+            }
+            $id = sanitize_key((string) ($field['id'] ?? ''));
+            if (!preg_match('/^c_[a-z0-9]{4,12}$/', $id) || isset($seen[$id])) {
+                $id = 'c_' . strtolower(wp_generate_password(6, false, false));
+            }
+            $seen[$id] = true;
+            $type = in_array($field['type'] ?? '', self::CUSTOM_TYPES, true) ? (string) $field['type'] : 'text';
+            $options = [];
+            if ($type === 'select') {
+                foreach (array_slice((array) ($field['options'] ?? []), 0, 20) as $option) {
+                    $option = self::short($option, 60);
+                    if ($option !== '' && !in_array($option, $options, true)) {
+                        $options[] = $option;
+                    }
+                }
+                if ($options === []) {
+                    $type = 'text';
+                }
+            }
+            $out[] = ['id' => $id, 'label' => $label, 'type' => $type, 'options' => $options, 'required' => !empty($field['required'])];
+        }
+        return $out;
+    }
+
+    /**
+     * The order of the form's fields. Division, district and upazila move together as "area".
+     *
+     * @param mixed $raw
+     * @return list<string>
+     */
+    public static function field_order($raw, array $custom): array {
+        $all = array_merge(self::STANDARD_ORDER, array_column($custom, 'id'));
+        $order = [];
+        foreach ((array) $raw as $key) {
+            $key = sanitize_key((string) $key);
+            if (in_array($key, $all, true) && !in_array($key, $order, true)) {
+                $order[] = $key;
+            }
+        }
+        foreach ($all as $key) {
+            if (!in_array($key, $order, true)) {
+                $order[] = $key;
+            }
+        }
+        return $order;
     }
 
     private static function short($value, int $limit = 120): string {
@@ -601,6 +960,7 @@ final class Sanitizer {
                 'name' => $name,
                 'text' => $text,
                 'rating' => max(1, min(5, $rating)),
+                'verified' => !empty($item['verified']),
             ];
             if (count($clean) >= 8) {
                 break;

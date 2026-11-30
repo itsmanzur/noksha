@@ -224,7 +224,7 @@ final class Repository {
     public static function items(int $order_id): array {
         global $wpdb;
         $rows = $wpdb->get_results(
-            $wpdb->prepare('SELECT name, qty, price FROM ' . self::items_table() . ' WHERE order_id = %d', $order_id),
+            $wpdb->prepare('SELECT name, qty, price, product_id, variation_id FROM ' . self::items_table() . ' WHERE order_id = %d', $order_id),
             ARRAY_A
         );
         return is_array($rows) ? $rows : [];
@@ -371,6 +371,11 @@ final class Repository {
         $summary['codSettled'] = (int) ($row['cod_settled'] ?? 0) === 1;
         $summary['codSettledAt'] = (string) ($row['cod_settled_at'] ?? '');
         $summary['codShort'] = (float) ($row['cod_short'] ?? 0);
+        $summary['extra'] = self::decode_attribution($row['extra'] ?? '');
+        $summary['discount'] = (float) ($row['discount'] ?? 0);
+        $summary['coupon'] = (string) ($row['coupon'] ?? '');
+        $summary['wcOrderId'] = (int) ($row['wc_order_id'] ?? 0);
+        $summary['wcEditUrl'] = WcBridge::edit_url((int) ($row['wc_order_id'] ?? 0));
         $summary['items'] = self::items((int) $row['id']);
         $summary['notes'] = self::notes((int) $row['id']);
         $summary['allowedStatuses'] = self::TRANSITIONS[(string) $row['status']] ?? [];

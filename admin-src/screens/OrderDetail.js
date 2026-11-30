@@ -389,6 +389,21 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 						</Button>
 					</div>
 				) : null}
+				{detail.discount > 0 ? (
+					<p className="nk-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>
+						<strong>{t('orders.discount')}:</strong> −{money(detail.discount)}{detail.coupon ? ' · ' + t('orders.coupon') + ' ' + detail.coupon : ''}
+					</p>
+				) : null}
+				{detail.wcOrderId > 0 ? (
+					<p className="nk-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>
+						<strong>{t('orders.wcOrder')}:</strong>{' '}
+						{detail.wcEditUrl ? (
+							<a href={detail.wcEditUrl} target="_blank" rel="noreferrer">#{detail.wcOrderId}</a>
+						) : (
+							<span>#{detail.wcOrderId}</span>
+						)}
+					</p>
+				) : null}
 				{detail.status === 'shipped' && detail.trackingCode ? (
 					<p className="nk-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>
 						<strong>{t('orders.tracking')}:</strong> {detail.trackingCode}
@@ -550,6 +565,16 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 						{t('orders.addNote')}
 					</Button>
 				</form>
+				{(detail.extra || []).length ? (
+					<div className="nk-order-extra">
+						<strong>{t('orders.extra')}</strong>
+						<ul>
+							{detail.extra.map((item, index) => (
+								<li key={index}><span className="nk-muted">{item.label}:</span> {item.value}</li>
+							))}
+						</ul>
+					</div>
+				) : null}
 				{detail.note ? (
 					<p className="nk-muted" style={{ marginTop: 12 }}>
 						{t('orders.note')}: {detail.note}

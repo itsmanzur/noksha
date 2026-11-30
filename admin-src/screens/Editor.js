@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { api, AsyncView, money } from '../api';
 import { useConfirm } from '../providers';
-import { Modal, Tabs } from '../ui';
+import { copyPageLink } from '../share';
+import { Button, Modal, Tabs } from '../ui';
 import { EditorTopBar } from './EditorTopBar';
 import { EditorSectionList } from './EditorSectionList';
 import { Icon, IconButton, SECTION_ICONS } from './editorShared';
@@ -20,8 +21,8 @@ function previewScale(device, fit) {
 /** Section picker groups, ordered by what the seller is trying to do. */
 const TYPE_GROUPS = [
   { key: 'attention', types: ['hero', 'countdown', 'whatsapp'] },
-  { key: 'trust', types: ['benefits', 'reviews', 'guarantee', 'faq', 'compare'] },
-  { key: 'product', types: ['product', 'gallery', 'video', 'steps', 'order_form'] },
+  { key: 'trust', types: ['benefits', 'reviews', 'guarantee', 'faq', 'compare', 'table', 'text'] },
+  { key: 'product', types: ['product', 'bundles', 'gallery', 'video', 'steps', 'order_form'] },
   { key: 'advanced', types: ['html'] },
 ];
 
@@ -50,8 +51,30 @@ function insertIndex(sections, type, selectedId) {
   return formIndex >= 0 ? formIndex : sections.length;
 }
 const HTML_LIMIT = 20000;
+const CODE_LIMIT = 50000;
+// JavaScript is only for users WordPress lets post unfiltered HTML.
+const CAN_SCRIPT = Boolean(window.nokshaBoot && window.nokshaBoot.unfilteredHtml);
+
+/** A CSS or JavaScript box. Scripts are read-only for users who may not add them. */
+function CodeBox({ t, kind, value, onChange }) {
+  const locked = kind === 'js' && !CAN_SCRIPT;
+  return (
+    <Field label={t('code.' + kind)} help={locked ? t('code.jsLocked') : t('code.' + kind + 'Help')}>
+      <textarea
+        className="nk-code"
+        rows={kind === 'js' ? 8 : 6}
+        spellCheck="false"
+        dir="ltr"
+        value={value || ''}
+        maxLength={CODE_LIMIT}
+        readOnly={locked}
+        placeholder={kind === 'js' ? "document.querySelector('.my-button')…" : '.my-box { padding: 16px; }'}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </Field>
+  );
+}
 const METHODS = ['cod', 'manual_bkash', 'manual_nagad', 'sslcommerz'];
-const FIELD_KEYS = ['name', 'phone', 'email', 'division', 'district', 'upazila', 'address', 'note'];
 const ITEM_LIMITS = { benefits: 6, reviews: 8, faq: 12, steps: 6 };
 const SINGLE_TYPES = ['order_form', 'whatsapp'];
 const BULLET_LIMIT = 8;
@@ -94,7 +117,7 @@ function blankSection(type, t) {
     reviews: { title: t('section.reviews'), items: [{ name: '', text: '', rating: 5 }] },
     faq: { title: t('section.faq'), items: [{ q: '', a: '' }] },
     guarantee: { title: t('section.guarantee'), text: '' },
-    html: { html: '' },
+    html: { html: '', css: '', js: '' },
     order_form: { title: t('section.order_form'), buttonLabel: t('editor.orderNow') },
     gallery: { title: t('section.gallery'), images: [] },
     video: { title: t('section.video'), url: '', caption: '' },
@@ -109,6 +132,9 @@ function blankSection(type, t) {
       rows: [{ label: '', us: '✓', them: '✗' }],
     },
     whatsapp: { number: '', label: '', message: '' },
+    bundles: { title: t('section.bundles'), popular: 0, showSingle: true },
+    table: { title: t('section.table'), headers: [t('table.size'), t('table.chest'), t('table.length')], rows: [['M', '', ''], ['L', '', '']], note: '' },
+    text: { title: '', body: '' },
   };
   return {
     id: 's_' + Math.random().toString(36).slice(2, 10),
@@ -167,6 +193,12 @@ export function Editor({ t, id, go }) {
   const [redoStack, setRedoStack] = useState([]);
   const [settingsTab, setSettingsTab] = useState('offer');
   const [addOpen, setAddOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  // The look-over before going live: its findings, and whether publishing is waiting on it.
+  const [checkup, setCheckup] = useState(null);
+  const checkingRef = useRef(false);
+  // The address, shown right after the page goes live.
+  const [wentLive, setWentLive] = useState('');
   // Focus mode by default: hides the WP admin menu/bar so the preview gets the full width.
   const [fullscreen, setFullscreen] = useState(true);
 
@@ -177,6 +209,7 @@ export function Editor({ t, id, go }) {
   const pageRef = useRef(null);
   const actionsRef = useRef({});
   const autosaveRef = useRef(0);
+  const queuedRef = useRef(null);
   const skipHistoryRef = useRef(false);
   const editingRef = useRef(false);
   const [toolbar, setToolbar] = useState(null);
@@ -217,6 +250,12 @@ export function Editor({ t, id, go }) {
   }
 
   useEffect(load, [id]);
+
+  // "My sections" and "My templates".
+  const [library, setLibrary] = useState([]);
+  useEffect(() => {
+    api('library').then((data) => setLibrary(data.items || [])).catch(() => {});
+  }, []);
 
   useEffect(() => {
     api('settings').then(setSettings).catch(() => {});
@@ -474,6 +513,18 @@ export function Editor({ t, id, go }) {
     setRedoStack([]);
   }
 
+  // The other-language link is saved by its own request, so it does not make the page "unsaved".
+  function setTranslation(translation) {
+    setPage((current) => ({ ...current, translation }));
+    setSaved((current) => {
+      try {
+        return JSON.stringify({ ...JSON.parse(current), translation });
+      } catch (err) {
+        return current;
+      }
+    });
+  }
+
   function patch(partial) {
     setPage((current) => {
       pushHistory(current);
@@ -535,6 +586,23 @@ export function Editor({ t, id, go }) {
     setView({ kind: 'settings' });
   }
 
+  function replaceSection(sectionId, next) {
+    setSections((sections) => sections.map((item) => (item.id === sectionId ? next : item)));
+    setView({ kind: 'section', id: next.id });
+  }
+
+  function insertShared(item) {
+    const created = { id: 's_' + Math.random().toString(36).slice(2, 10), type: 'shared', hidden: false, props: { ref: item.id, name: item.name }, style: {} };
+    const anchorId = selectedRef.current;
+    setSections((sections) => {
+      const next = sections.slice();
+      next.splice(insertIndex(sections, item.type, anchorId), 0, created);
+      return next;
+    });
+    setView({ kind: 'section', id: created.id });
+    setAddOpen(false);
+  }
+
   function patchSection(sectionId, props) {
     setSections((sections) => sections.map((section) => (
       section.id === sectionId ? { ...section, props: { ...section.props, ...props } } : section
@@ -593,12 +661,52 @@ export function Editor({ t, id, go }) {
     setAddOpen(false);
   }
 
+  function insertSaved(item) {
+    const created = { ...item.section, id: 's_' + Math.random().toString(36).slice(2, 10), hidden: false };
+    const anchorId = selectedRef.current;
+    setSections((sections) => {
+      const next = sections.slice();
+      next.splice(insertIndex(sections, created.type, anchorId), 0, created);
+      return next;
+    });
+    setView({ kind: 'section', id: created.id });
+    setAddOpen(false);
+  }
+
+  async function deleteSaved(item) {
+    const ok = await confirm({
+      title: t('common.confirm'),
+      message: (item.kind === 'shared' ? t('shared.deleteConfirm') : t('library.deleteConfirm')).replace('{name}', item.name),
+      confirmLabel: t('common.confirm'),
+      cancelLabel: t('common.cancel'),
+      danger: true,
+    });
+    if (ok) {
+      api('library/' + item.id, { method: 'DELETE' }).then((data) => setLibrary(data.items || [])).catch(() => {});
+    }
+  }
+
+  // A save asked for while another runs (Publish during an autosave): done right after it.
+  function runQueued() {
+    const queued = queuedRef.current;
+    queuedRef.current = null;
+    if (queued !== null) {
+      window.setTimeout(() => actionsRef.current.saveAs(queued || undefined), 0);
+    }
+  }
+
   function save(nextStatus) {
     const current = pageRef.current;
-    if (!current || saving) {
+    if (!current) {
+      return;
+    }
+    if (saving) {
+      // Publishing wins over a plain save that was already waiting.
+      queuedRef.current = nextStatus || queuedRef.current || '';
       return;
     }
     const target = nextStatus || current.status;
+    const goingLive = target === 'publish' && liveStatus !== 'publish';
     const body = { ...current, status: target };
     setSaving(target === 'publish' && liveStatus !== 'publish' ? 'publish' : 'save');
     setError('');
@@ -613,13 +721,52 @@ export function Editor({ t, id, go }) {
         setSaved(JSON.stringify({ ...current, status: data.status, link: data.link, slug: data.slug }));
       }
       setLiveStatus(data.status);
+      if (goingLive && data.status === 'publish') {
+        setWentLive(data.link || '');
+      }
       setSaving('');
       setJustSaved(true);
       window.setTimeout(() => setJustSaved(false), 2500);
+      runQueued();
     }).catch((err) => {
       setError(err.message);
       setSaving('');
+      queuedRef.current = null;
     });
+  }
+
+  function checkPage(publishing) {
+    if (checkingRef.current || !pageRef.current) {
+      return;
+    }
+    checkingRef.current = true;
+    api('pages/check', { method: 'POST', body: pageRef.current }).then((data) => {
+      const issues = data.issues || [];
+      if (publishing && !issues.length) {
+        save('publish');
+      } else {
+        setCheckup({ issues, publishing });
+      }
+    }).catch((err) => {
+      // The check is a help, not a gate: if it cannot run, publishing goes on.
+      if (publishing) {
+        save('publish');
+      } else {
+        setError(err.message);
+      }
+    }).then(() => { checkingRef.current = false; });
+  }
+
+  // The button beside a finding goes to where it is fixed.
+  function fixIssue(issue) {
+    setCheckup(null);
+    if (issue.screen) {
+      leave(issue.screen);
+    } else if (issue.sectionId) {
+      setView({ kind: 'section', id: issue.sectionId });
+    } else if (issue.tab) {
+      openSettings(issue.tab);
+    }
   }
 
   async function leave(path) {
@@ -658,6 +805,7 @@ export function Editor({ t, id, go }) {
 
   actionsRef.current = {
     save: () => save(),
+    saveAs: (status) => save(status),
     undo,
     redo,
     pick: (sectionId) => setView({ kind: 'section', id: sectionId, from: 'preview' }),
@@ -694,10 +842,39 @@ export function Editor({ t, id, go }) {
             onRedo={redo}
             onToggleFullscreen={() => setFullscreen((value) => !value)}
             onDevice={setDevice}
-            onSave={save}
+            onSave={(status) => (status === 'publish' ? checkPage(true) : save(status))}
+            onCheck={() => checkPage(false)}
             onSaveDraft={() => save('draft')}
             onUnpublish={() => save('draft')}
+            onHistory={() => setHistoryOpen(true)}
           />
+          {wentLive ? <PageIsLive t={t} link={wentLive} onClose={() => setWentLive('')} /> : null}
+          {checkup ? (
+            <PageCheck
+              t={t}
+              checkup={checkup}
+              onClose={() => setCheckup(null)}
+              onFix={fixIssue}
+              onPublish={() => { setCheckup(null); save('publish'); }}
+            />
+          ) : null}
+          {historyOpen ? (
+            <VersionHistory
+              t={t}
+              pageId={page.id}
+              dirty={dirty}
+              live={liveStatus === 'publish'}
+              onClose={() => setHistoryOpen(false)}
+              onRestored={(data) => {
+                setPage(data);
+                setSaved(JSON.stringify(data));
+                setLiveStatus(data.status);
+                setHistory([]);
+                setRedoStack([]);
+                setView({ kind: 'home' });
+              }}
+            />
+          ) : null}
           {error ? <div className="nk-banner nk-ed-error" role="alert">{error}</div> : null}
           <div className="nk-editor-cols nk-ed-body">
             <aside className="nk-editor-pane nk-ed-side">
@@ -723,11 +900,15 @@ export function Editor({ t, id, go }) {
                   onSettingsTab={setSettingsTab}
                   onBack={() => setView({ kind: 'home' })}
                   onPatch={patch}
+                  onTranslation={setTranslation}
                   onPatchSection={patchSection}
                   onPatchStyle={patchSectionStyle}
                   onOpenSettings={openSettings}
                   onToggleHidden={toggleHidden}
                   onRemoveSection={removeSection}
+                  onLibraryChange={setLibrary}
+                  library={library}
+                  onReplaceSection={replaceSection}
                   onRemovePage={removePage}
                   onLeave={leave}
                 />
@@ -790,6 +971,43 @@ export function Editor({ t, id, go }) {
                 ? `${t('editor.addAfter')} ${t('section.' + section.type)}`
                 : t('editor.addHelp')}
             </p>
+            {library.some((item) => item.kind === 'shared') ? (
+              <div className="nk-type-group">
+                <h3 className="nk-type-group-title">{t('shared.group')}</h3>
+                <ul className="nk-library-list">
+                  {library.filter((item) => item.kind === 'shared').map((item) => (
+                    <li key={item.id}>
+                      <button type="button" className="nk-library-item" onClick={() => insertShared(item)}>
+                        <span className="nk-type-icon"><Icon name="link" size={16} /></span>
+                        <strong>{item.name}</strong>
+                        <small>{t('section.' + item.type)}</small>
+                      </button>
+                      <IconButton icon="trash" label={t('shared.delete')} danger onClick={() => deleteSaved(item)} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {library.some((item) => item.kind === 'section') ? (
+              <div className="nk-type-group">
+                <h3 className="nk-type-group-title">{t('library.mySections')}</h3>
+                <ul className="nk-library-list">
+                  {library.filter((item) => item.kind === 'section').map((item) => {
+                    const taken = SINGLE_TYPES.includes(item.type) && page.sections.some((row) => row.type === item.type);
+                    return (
+                      <li key={item.id}>
+                        <button type="button" className="nk-library-item" disabled={taken} onClick={() => insertSaved(item)}>
+                          <span className="nk-type-icon"><Icon name={SECTION_ICONS[item.type] || 'layout'} size={16} /></span>
+                          <strong>{item.name}</strong>
+                          <small>{taken ? t('editor.alreadyAdded') : t('section.' + item.type)}</small>
+                        </button>
+                        <IconButton icon="trash" label={t('library.delete')} danger onClick={() => deleteSaved(item)} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
             {TYPE_GROUPS.map((group) => (
               <div key={group.key} className="nk-type-group">
                 <h3 className="nk-type-group-title">{t('editor.group.' + group.key)}</h3>
@@ -827,6 +1045,7 @@ function EditorInspector({
   onSettingsTab,
   onBack,
   onPatch,
+  onTranslation,
   onPatchSection,
   onPatchStyle,
   onOpenSettings,
@@ -834,6 +1053,9 @@ function EditorInspector({
   onRemoveSection,
   onRemovePage,
   onLeave,
+  onLibraryChange,
+  library,
+  onReplaceSection,
 }) {
   if (view.kind === 'section' && section) {
     return (
@@ -852,14 +1074,52 @@ function EditorInspector({
           {section.hidden ? (
             <p className="nk-note"><Icon name="eyeOff" size={16} /> {t('editor.hiddenNote')}</p>
           ) : null}
-          <SectionFields
-            key={section.id}
-            t={t}
-            section={section}
-            onChange={(props) => onPatchSection(section.id, props)}
-            onOpen={onOpenSettings}
-          />
-          <StyleFields t={t} section={section} onChange={(style) => onPatchStyle(section.id, style)} />
+          {section.type === 'shared' ? (
+            <SharedBlockFields
+              key={section.id}
+              t={t}
+              section={section}
+              page={page}
+              library={library || []}
+              onOpen={onOpenSettings}
+              onLibraryChange={onLibraryChange}
+              onRefresh={() => onPatchSection(section.id, { v: Date.now() })}
+              onDetach={(copy) => onReplaceSection(section.id, { ...copy, id: section.id, hidden: section.hidden })}
+            />
+          ) : (
+            <>
+              <SectionFields
+                key={section.id}
+                t={t}
+                section={section}
+                onChange={(props) => onPatchSection(section.id, props)}
+                onOpen={onOpenSettings}
+                offer={page.offer}
+              />
+              <StyleFields t={t} section={section} onChange={(style) => onPatchStyle(section.id, style)} />
+              <SaveToLibrary
+                key={'save-' + section.id}
+                t={t}
+                label={t('library.saveSection')}
+                help={t('library.saveSectionHelp')}
+                defaultName={t('section.' + section.type)}
+                onSave={(name) => api('library', { method: 'POST', body: { kind: 'section', name, section } }).then((data) => onLibraryChange && onLibraryChange(data.items || []))}
+              />
+              {section.type !== 'order_form' ? (
+                <SaveToLibrary
+                  key={'share-' + section.id}
+                  t={t}
+                  label={t('shared.make')}
+                  help={t('shared.makeHelp')}
+                  defaultName={t('section.' + section.type)}
+                  onSave={(name) => api('library', { method: 'POST', body: { kind: 'shared', name, section } }).then((data) => {
+                    if (onLibraryChange) onLibraryChange(data.items || []);
+                    onReplaceSection(section.id, { id: section.id, type: 'shared', hidden: section.hidden, props: { ref: data.id, name }, style: {} });
+                  })}
+                />
+              ) : null}
+            </>
+          )}
           <div className="nk-panel-foot">
             <button type="button" className="nk-btn-ghost nk-btn-icon" onClick={() => onToggleHidden(section.id)}>
               <Icon name={section.hidden ? 'eye' : 'eyeOff'} size={16} /> {section.hidden ? t('editor.showSection') : t('editor.hideSection')}
@@ -888,9 +1148,19 @@ function EditorInspector({
       content: (
         <>
           <p className="nk-muted">{t('offer.helpIntro')}</p>
-          <OfferFields t={t} offer={page.offer} onChange={(offer) => onPatch({ offer })} />
+          <OfferFields
+            t={t}
+            offer={page.offer}
+            onChange={(offer) => onPatch({ offer })}
+            afterProduct={<WcSuggestions t={t} page={page} onPatchSection={onPatchSection} />}
+          />
         </>
       ),
+    },
+    {
+      value: 'delivery',
+      label: t('editor.deliveryTitle'),
+      content: <DeliveryFields t={t} offer={page.offer} onChange={(offer) => onPatch({ offer })} />,
     },
     {
       value: 'checkout',
@@ -898,29 +1168,38 @@ function EditorInspector({
       content: <CheckoutFields t={t} checkout={page.checkout} settings={settings} onChange={(checkout) => onPatch({ checkout })} onSetup={() => onLeave('payments')} />,
     },
     {
-      value: 'seo',
-      label: t('editor.seoTab'),
-      content: <PageSeoFields t={t} page={page} onChange={onPatch} />,
-    },
-    {
-      value: 'ab',
-      label: t('ab.title'),
-      content: <PageAbFields t={t} page={page} onChange={onPatch} />,
-    },
-    {
-      value: 'colors',
-      label: t('editor.colorsTitle'),
+      value: 'more',
+      label: t('editor.moreTitle'),
       content: (
-        <>
-          <p className="nk-muted">{t('editor.colorsHelp')}</p>
-          <ColorFields t={t} tokens={page.tokens} onChange={(tokens) => onPatch({ tokens })} />
-        </>
+        <div className="nk-form-stack">
+          <More title={t('editor.colorsTitle')}>
+            <p className="nk-muted">{t('editor.colorsHelp')}</p>
+            <ColorFields t={t} tokens={page.tokens} onChange={(tokens) => onPatch({ tokens })} />
+          </More>
+          <More title={t('editor.pageTitle')}>
+          <PageMetaFields t={t} page={page} onChange={onPatch} onDelete={onRemovePage} />
+          <TranslationFields t={t} page={page} onLinked={onTranslation} onOpen={(id) => onLeave('pages/' + id)} />
+          <SaveToLibrary
+            t={t}
+            label={t('library.savePage')}
+            help={t('library.savePageHelp')}
+            defaultName={page.title}
+            onSave={(name) => api('library', { method: 'POST', body: { kind: 'page', name, pageId: page.id, page: { language: page.language, sections: page.sections, checkout: page.checkout, offer: page.offer, tokens: page.tokens } } }).then((data) => onLibraryChange && onLibraryChange(data.items || []))}
+          />
+          </More>
+          <More title={t('code.title')} open={Boolean(page.code && (page.code.css || page.code.js))}>
+            <p className="nk-muted">{t('code.pageHelp')}</p>
+            <CodeBox t={t} kind="css" value={page.code && page.code.css} onChange={(css) => onPatch({ code: { ...(page.code || {}), css } })} />
+            <CodeBox t={t} kind="js" value={page.code && page.code.js} onChange={(js) => onPatch({ code: { ...(page.code || {}), js } })} />
+          </More>
+          <More title={t('editor.seoTab')}>
+            <PageSeoFields t={t} page={page} onChange={onPatch} />
+          </More>
+          <More title={t('ab.title')} open={page.ab && page.ab.enabled}>
+            <PageAbFields t={t} page={page} onChange={onPatch} />
+          </More>
+        </div>
       ),
-    },
-    {
-      value: 'page',
-      label: t('editor.pageTitle'),
-      content: <PageMetaFields t={t} page={page} onChange={onPatch} onDelete={onRemovePage} />,
     },
   ];
 
@@ -1037,6 +1316,8 @@ const STYLE_LAYOUTS = {
 };
 const STYLE_BACKGROUNDS = ['none', 'soft', 'warm', 'dark', 'brand', 'gradient'];
 const STYLE_SPACINGS = ['compact', 'normal', 'roomy'];
+const STYLE_SHOWS = ['all', 'mobile', 'desktop'];
+const STYLE_WHENS = ['always', 'sale', 'not_sale', 'in_stock', 'sold_out', 'dates'];
 const STYLE_SIZES = ['sm', 'md', 'lg', 'xl'];
 const STYLE_SIZE_SCALE = { sm: 0.88, md: 1, lg: 1.15, xl: 1.3 };
 const STYLE_RATIOS = ['auto', 'square', '4-3', '16-9', '3-4'];
@@ -1052,6 +1333,404 @@ function headingRange(type, size) {
 }
 
 /** Look & feel: layout variant, background band and spacing for one section. */
+/**
+ * Other language: link this page to the same page in Bangla or English. Both
+ * pages then show a language switch. "Make the copy" creates the other page.
+ */
+function TranslationFields({ t, page, onLinked, onOpen }) {
+  const confirm = useConfirm();
+  const other = page.translation || null;
+  const otherLang = page.language === 'bn' ? 'en' : 'bn';
+  const [pages, setPages] = useState(null);
+  const [pick, setPick] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    if (other) {
+      return;
+    }
+    api('pages?per_page=100').then((data) => setPages((data.pages || []).filter((row) => row.id !== page.id && row.language === otherLang))).catch(() => setPages([]));
+  }, [page.id, other ? other.id : 0, otherLang]);
+
+  function run(request) {
+    setBusy(true);
+    setMessage('');
+    return request
+      .catch((err) => {
+        setMessage(err.message || t('common.error'));
+        return null;
+      })
+      .then((data) => {
+        setBusy(false);
+        return data;
+      });
+  }
+
+  async function makeCopy() {
+    const ok = await confirm({
+      title: t('translation.copy.' + otherLang),
+      message: t('translation.copyConfirm'),
+      confirmLabel: t('translation.copy.' + otherLang),
+      cancelLabel: t('common.cancel'),
+    });
+    if (!ok) {
+      return;
+    }
+    const data = await run(api('pages/' + page.id + '/translation/copy', { method: 'POST' }));
+    if (data) {
+      onLinked(data.translation);
+      setMessage(t('translation.copied'));
+    }
+  }
+
+  async function link(id) {
+    const data = await run(api('pages/' + page.id + '/translation', { method: 'POST', body: { pageId: id } }));
+    if (data) {
+      onLinked(data.translation);
+    }
+  }
+
+  return (
+    <div className="nk-translation">
+      <h3 className="nk-group-title">{t('translation.title')}</h3>
+      <p className="nk-help">{t('translation.help')}</p>
+      {other ? (
+        <div className="nk-translation-linked">
+          <p>
+            <strong>{t('translation.lang.' + other.language)}:</strong> {other.title}
+            {other.status !== 'publish' ? <span className="nk-muted"> ({t('translation.draft')})</span> : null}
+          </p>
+          <div className="nk-library-actions">
+            <button type="button" className="nk-btn-ghost" onClick={() => onOpen(other.id)}>{t('translation.open')}</button>
+            <button type="button" className="nk-btn-ghost" disabled={busy} onClick={() => link(0)}>{t('translation.unlink')}</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <button type="button" className="nk-btn" disabled={busy} onClick={makeCopy}>{t('translation.copy.' + otherLang)}</button>
+          {pages && pages.length ? (
+            <div className="nk-translation-pick">
+              <label className="nk-field">
+                <span>{t('translation.pick.' + otherLang)}</span>
+                <select value={pick} onChange={(event) => setPick(event.target.value)}>
+                  <option value="">—</option>
+                  {pages.map((row) => <option key={row.id} value={row.id}>{row.title}</option>)}
+                </select>
+              </label>
+              <button type="button" className="nk-btn-ghost" disabled={busy || !pick} onClick={() => link(Number(pick))}>{t('translation.link')}</button>
+            </div>
+          ) : null}
+        </>
+      )}
+      {message ? <p className="nk-muted" role="status">{message}</p> : null}
+    </div>
+  );
+}
+
+/** The page just went live: its address, to copy or open. */
+function PageIsLive({ t, link, onClose }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t('live.title')}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>{t('check.close')}</Button>
+          <a className="nk-ui-btn is-secondary is-md nk-live-open" href={link} target="_blank" rel="noreferrer">{t('live.open')}</a>
+          <Button onClick={() => copyPageLink(link).then(() => setCopied(true)).catch(() => {})}>{copied ? t('live.copied') : t('live.copy')}</Button>
+        </>
+      }
+    >
+      <p>{t('live.help')}</p>
+      <input type="text" className="nk-live-link" readOnly value={link} aria-label={t('live.address')} onFocus={(event) => event.target.select()} />
+    </Modal>
+  );
+}
+
+/**
+ * What to look at before the page goes live, each with a button to fix it.
+ * An error (buyers could not order) holds publishing back.
+ */
+function PageCheck({ t, checkup, onClose, onFix, onPublish }) {
+  const { issues, publishing } = checkup;
+  const blocked = issues.some((issue) => issue.level === 'error');
+  const words = (issue) => t('check.' + issue.code)
+    .replace('{section}', issue.sectionType ? t('section.' + issue.sectionType) : '')
+    .replace('{n}', String(issue.count || ''))
+    .replace('{method}', issue.method ? t('check.method.' + issue.method) : '');
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t(publishing ? 'check.beforePublish' : 'check.open')}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>{t('check.close')}</Button>
+          {publishing && !blocked ? <Button onClick={onPublish}>{t('check.publishAnyway')}</Button> : null}
+        </>
+      }
+    >
+      {issues.length === 0 ? <p>{t('check.allGood')}</p> : (
+        <>
+          <p className="nk-muted">{t(blocked ? 'check.blocked' : 'check.intro')}</p>
+          <ul className="nk-check-list">
+            {issues.map((issue, index) => (
+              <li key={index} className={issue.level === 'error' ? 'is-error' : ''}>
+                <span className="nk-check-mark" aria-hidden="true">{issue.level === 'error' ? '✕' : '!'}</span>
+                <span>{words(issue)}</span>
+                {issue.tab || issue.sectionId || issue.screen ? (
+                  <Button size="sm" variant="secondary" onClick={() => onFix(issue)}>{t('check.fix')}</Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+/**
+ * Version history: earlier states of the page, newest first, each with a Restore button.
+ */
+function VersionHistory({ t, pageId, dirty, live, onClose, onRestored }) {
+  const confirm = useConfirm();
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(0);
+  useEffect(() => {
+    api('pages/' + pageId + '/versions').then((data) => setRows(data.versions || [])).catch((err) => setError(err.message || t('common.error')));
+  }, [pageId]);
+
+  async function restore(row) {
+    const ok = await confirm({
+      title: t('versions.restore'),
+      message: [t('versions.confirm'), live ? t('versions.confirmLive') : '', dirty ? t('versions.confirmDirty') : ''].filter(Boolean).join(' '),
+      confirmLabel: t('versions.restore'),
+      cancelLabel: t('common.cancel'),
+    });
+    if (!ok) {
+      return;
+    }
+    setBusy(row.id);
+    setError('');
+    api('pages/' + pageId + '/versions/' + row.id + '/restore', { method: 'POST' })
+      .then((data) => {
+        setRows(data.versions || []);
+        onRestored(data.page);
+        onClose();
+      })
+      .catch((err) => setError(err.message || t('common.error')))
+      .then(() => setBusy(0));
+  }
+
+  return (
+    <Modal open onClose={onClose} title={t('versions.title')} size="md">
+      <p className="nk-muted">{t('versions.help')}</p>
+      {error ? <p className="nk-banner" role="alert">{error}</p> : null}
+      {rows === null && !error ? <p className="nk-muted">{t('common.loading')}</p> : null}
+      {rows && rows.length === 0 ? <p className="nk-muted">{t('versions.none')}</p> : null}
+      {rows && rows.length ? (
+        <ul className="nk-version-list">
+          {rows.map((row) => (
+            <li key={row.id} className="nk-version-row">
+              <div>
+                <strong>{new Date(row.time).toLocaleString()}</strong>
+                <small>
+                  {t('versions.reason.' + row.reason)}
+                  {row.user ? ' · ' + row.user : ''}
+                  {' · ' + t('versions.sections').replace('{n}', String(row.sections))}
+                </small>
+              </div>
+              <button type="button" className="nk-btn-ghost" disabled={busy !== 0} onClick={() => restore(row)}>
+                {busy === row.id ? t('common.loading') : t('versions.restore')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Modal>
+  );
+}
+
+/**
+ * Table: column headings and rows of short text. The first column reads as the row's name.
+ */
+function TableFields({ t, props, onChange }) {
+  const headers = Array.isArray(props.headers) && props.headers.length ? props.headers : [''];
+  const rows = Array.isArray(props.rows) ? props.rows : [];
+  const width = headers.length;
+  const setHeader = (i, value) => onChange({ headers: headers.map((h, j) => (j === i ? value : h)) });
+  const setCell = (r, c, value) => onChange({ rows: rows.map((row, i) => (i === r ? headers.map((_, j) => (j === c ? value : row[j] || '')) : row)) });
+  return (
+    <div className="nk-table-edit">
+      <TextField label={t('prop.title')} value={props.title} onChange={(title) => onChange({ title })} />
+      <div className="nk-table-grid" style={{ gridTemplateColumns: 'repeat(' + width + ', minmax(70px, 1fr)) 32px' }}>
+        {headers.map((header, i) => (
+          <input key={'h' + i} className="nk-table-head" aria-label={t('table.heading').replace('{n}', String(i + 1))} value={header} maxLength={60} onChange={(event) => setHeader(i, event.target.value)} />
+        ))}
+        <span />
+        {rows.map((row, r) => (
+          <div key={'r' + r} className="nk-table-row-edit" style={{ display: 'contents' }}>
+            {headers.map((_, c) => (
+              <input key={c} aria-label={t('table.cell').replace('{row}', String(r + 1)).replace('{col}', String(c + 1))} value={row[c] || ''} maxLength={80} onChange={(event) => setCell(r, c, event.target.value)} />
+            ))}
+            <IconButton icon="trash" label={t('table.removeRow')} onClick={() => onChange({ rows: rows.filter((__, i) => i !== r) })} />
+          </div>
+        ))}
+      </div>
+      <div className="nk-library-actions">
+        {rows.length < 20 ? <button type="button" className="nk-btn-ghost" onClick={() => onChange({ rows: rows.concat([headers.map(() => '')]) })}>{t('table.addRow')}</button> : null}
+        {width < 6 ? <button type="button" className="nk-btn-ghost" onClick={() => onChange({ headers: headers.concat(''), rows: rows.map((row) => row.concat('')) })}>{t('table.addColumn')}</button> : null}
+        {width > 1 ? <button type="button" className="nk-btn-ghost" onClick={() => onChange({ headers: headers.slice(0, -1), rows: rows.map((row) => row.slice(0, width - 1)) })}>{t('table.removeColumn')}</button> : null}
+      </div>
+      <TextField label={t('table.note')} value={props.note} multiline maxLength={300} onChange={(note) => onChange({ note })} />
+    </div>
+  );
+}
+
+/**
+ * Formatted text: bold, italic, lists, links and a small heading. The page keeps
+ * only these (the server removes anything else).
+ */
+function RichTextField({ t, value, onChange }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current && ref.current.innerHTML !== value) {
+      ref.current.innerHTML = value;
+    }
+  }, [value]);
+  const run = (command, arg) => {
+    if (ref.current) {
+      ref.current.focus();
+    }
+    document.execCommand(command, false, arg);
+    if (ref.current) {
+      onChange(ref.current.innerHTML);
+    }
+  };
+  const link = () => {
+    const url = window.prompt(t('rich.linkPrompt'), 'https://');
+    if (url) {
+      run('createLink', url);
+    }
+  };
+  return (
+    <div className="nk-ed-field">
+      <span className="nk-ed-label" id="nk-rich-label">{t('rich.body')}</span>
+      <div className="nk-rich-toolbar" role="toolbar" aria-label={t('rich.body')}>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => run('bold')} aria-label={t('rich.bold')}><strong>B</strong></button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => run('italic')} aria-label={t('rich.italic')}><em>I</em></button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => run('insertUnorderedList')} aria-label={t('rich.list')}>• —</button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => run('insertOrderedList')} aria-label={t('rich.numbers')}>1.</button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => run('formatBlock', 'h3')} aria-label={t('rich.heading')}>H</button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={link} aria-label={t('rich.link')}>🔗</button>
+      </div>
+      <div
+        ref={ref}
+        className="nk-rich-input"
+        contentEditable
+        role="textbox"
+        aria-multiline="true"
+        aria-label={t('rich.body')}
+        suppressContentEditableWarning
+        onInput={(event) => onChange(event.currentTarget.innerHTML)}
+      />
+      <p className="nk-help">{t('rich.help')}</p>
+    </div>
+  );
+}
+
+/**
+ * A shared block on this page: edit the library copy, then save it for every
+ * page that shows it. "Make it this page's own" turns it back into a normal section.
+ */
+function SharedBlockFields({ t, section, page, library, onOpen, onLibraryChange, onRefresh, onDetach }) {
+  const item = library.find((row) => row.id === (section.props || {}).ref && row.kind === 'shared');
+  const [draft, setDraft] = useState(item ? item.section : null);
+  const [message, setMessage] = useState('');
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    setDraft(item ? item.section : null);
+  }, [item ? item.id : '']);
+
+  if (!item || !draft) {
+    return <p className="nk-banner" role="alert">{t('shared.missing')}</p>;
+  }
+
+  function save() {
+    setSaving(true);
+    api('library/' + item.id, { method: 'PUT', body: { section: draft } })
+      .then((data) => {
+        if (onLibraryChange) onLibraryChange(data.items || []);
+        setMessage(t('shared.saved').replace('{n}', String(data.pages || 0)));
+        onRefresh();
+      })
+      .catch((err) => setMessage(err.message || t('common.error')))
+      .then(() => setSaving(false));
+  }
+
+  return (
+    <div className="nk-shared-block">
+      <p className="nk-note"><Icon name="link" size={16} /> {t('shared.note').replace('{name}', item.name)}</p>
+      <SectionFields
+        t={t}
+        section={draft}
+        onChange={(props) => setDraft((current) => ({ ...current, props: { ...current.props, ...props } }))}
+        onOpen={onOpen}
+        offer={page.offer}
+      />
+      <StyleFields t={t} section={draft} onChange={(style) => setDraft((current) => ({ ...current, style: { ...(current.style || {}), ...style } }))} />
+      <div className="nk-library-actions">
+        <button type="button" className="nk-btn" disabled={saving} onClick={save}>{t('shared.save')}</button>
+        <button type="button" className="nk-btn-ghost" onClick={() => onDetach(draft)}>{t('shared.detach')}</button>
+      </div>
+      {message ? <p className="nk-muted" role="status">{message}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * "Save to my sections" / "Save as my template": a name, then save.
+ */
+function SaveToLibrary({ t, label, help, defaultName, onSave }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(defaultName || '');
+  const [state, setState] = useState('idle');
+  const [message, setMessage] = useState('');
+  function submit() {
+    setState('saving');
+    Promise.resolve(onSave(name.trim()))
+      .then(() => { setState('saved'); setOpen(false); setMessage(t('library.saved')); })
+      .catch((err) => { setState('idle'); setMessage(err.message || t('common.error')); });
+  }
+  return (
+    <div className="nk-library-save">
+      {open ? (
+        <>
+          <label className="nk-field">
+            <span>{t('library.name')}</span>
+            <input type="text" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
+          </label>
+          <div className="nk-library-actions">
+            <button type="button" className="nk-btn" disabled={!name.trim() || state === 'saving'} onClick={submit}>{t('library.save')}</button>
+            <button type="button" className="nk-btn-ghost" onClick={() => setOpen(false)}>{t('common.cancel')}</button>
+          </div>
+        </>
+      ) : (
+        <button type="button" className="nk-btn-ghost nk-btn-icon" onClick={() => { setOpen(true); setMessage(''); setName(defaultName || ''); }}>
+          <Icon name="plus" size={16} /> {label}
+        </button>
+      )}
+      {help ? <p className="nk-help">{help}</p> : null}
+      {message ? <p className="nk-muted" role="status">{message}</p> : null}
+    </div>
+  );
+}
+
 function StyleFields({ t, section, onChange }) {
   if (SINGLE_TYPES.includes(section.type)) {
     return null;
@@ -1065,6 +1744,8 @@ function StyleFields({ t, section, onChange }) {
   const ratio = STYLE_RATIOS.includes(style.ratio) ? style.ratio : 'auto';
   const fit = STYLE_FITS.includes(style.fit) ? style.fit : 'cover';
   const round = STYLE_ROUNDS.includes(style.round) ? style.round : 'md';
+  const show = STYLE_SHOWS.includes(style.show) ? style.show : 'all';
+  const when = STYLE_WHENS.includes(style.when) ? style.when : 'always';
   const hasImage = STYLE_IMAGE_TYPES.includes(section.type);
   return (
     <div className="nk-style-box">
@@ -1091,6 +1772,28 @@ function StyleFields({ t, section, onChange }) {
           ))}
         </div>
       </Field>
+      <Field label={t('look.show')} help={t('look.showHelp')}>
+        <Choice label={t('look.show')} value={show} options={STYLE_SHOWS.map((key) => [key, t('look.show.' + key)])} onChange={(value) => onChange({ show: value })} />
+      </Field>
+      <label className="nk-field">
+        <span>{t('look.when')}</span>
+        <select value={when} onChange={(event) => onChange({ when: event.target.value })}>
+          {STYLE_WHENS.map((key) => <option key={key} value={key}>{t('look.when.' + key)}</option>)}
+        </select>
+      </label>
+      {when === 'dates' ? (
+        <div className="nk-when-dates">
+          <label className="nk-field">
+            <span>{t('look.from')}</span>
+            <input type="datetime-local" value={style.from || ''} onChange={(event) => onChange({ from: event.target.value })} />
+          </label>
+          <label className="nk-field">
+            <span>{t('look.to')}</span>
+            <input type="datetime-local" value={style.to || ''} onChange={(event) => onChange({ to: event.target.value })} />
+          </label>
+        </div>
+      ) : null}
+      {when !== 'always' ? <p className="nk-help">{t('look.whenHelp')}</p> : null}
       <Field label={t('look.spacing')}>
         <Choice label={t('look.spacing')} value={space} options={STYLE_SPACINGS.map((key) => [key, t('look.space.' + key)])} onChange={(value) => onChange({ space: value })} />
       </Field>
@@ -1115,11 +1818,36 @@ function StyleFields({ t, section, onChange }) {
   );
 }
 
-function SectionFields({ t, section, onChange, onOpen }) {
+function SectionFields({ t, section, onChange, onOpen, offer }) {
   const props = section.props;
   const type = section.type;
   return (
     <div className="nk-form-stack">
+      {type === 'table' ? <TableFields t={t} props={props} onChange={onChange} /> : null}
+      {type === 'text' ? (
+        <>
+          <TextField label={t('prop.title')} value={props.title} onChange={(title) => onChange({ title })} />
+          <RichTextField t={t} value={props.body || ''} onChange={(body) => onChange({ body })} />
+        </>
+      ) : null}
+      {type === 'bundles' ? (
+        <>
+          <TextField label={t('prop.title')} value={props.title} onChange={(title) => onChange({ title })} />
+          <Switch checked={props.showSingle !== false} label={t('bundles.showSingle')} onChange={(showSingle) => onChange({ showSingle })} />
+          <label className="nk-field">
+            <span>{t('bundles.popular')}</span>
+            <select value={props.popular || 0} onChange={(event) => onChange({ popular: Number(event.target.value) })}>
+              <option value={0}>{t('bundles.popularNone')}</option>
+              {[1].concat(((offer && offer.tiers) || []).map((tier) => Number(tier.qty))).map((qty) => (
+                <option key={qty} value={qty}>{t('bundles.pieces').replace('{n}', String(qty))}</option>
+              ))}
+            </select>
+          </label>
+          <p className="nk-help">{t('bundles.help')}</p>
+          <button type="button" className="nk-jump" onClick={() => onOpen('offer')}>{t('bundles.editSteps')}</button>
+        </>
+      ) : null}
+      {type !== 'html' && type !== 'whatsapp' ? <p className="nk-help nk-token-help">{t('tokens.help')}</p> : null}
       {type === 'hero' ? (
         <>
           <TextField label={t('prop.eyebrow')} help={t('help.eyebrow')} value={props.eyebrow} onChange={(eyebrow) => onChange({ eyebrow })} />
@@ -1194,6 +1922,7 @@ function SectionFields({ t, section, onChange, onOpen }) {
         </>
       ) : null}
       {type === 'html' ? (
+        <>
         <Field label={t('prop.html')} help={t('help.htmlSafe')}>
           <textarea
             className="nk-code"
@@ -1206,6 +1935,9 @@ function SectionFields({ t, section, onChange, onOpen }) {
             onChange={(event) => onChange({ html: event.target.value })}
           />
         </Field>
+        <CodeBox t={t} kind="css" value={props.css} onChange={(css) => onChange({ css })} />
+        <CodeBox t={t} kind="js" value={props.js} onChange={(js) => onChange({ js })} />
+        </>
       ) : null}
       {type === 'benefits' || type === 'reviews' || type === 'faq' || type === 'steps' ? (
         <>
@@ -1392,9 +2124,422 @@ function ItemsEditor({ t, type, items, onChange }) {
   );
 }
 
-function OfferFields({ t, offer, onChange }) {
+/**
+ * Picks a WooCommerce product. Only ids are saved; name, price, image and
+ * stock shown here are read live from WooCommerce and cannot be edited.
+ */
+function WcSearchList({ t, selectedId, simpleOnly, withOptions, onPick }) {
+  const [query, setQuery] = useState('');
+  const [state, setState] = useState({ status: 'loading', active: true, products: [] });
+
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setState((prev) => ({ ...prev, status: 'loading' }));
+      api('wc-products?q=' + encodeURIComponent(query) + (simpleOnly ? '&simple=1' : '') + (withOptions ? '&options=1' : ''))
+        .then((data) => {
+          if (!cancelled) setState({ status: 'ready', active: data.active !== false, products: data.products || [] });
+        })
+        .catch(() => {
+          if (!cancelled) setState({ status: 'error', active: true, products: [] });
+        });
+    }, query ? 250 : 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [query, simpleOnly, withOptions]);
+
+  if (state.status !== 'loading' && !state.active) {
+    return <p className="nk-banner" role="alert">{t('offer.wcInactive')}</p>;
+  }
+
+  return (
+    <>
+      <label className="nk-field">
+        <span>{t('offer.wcSearch')}</span>
+        <input type="search" value={query} placeholder={t('offer.wcSearchPlaceholder')} onChange={(event) => setQuery(event.target.value)} />
+      </label>
+      {state.status === 'error' ? <p className="nk-banner" role="alert">{t('common.error')}</p> : null}
+      {state.status === 'ready' && state.products.length === 0 ? <p className="nk-muted">{t('offer.wcNone')}</p> : null}
+      <ul className="nk-wc-results">
+        {state.products.map((product) => (
+          <li key={product.id}>
+            <button type="button" className="nk-wc-result" onClick={() => { onPick(product); setQuery(''); }} aria-pressed={product.id === selectedId}>
+              {product.imageUrl ? <img src={product.imageUrl} alt="" width="40" height="40" /> : <span className="nk-wc-noimg" />}
+              <span>
+                <strong>{product.name}</strong>
+                <small>{product.priceHtml}{product.sku ? ' · ' + product.sku : ''}{product.type === 'variable' ? ' · ' + t('offer.wcVariable') : ''}{product.inStock ? '' : ' · ' + t('offer.wcOut')}</small>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function WcProductPicker({ t, offer, onChange }) {
+  function pick(product) {
+    onChange({
+      ...offer,
+      source: 'woocommerce',
+      productId: product.id,
+      variationId: 0,
+      productName: product.name,
+      price: product.price,
+      imageUrl: product.imageUrl || '',
+      wc: null,
+    });
+  }
+
+  const wc = offer.wc || null;
+  const selected = offer.productId > 0;
+  return (
+    <div className="nk-wc-picker">
+      {selected ? (
+        <div className="nk-wc-selected">
+          {offer.imageUrl ? <img src={offer.imageUrl} alt="" width="56" height="56" /> : null}
+          <div>
+            <strong>{offer.productName || '#' + offer.productId}</strong>
+            <div className="nk-muted">
+              {money(offer.price)}
+              {offer.compareAt > offer.price ? <s> {money(offer.compareAt)}</s> : null}
+              {wc && wc.stock != null ? ' · ' + t('offer.wcStock').replace('{n}', String(wc.stock)) : ''}
+            </div>
+            {wc && wc.available === false ? (
+              <em className="nk-tag is-warn">{t('offer.wcUnavailable')}</em>
+            ) : null}
+            {wc && wc.variations && wc.variations.length ? (
+              <div className="nk-muted">{t('offer.wcVariations').replace('{n}', String(wc.variations.length))}</div>
+            ) : null}
+          </div>
+        </div>
+      ) : (
+        <p className="nk-muted">{t('offer.wcPick')}</p>
+      )}
+      <p className="nk-help">{t('offer.wcLive')}</p>
+      <WcSearchList t={t} selectedId={offer.productId} onPick={pick} />
+    </div>
+  );
+}
+
+const MAX_ITEMS = 20;
+const MAX_AREAS = 6;
+
+/** The page's own product fields follow the first product in the list. */
+function withItems(offer, items) {
+  const first = items[0] || null;
+  return {
+    ...offer,
+    items,
+    productId: first ? first.productId : 0,
+    variationId: first ? first.variationId : 0,
+  };
+}
+
+/**
+ * Several store products: the buyer ticks any of them. Only ids and "ticked
+ * from the start" are saved; the rest is read live from WooCommerce.
+ */
+function WcItemList({ t, offer, onChange }) {
+  const items = Array.isArray(offer.items) ? offer.items : [];
+  const set = (next) => onChange(withItems(offer, next));
+  const move = (index, direction) => {
+    const next = items.slice();
+    next.splice(index + direction, 0, next.splice(index, 1)[0]);
+    set(next);
+  };
+  function add(product) {
+    // A product with options is listed one option at a time.
+    const found = product.type === 'variable'
+      ? (product.options || []).map((option) => ({ ...option, productId: product.id, variationId: option.id }))
+      : [{ productId: product.id, variationId: 0, name: product.name, price: product.price, imageUrl: product.imageUrl || '', available: product.inStock }];
+    const have = new Set(items.map((item) => item.variationId || item.productId));
+    const fresh = found.filter((item) => !have.has(item.variationId || item.productId))
+      .map((item) => ({ ...item, selected: false }));
+    if (fresh.length) set(items.concat(fresh).slice(0, MAX_ITEMS));
+  }
+  return (
+    <div className="nk-wc-picker">
+      <p className="nk-help">{t('offer.itemsHelp')}</p>
+      {items.length === 0 ? <p className="nk-muted">{t('offer.itemsNone')}</p> : null}
+      <ul className="nk-wc-items">
+        {items.map((item, index) => {
+          const name = item.name || '#' + (item.variationId || item.productId);
+          return (
+            <li key={item.variationId || item.productId}>
+              {item.imageUrl ? <img src={item.imageUrl} alt="" width="40" height="40" /> : <span className="nk-wc-noimg" />}
+              <div className="nk-wc-item-text">
+                <strong>{name}</strong>
+                <small className="nk-muted">{item.price ? money(item.price) : ''}{item.available === false ? ' · ' + t('offer.wcUnavailable') : ''}</small>
+                <label>
+                  <input type="checkbox" checked={Boolean(item.selected)} onChange={(event) => set(items.map((row, i) => (i === index ? { ...row, selected: event.target.checked } : row)))} />
+                  {' '}{t('offer.itemSelected')}
+                </label>
+              </div>
+              <span className="nk-wc-item-tools">
+                <IconButton icon="up" label={t('checkout.moveUp') + ': ' + name} disabled={index === 0} onClick={() => move(index, -1)} />
+                <IconButton icon="down" label={t('checkout.moveDown') + ': ' + name} disabled={index === items.length - 1} onClick={() => move(index, 1)} />
+                <IconButton icon="trash" label={t('offer.itemRemove') + ': ' + name} onClick={() => set(items.filter((_, i) => i !== index))} />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {items.length < MAX_ITEMS ? (
+        <WcSearchList t={t} selectedId={0} withOptions onPick={add} />
+      ) : <p className="nk-help">{t('items.limit').replace('{n}', String(MAX_ITEMS))}</p>}
+    </div>
+  );
+}
+
+/** The delivery areas the buyer picks from, with the page owner's own names and charges. */
+function AreaFields({ t, offer, onChange }) {
+  const areas = Array.isArray(offer.shippingOptions) ? offer.shippingOptions : [];
+  const set = (shippingOptions) => onChange({ ...offer, shippingOptions });
+  const patch = (index, partial) => set(areas.map((area, i) => (i === index ? { ...area, ...partial } : area)));
+  const newId = () => 'a_' + Math.random().toString(36).slice(2, 8);
+  return (
+    <div className="nk-form-stack">
+      {areas.length === 0 ? <p className="nk-help">{t('offer.areasDefault')}</p> : null}
+      {areas.map((area, index) => (
+        <div className="nk-area-edit" key={area.id}>
+          <TextField label={t('offer.areaName')} value={area.label} maxLength={80} onChange={(label) => patch(index, { label })} />
+          <MoneyField label={t('offer.areaPrice')} value={area.price} onChange={(price) => patch(index, { price })} />
+          <IconButton icon="trash" label={t('offer.areaRemove')} onClick={() => set(areas.filter((_, i) => i !== index))} />
+        </div>
+      ))}
+      {areas.length < MAX_AREAS ? (
+        <button type="button" className="nk-add-row" onClick={() => set(areas.length ? areas.concat({ id: newId(), label: '', price: 0 }) : [
+          { id: 'inside_dhaka', label: '', price: Number(offer.shippingInside) || 0 },
+          { id: 'outside_dhaka', label: '', price: Number(offer.shippingOutside) || 0 },
+        ])}>
+          <Icon name="plus" size={16} /> {areas.length ? t('offer.areaAdd') : t('offer.areaOwn')}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Page content suggested from the store product: headline, description, key
+ * points, benefits and real reviews. Nothing changes until a button is pressed,
+ * and "fill empty" never replaces text that is already there.
+ */
+function WcSuggestions({ t, page, onPatchSection }) {
+  const confirm = useConfirm();
+  const productId = page.offer ? page.offer.productId : 0;
+  const [state, setState] = useState({ status: 'idle', data: null });
+  const [used, setUsed] = useState({});
+
+  useEffect(() => {
+    if (!(productId > 0)) {
+      setState({ status: 'idle', data: null });
+      return undefined;
+    }
+    let cancelled = false;
+    setState({ status: 'loading', data: null });
+    setUsed({});
+    api('wc-products/' + productId + '/suggestions')
+      .then((data) => { if (!cancelled) setState({ status: 'ready', data }); })
+      .catch(() => { if (!cancelled) setState({ status: 'error', data: null }); });
+    return () => { cancelled = true; };
+  }, [productId]);
+
+  if (!(productId > 0) || state.status === 'idle') {
+    return null;
+  }
+  if (state.status === 'loading') {
+    return <p className="nk-muted">{t('common.loading')}</p>;
+  }
+  if (state.status === 'error' || !state.data) {
+    return <p className="nk-banner" role="alert">{t('common.error')}</p>;
+  }
+
+  const d = state.data;
+  const find = (type) => (page.sections || []).find((section) => section.type === type);
+  const hero = find('hero');
+  const info = find('product');
+  const benefits = find('benefits');
+  const reviews = find('reviews');
+  const mark = (key) => setUsed((current) => ({ ...current, [key]: true }));
+
+  function use(key, section, props) {
+    if (!section) return;
+    onPatchSection(section.id, props);
+    mark(key);
+  }
+
+  function fillEmpty() {
+    if (hero && !hero.props.subtitle && d.hero.subtitle) use('subtitle', hero, { subtitle: d.hero.subtitle });
+    if (info && !info.props.text && d.info.text) use('text', info, { text: d.info.text });
+    if (info && !(info.props.bullets || []).length && d.info.bullets.length) use('points', info, { bullets: d.info.bullets });
+    if (benefits && !(benefits.props.items || []).length && d.benefits.length) use('benefits', benefits, { items: d.benefits });
+    if (reviews && !(reviews.props.items || []).length && d.reviews.length) use('reviews', reviews, { items: d.reviews });
+  }
+
+  async function replaceReviews() {
+    if (!reviews) return;
+    const ok = await confirm({
+      title: t('common.confirm'),
+      message: t('suggest.replaceConfirm'),
+      confirmLabel: t('common.confirm'),
+      cancelLabel: t('common.cancel'),
+      danger: true,
+    });
+    if (ok) use('reviews-all', reviews, { items: d.reviews });
+  }
+
+  function addReview(review) {
+    if (!reviews) return;
+    const current = reviews.props.items || [];
+    if (current.length >= 8) return;
+    use('review-' + review.id, reviews, { items: current.concat(review) });
+  }
+
+  const needs = (type) => t('suggest.noSection').replace('{section}', t('section.' + type));
+  const Row = ({ id, label, value, section, type, props }) => (
+    <li className="nk-suggest-row">
+      <div>
+        <strong>{label}</strong>
+        <p className="nk-muted">{value}</p>
+      </div>
+      <button type="button" className="nk-btn" disabled={!section || used[id]} title={section ? '' : needs(type)} onClick={() => use(id, section, props)}>
+        {used[id] ? t('suggest.used') : t('suggest.use')}
+      </button>
+    </li>
+  );
+
+  const nothing = !d.hero.subtitle && !d.info.text && !d.info.bullets.length && !d.benefits.length && !d.reviews.length;
+  return (
+    <div className="nk-suggest">
+      <h3 className="nk-group-title">{t('suggest.title')}</h3>
+      <p className="nk-help">{t('suggest.help')}</p>
+      {nothing ? <p className="nk-muted">{t('suggest.none')}</p> : (
+        <>
+          <button type="button" className="nk-btn" onClick={fillEmpty}>{t('suggest.fillEmpty')}</button>
+          <p className="nk-help">{t('suggest.fillEmptyHelp')}</p>
+          <ul className="nk-suggest-list">
+            <Row id="title" label={t('suggest.headline')} value={d.hero.title} section={hero} type="hero" props={{ title: d.hero.title }} />
+            {d.hero.subtitle ? <Row id="subtitle" label={t('suggest.subtitle')} value={d.hero.subtitle} section={hero} type="hero" props={{ subtitle: d.hero.subtitle }} /> : null}
+            {d.info.text ? <Row id="text" label={t('suggest.description')} value={d.info.text} section={info} type="product" props={{ text: d.info.text }} /> : null}
+            {d.info.bullets.length ? <Row id="points" label={t('suggest.points')} value={d.info.bullets.join(' · ')} section={info} type="product" props={{ bullets: d.info.bullets }} /> : null}
+            {d.benefits.length ? <Row id="benefits" label={t('suggest.benefits')} value={d.benefits.map((item) => item.title).join(' · ')} section={benefits} type="benefits" props={{ items: d.benefits }} /> : null}
+          </ul>
+          {d.reviews.length ? (
+            <>
+              <h4 className="nk-group-title">{t('suggest.reviews')}</h4>
+              <ul className="nk-suggest-list">
+                {d.reviews.map((review) => (
+                  <li key={review.id} className="nk-suggest-row">
+                    <div>
+                      <strong>{'★'.repeat(review.rating)} {review.name}{review.verified ? ' · ' + t('suggest.verified') : ''}</strong>
+                      <p className="nk-muted">{review.text}</p>
+                    </div>
+                    <button type="button" className="nk-btn" disabled={!reviews || used['review-' + review.id]} title={reviews ? '' : needs('reviews')} onClick={() => addReview(review)}>
+                      {used['review-' + review.id] ? t('suggest.used') : t('suggest.add')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" className="nk-btn" disabled={!reviews} onClick={replaceReviews}>{t('suggest.replaceReviews')}</button>
+            </>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One paid add-on beside the order summary. A page can have up to three.
+ */
+function BumpFields({ t, index, bump, isWc, onChange, onRemove }) {
+  const bumpIsWc = isWc && bump.source === 'woocommerce';
+  return (
+    <div className="nk-bump-edit">
+      {index > 0 || onRemove ? (
+        <div className="nk-bump-edit-head">
+          <strong>{t('offer.bumpNumber').replace('{n}', String(index + 1))}</strong>
+          {onRemove ? <IconButton icon="trash" label={t('offer.bumpRemove')} onClick={onRemove} /> : null}
+        </div>
+      ) : null}
+      <Switch
+        checked={Boolean(bump.enabled)}
+        label={t('offer.bumpEnable')}
+        onChange={(enabled) => onChange({ ...bump, enabled })}
+      />
+      {bump.enabled ? (
+        <>
+          {isWc ? (
+            <fieldset className="nk-source">
+              <legend>{t('offer.source')}</legend>
+              <label>
+                <input type="radio" name={'nk-bump-source-' + index} checked={!bumpIsWc} onChange={() => onChange({ ...bump, source: 'custom', productId: 0 })} />
+                {' '}{t('offer.sourceCustom')}
+              </label>
+              <label>
+                <input type="radio" name={'nk-bump-source-' + index} checked={bumpIsWc} onChange={() => onChange({ ...bump, source: 'woocommerce' })} />
+                {' '}{t('offer.sourceWc')}
+              </label>
+            </fieldset>
+          ) : null}
+          {bumpIsWc ? (
+            <div className="nk-wc-picker">
+              {bump.productId > 0 ? (
+                <div className="nk-wc-selected">
+                  {bump.imageUrl ? <img src={bump.imageUrl} alt="" width="56" height="56" /> : null}
+                  <div>
+                    <strong>{bump.name || '#' + bump.productId}</strong>
+                    <div className="nk-muted">{money(bump.price || 0)}</div>
+                  </div>
+                </div>
+              ) : <p className="nk-muted">{t('offer.wcPick')}</p>}
+              <p className="nk-help">{t('offer.bumpWcHelp')}</p>
+              <WcSearchList
+                t={t}
+                simpleOnly
+                selectedId={bump.productId}
+                onPick={(product) => onChange({ ...bump, source: 'woocommerce', productId: product.id, name: product.name, price: product.price, imageUrl: product.imageUrl || '' })}
+              />
+            </div>
+          ) : (
+            <>
+              <TextField label={t('offer.bumpName')} value={bump.name || ''} maxLength={120} onChange={(name) => onChange({ ...bump, name })} />
+              <MoneyField label={t('offer.bumpPrice')} value={bump.price || 0} onChange={(value) => onChange({ ...bump, price: value })} />
+            </>
+          )}
+          <Switch
+            checked={Boolean(bump.checkedDefault)}
+            label={t('offer.bumpDefault')}
+            onChange={(checkedDefault) => onChange({ ...bump, checkedDefault })}
+          />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** Part of a settings tab that most sellers can leave alone. Open when it is in use. */
+function More({ title, open, children }) {
+  const [startOpen] = useState(Boolean(open));
+  return (
+    <details className="nk-more" open={startOpen || undefined}>
+      <summary>{title}</summary>
+      <div className="nk-form-stack">{children}</div>
+    </details>
+  );
+}
+
+/** Delivery charges: the page's own two charges, areas the buyer picks, or the store's zones. */
+function DeliveryFields({ t, offer, onChange }) {
   const price = Number(offer.price) || 0;
   const compare = Number(offer.compareAt) || 0;
+  const isWc = offer.source === 'woocommerce';
+  const isMulti = isWc && Boolean(offer.multi);
+  const choosesArea = Boolean(offer.shippingChoice);
+  const ownAreas = choosesArea && Array.isArray(offer.shippingOptions) && offer.shippingOptions.length > 0;
   const inside = Number(offer.shippingInside != null ? offer.shippingInside : offer.shipping) || 0;
   const outside = Number(offer.shippingOutside != null ? offer.shippingOutside : offer.shipping) || 0;
   const off = compare > price && price > 0 ? Math.round((1 - price / compare) * 100) : 0;
@@ -1416,16 +2561,16 @@ function OfferFields({ t, offer, onChange }) {
   }
   return (
     <div className="nk-form-stack">
-      <TextField label={t('offer.productName')} value={offer.productName} maxLength={180} onChange={(productName) => onChange({ ...offer, productName })} />
-      <div className="nk-two">
-        <MoneyField label={t('offer.price')} value={offer.price} onChange={(value) => onChange({ ...offer, price: value })} />
-        <MoneyField label={t('offer.compareAt')} help={t('offer.compareHelp')} value={offer.compareAt} onChange={(value) => onChange({ ...offer, compareAt: value })} />
-      </div>
-      <div className="nk-two">
-        <MoneyField label={t('offer.shippingInside')} help={t('offer.shippingInsideHelp')} value={inside} onChange={(value) => setShipping({ shippingInside: value })} />
-        <MoneyField label={t('offer.shippingOutside')} help={t('offer.shippingOutsideHelp')} value={outside} onChange={(value) => setShipping({ shippingOutside: value })} />
-      </div>
-      <div className="nk-total">
+      {ownAreas ? null : (
+        <div className="nk-two">
+          <MoneyField label={t('offer.shippingInside')} help={t('offer.shippingInsideHelp')} value={inside} onChange={(value) => setShipping({ shippingInside: value })} />
+          <MoneyField label={t('offer.shippingOutside')} help={t('offer.shippingOutsideHelp')} value={outside} onChange={(value) => setShipping({ shippingOutside: value })} />
+        </div>
+      )}
+      <Switch checked={choosesArea} label={t('offer.shippingChoice')} onChange={(shippingChoice) => onChange({ ...offer, shippingChoice })} />
+      <p className="nk-help">{t('offer.shippingChoiceHelp')}</p>
+      {choosesArea ? <AreaFields t={t} offer={offer} onChange={onChange} /> : null}
+      {isMulti || ownAreas ? null : <div className="nk-total">
         <div>
           <span className="nk-muted">{t('offer.customerPays')}</span>
           <strong>{money(price + inside)} / {money(price + outside)}</strong>
@@ -1434,33 +2579,164 @@ function OfferFields({ t, offer, onChange }) {
           {t('offer.shippingZones').replace('{inside}', money(inside)).replace('{outside}', money(outside))}
           {off > 0 ? <em className="nk-tag is-ok">{t('offer.off').replace('{n}', String(off))}</em> : null}
         </small>
-      </div>
-      <ImageField t={t} label={t('offer.image')} value={offer.imageUrl} onChange={(imageUrl) => onChange({ ...offer, imageUrl })} />
-      <div className="nk-ed-group">
-        <h3 className="nk-group-title">{t('offer.bumpTitle')}</h3>
-        <p className="nk-muted">{t('offer.bumpHelp')}</p>
-        <Switch
-          checked={Boolean(offer.bump?.enabled)}
-          label={t('offer.bumpEnable')}
-          onChange={(enabled) => onChange({ ...offer, bump: { ...(offer.bump || {}), enabled } })}
-        />
-        {offer.bump?.enabled ? (
-          <>
-            <TextField label={t('offer.bumpName')} value={offer.bump?.name || ''} maxLength={120} onChange={(name) => onChange({ ...offer, bump: { ...(offer.bump || {}), name } })} />
-            <MoneyField label={t('offer.bumpPrice')} value={offer.bump?.price || 0} onChange={(value) => onChange({ ...offer, bump: { ...(offer.bump || {}), price: value } })} />
-            <Switch
-              checked={Boolean(offer.bump?.checkedDefault)}
-              label={t('offer.bumpDefault')}
-              onChange={(checkedDefault) => onChange({ ...offer, bump: { ...(offer.bump || {}), checkedDefault } })}
-            />
-          </>
+      </div>}
+      {isWc && !choosesArea ? (
+        <More title={t('offer.shippingStore')} open={(offer.shippingSource || 'noksha') !== 'noksha'}>
+          <label className="nk-field">
+            <span>{t('offer.shippingSource')}</span>
+            <select value={offer.shippingSource || 'noksha'} onChange={(event) => onChange({ ...offer, shippingSource: event.target.value })}>
+              <option value="noksha">{t('offer.shippingSourceNoksha')}</option>
+              <option value="woocommerce">{t('offer.shippingSourceWc')}</option>
+              <option value="auto">{t('offer.shippingSourceAuto')}</option>
+            </select>
+            <small className="nk-help">{t('offer.shippingSourceHelp')}</small>
+          </label>
+        </More>
+      ) : null}
+    </div>
+  );
+}
+
+function OfferFields({ t, offer, onChange, afterProduct }) {
+  const price = Number(offer.price) || 0;
+  const isWc = offer.source === 'woocommerce';
+  const isMulti = isWc && Boolean(offer.multi);
+  function setMulti(multi) {
+    const items = Array.isArray(offer.items) ? offer.items : [];
+    if (multi) {
+      // Start the list with the product already chosen.
+      const start = items.length || !(offer.productId > 0) ? items : [{
+        productId: offer.productId, variationId: offer.variationId || 0, selected: true,
+        name: offer.productName, price: offer.price, imageUrl: offer.imageUrl, available: true,
+      }];
+      onChange({ ...withItems(offer, start), multi: true });
+      return;
+    }
+    const first = items[0];
+    onChange({ ...offer, multi: false, ...(first ? { productName: first.name, price: first.price, imageUrl: first.imageUrl || '', wc: null } : {}) });
+  }
+  const tiers = Array.isArray(offer.tiers) ? offer.tiers : [];
+  function setTier(index, partial) {
+    onChange({ ...offer, tiers: tiers.map((tier, i) => (i === index ? { ...tier, ...partial } : tier)) });
+  }
+  // Add-ons: a list (up to 3). Older pages have one in offer.bump.
+  const bumps = Array.isArray(offer.bumps) && offer.bumps.length ? offer.bumps : [offer.bump || { enabled: false }];
+  function setBumps(list) {
+    onChange({ ...offer, bumps: list, bump: list[0] });
+  }
+  return (
+    <div className="nk-form-stack">
+      <fieldset className="nk-source">
+        <legend>{t('offer.source')}</legend>
+        <label>
+          <input type="radio" name="nk-offer-source" checked={!isWc} onChange={() => onChange({ ...offer, source: 'custom', productId: 0, variationId: 0 })} />
+          {' '}{t('offer.sourceCustom')}
+        </label>
+        <label>
+          <input type="radio" name="nk-offer-source" checked={isWc} onChange={() => onChange({ ...offer, source: 'woocommerce' })} />
+          {' '}{t('offer.sourceWc')}
+        </label>
+      </fieldset>
+      {isWc ? <Switch checked={isMulti} label={t('offer.multi')} onChange={setMulti} /> : null}
+      {isMulti ? (
+        <WcItemList t={t} offer={offer} onChange={onChange} />
+      ) : isWc ? (
+        <>
+          <WcProductPicker t={t} offer={offer} onChange={onChange} />
+          <More title={t('offer.displayTitle')} open={offer.gallery === false || offer.stockHint}>
+            <Switch checked={offer.gallery !== false} label={t('offer.gallery')} onChange={(gallery) => onChange({ ...offer, gallery })} />
+            <Switch checked={Boolean(offer.stockHint)} label={t('offer.stockHint')} onChange={(stockHint) => onChange({ ...offer, stockHint })} />
+            {offer.stockHint ? (
+              <label className="nk-field">
+                <span>{t('offer.stockHintMax')}</span>
+                <input type="number" min="1" max="50" value={offer.stockHintMax || 10} onChange={(event) => onChange({ ...offer, stockHintMax: Math.max(1, Math.min(50, Number(event.target.value) || 10)) })} />
+              </label>
+            ) : null}
+            <p className="nk-help">{t('offer.stockHintHelp')}</p>
+          </More>
+          {afterProduct}
+        </>
+      ) : (
+        <>
+          <TextField label={t('offer.productName')} value={offer.productName} maxLength={180} onChange={(productName) => onChange({ ...offer, productName })} />
+          <div className="nk-two">
+            <MoneyField label={t('offer.price')} value={offer.price} onChange={(value) => onChange({ ...offer, price: value })} />
+            <MoneyField label={t('offer.compareAt')} help={t('offer.compareHelp')} value={offer.compareAt} onChange={(value) => onChange({ ...offer, compareAt: value })} />
+          </div>
+        </>
+      )}
+      {isWc ? null : (
+        <ImageField t={t} label={t('offer.image')} value={offer.imageUrl} onChange={(imageUrl) => onChange({ ...offer, imageUrl })} />
+      )}
+      <More title={t('offer.tiersTitle')} open={tiers.length > 0}>
+        <p className="nk-muted">{t(isMulti ? 'offer.tiersHelpMulti' : 'offer.tiersHelp')}</p>
+        {tiers.map((tier, index) => (
+          <div className="nk-tier-edit" key={index}>
+            <label className="nk-field">
+              <span>{t('offer.tierQty')}</span>
+              <input type="number" min="2" max="10" value={tier.qty} onChange={(event) => setTier(index, { qty: Math.max(2, Math.min(10, Number(event.target.value) || 2)) })} />
+            </label>
+            <MoneyField label={t('offer.tierDiscount')} value={tier.discount} onChange={(value) => setTier(index, { discount: value })} />
+            <IconButton icon="trash" label={t('offer.tierRemove')} onClick={() => onChange({ ...offer, tiers: tiers.filter((_, i) => i !== index) })} />
+            {isMulti ? null : <small className="nk-help">{t('offer.tierPays').replace('{n}', String(tier.qty)).replace('{total}', money(Math.max(0, price * tier.qty - (Number(tier.discount) || 0))))}</small>}
+          </div>
+        ))}
+        {tiers.length < 4 ? (
+          <button type="button" className="nk-add-row" onClick={() => onChange({ ...offer, tiers: tiers.concat({ qty: Math.min(10, (tiers.length ? Number(tiers[tiers.length - 1].qty) : 1) + 1), discount: 0 }) })}>
+            <Icon name="plus" size={16} /> {t('offer.tierAdd')}
+          </button>
         ) : null}
-      </div>
+      </More>
+      <More title={t('offer.bumpTitle')} open={bumps.some((item) => item.enabled)}>
+        <p className="nk-muted">{t('offer.bumpHelp')}</p>
+        {bumps.map((bump, index) => (
+          <BumpFields
+            key={index}
+            t={t}
+            index={index}
+            bump={bump}
+            isWc={isWc}
+            onChange={(next) => setBumps(bumps.map((item, i) => (i === index ? next : item)))}
+            onRemove={bumps.length > 1 ? () => setBumps(bumps.filter((_, i) => i !== index)) : null}
+          />
+        ))}
+        {bumps.length < 3 && bumps.every((item) => item.enabled) ? (
+          <button type="button" className="nk-add-row" onClick={() => setBumps(bumps.concat({ enabled: true, source: 'custom', productId: 0, name: '', price: 0, imageUrl: '', checkedDefault: false }))}>
+            <Icon name="plus" size={16} /> {t('offer.bumpAdd')}
+          </button>
+        ) : null}
+      </More>
     </div>
   );
 }
 
 function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
+  const customs = Array.isArray(checkout.customFields) ? checkout.customFields : [];
+  const order = Array.isArray(checkout.fieldOrder) && checkout.fieldOrder.length
+    ? checkout.fieldOrder
+    : ['name', 'phone', 'email', 'area', 'address', 'note'].concat(customs.map((item) => item.id));
+  function move(key, direction) {
+    const from = order.indexOf(key);
+    const to = from + direction;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    const next = order.slice();
+    next.splice(to, 0, next.splice(from, 1)[0]);
+    onChange({ ...checkout, fieldOrder: next });
+  }
+  function setCustom(id, partial) {
+    onChange({ ...checkout, customFields: customs.map((item) => (item.id === id ? { ...item, ...partial } : item)) });
+  }
+  function addCustom() {
+    const id = 'c_' + Math.random().toString(36).slice(2, 8);
+    onChange({
+      ...checkout,
+      customFields: customs.concat({ id, label: t('checkout.customNew'), type: 'text', options: [], required: false }),
+      fieldOrder: order.concat(id),
+    });
+  }
+  function removeCustom(id) {
+    onChange({ ...checkout, customFields: customs.filter((item) => item.id !== id), fieldOrder: order.filter((key) => key !== id) });
+  }
   function setField(key, partial) {
     const field = checkout.fields[key];
     const next = { ...field, ...partial };
@@ -1496,21 +2772,64 @@ function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
             <span>{t('checkout.show')}</span>
             <span>{t('checkout.required')}</span>
           </div>
-          {FIELD_KEYS.map((key) => {
-            const field = checkout.fields[key];
-            const locked = key === 'name' || key === 'phone';
+          {order.map((key, index) => {
+            const arrows = (
+              <span className="nk-move">
+                <IconButton icon="up" label={t('checkout.moveUp')} disabled={index === 0} onClick={() => move(key, -1)} />
+                <IconButton icon="down" label={t('checkout.moveDown')} disabled={index === order.length - 1} onClick={() => move(key, 1)} />
+              </span>
+            );
+            const custom = customs.find((item) => item.id === key);
+            if (custom) {
+              return (
+                <div key={key} className="nk-row nk-row-custom">
+                  <span className="nk-row-name">
+                    <input type="text" aria-label={t('checkout.customLabel')} value={custom.label} maxLength={60} onChange={(event) => setCustom(key, { label: event.target.value })} />
+                    <select aria-label={t('checkout.customType')} value={custom.type} onChange={(event) => setCustom(key, { type: event.target.value })}>
+                      {['text', 'textarea', 'select', 'date'].map((type) => <option key={type} value={type}>{t('checkout.type.' + type)}</option>)}
+                    </select>
+                    {custom.type === 'select' ? (
+                      <textarea aria-label={t('checkout.customOptions')} placeholder={t('checkout.customOptions')} rows={3} value={(custom.options || []).join('\n')} onChange={(event) => setCustom(key, { options: event.target.value.split('\n') })} />
+                    ) : null}
+                    <span className="nk-row-tools">
+                      {arrows}
+                      <IconButton icon="trash" label={t('checkout.customRemove')} danger onClick={() => removeCustom(key)} />
+                    </span>
+                  </span>
+                  <span className="nk-muted">{t('checkout.always')}</span>
+                  <Switch checked={Boolean(custom.required)} onChange={(required) => setCustom(key, { required })} label={<span className="nk-sr">{t('checkout.required')} {custom.label}</span>} />
+                </div>
+              );
+            }
+            const parts = key === 'area' ? ['division', 'district', 'upazila'] : [key];
             return (
-              <div key={key} className="nk-row">
-                <span className="nk-row-name">
-                  {t('field.' + key)}
-                  {locked ? <small>{t('checkout.always')}</small> : null}
-                </span>
-                <Switch checked={field.enabled} disabled={locked} onChange={(enabled) => setField(key, { enabled })} label={<span className="nk-sr">{t('checkout.show')} {t('field.' + key)}</span>} />
-                <Switch checked={field.required} disabled={locked || !field.enabled} onChange={(required) => setField(key, { required })} label={<span className="nk-sr">{t('checkout.required')} {t('field.' + key)}</span>} />
+              <div key={key} className={key === 'area' ? 'nk-row-group' : ''}>
+                {key === 'area' ? <div className="nk-row-group-head"><strong>{t('checkout.area')}</strong>{arrows}</div> : null}
+                {parts.map((part) => {
+                  const field = checkout.fields[part];
+                  const locked = part === 'name' || part === 'phone';
+                  return (
+                    <div key={part} className="nk-row">
+                      <span className="nk-row-name">
+                        {t('field.' + part)}
+                        {locked ? <small>{t('checkout.always')}</small> : null}
+                        <input type="text" aria-label={t('checkout.labelFor').replace('{field}', t('field.' + part))} placeholder={t('checkout.labelPlaceholder')} value={field.label || ''} maxLength={60} onChange={(event) => setField(part, { label: event.target.value })} />
+                        {key !== 'area' ? <span className="nk-row-tools">{arrows}</span> : null}
+                      </span>
+                      <Switch checked={field.enabled} disabled={locked} onChange={(enabled) => setField(part, { enabled })} label={<span className="nk-sr">{t('checkout.show')} {t('field.' + part)}</span>} />
+                      <Switch checked={field.required} disabled={locked || !field.enabled} onChange={(required) => setField(part, { required })} label={<span className="nk-sr">{t('checkout.required')} {t('field.' + part)}</span>} />
+                    </div>
+                  );
+                })}
               </div>
             );
           })}
         </div>
+        {customs.length < 5 ? (
+          <button type="button" className="nk-add-row" onClick={addCustom}>
+            <Icon name="plus" size={16} /> {t('checkout.customAdd')}
+          </button>
+        ) : null}
       </div>
 
       <div className="nk-group">
@@ -1543,6 +2862,15 @@ function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
         </div>
       </div>
 
+      <Switch
+        checked={Boolean(checkout.coupon)}
+        label={t('checkout.coupon')}
+        onChange={(coupon) => onChange({ ...checkout, coupon })}
+      />
+      <p className="nk-help">{t('checkout.couponHelp')}</p>
+      <TextField label={t('checkout.note')} help={t('checkout.noteHelp')} value={checkout.deliveryNote} multiline maxLength={300} onChange={(deliveryNote) => onChange({ ...checkout, deliveryNote })} />
+
+      <More title={t('checkout.moreLook')} open={checkout.multiStep}>
       <div className="nk-group">
         <h3>{t('checkout.summary')}</h3>
         <Choice label={t('checkout.summary')} value={checkout.summaryPosition} onChange={(summaryPosition) => onChange({ ...checkout, summaryPosition })} options={[
@@ -1568,7 +2896,13 @@ function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
         </div>
       </div>
 
-      <TextField label={t('checkout.note')} help={t('checkout.noteHelp')} value={checkout.deliveryNote} multiline maxLength={300} onChange={(deliveryNote) => onChange({ ...checkout, deliveryNote })} />
+      <Switch
+        checked={Boolean(checkout.multiStep)}
+        label={t('checkout.multiStep')}
+        onChange={(multiStep) => onChange({ ...checkout, multiStep })}
+      />
+      <p className="nk-help">{t('checkout.multiStepHelp')}</p>
+      </More>
     </div>
   );
 }

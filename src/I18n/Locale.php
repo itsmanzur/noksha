@@ -39,6 +39,10 @@ final class Locale {
         if (is_user_logged_in()) {
             $pref = (string) get_user_meta(get_current_user_id(), 'noksha_locale', true);
         }
+        // Someone whose WordPress profile is in Bangla reads this screen in Bangla too.
+        if ($pref !== 'en' && $pref !== 'bn' && is_user_logged_in() && str_starts_with(get_user_locale(), 'bn')) {
+            $pref = 'bn';
+        }
         if ($pref !== 'en' && $pref !== 'bn') {
             $pref = Options::settings()['default_language'] === 'bn' ? 'bn' : 'en';
         }

@@ -1397,6 +1397,166 @@
     transition: none;
   }
 }
+/* WooCommerce variation picker and sold-out notice */
+.nk-variation {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  font-weight: 600;
+}
+.nk-variation select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius);
+  background: var(--noksha-color-card);
+  color: var(--noksha-color-text);
+  font: inherit;
+}
+.nk-sold-out {
+  display: block;
+  margin: 8px 0;
+}
+.nk-submit[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Coupon field and discount row (WooCommerce products) */
+.nk-coupon {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.nk-coupon label {
+  font-weight: 600;
+}
+.nk-coupon-row {
+  display: flex;
+  gap: 8px;
+}
+.nk-coupon-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius);
+  background: var(--noksha-color-card);
+  color: var(--noksha-color-text);
+  font: inherit;
+  text-transform: uppercase;
+}
+.nk-coupon-msg {
+  margin: 0;
+  font-size: 0.9em;
+}
+.nk-coupon-msg.is-ok {
+  color: var(--noksha-color-success);
+}
+.nk-coupon-msg.is-error {
+  color: var(--noksha-color-danger);
+}
+.nk-discount-row dd {
+  color: var(--noksha-color-success);
+}
+
+.nk-summary [hidden] {
+  display: none !important;
+}
+
+/* Product gallery, rating line and verified-buyer mark */
+.nk-thumbs {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.nk-thumb {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 2px solid var(--noksha-color-border);
+  border-radius: calc(var(--noksha-radius) / 2);
+  background: var(--noksha-color-card);
+  cursor: pointer;
+  overflow: hidden;
+}
+.nk-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nk-thumb.is-active,
+.nk-thumb:focus-visible {
+  border-color: var(--noksha-color-brand);
+  outline: none;
+}
+.nk-rating {
+  margin: 6px 0 0;
+  font-size: 0.95em;
+  color: var(--noksha-color-muted);
+}
+.nk-rating .nk-stars {
+  color: var(--noksha-color-accent);
+  letter-spacing: 1px;
+}
+.nk-verified {
+  margin-inline-start: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--noksha-color-success) 14%, transparent);
+  color: var(--noksha-color-success);
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+/* Low-stock line (real stock only) */
+.nk-stock-hint {
+  margin: 4px 0 8px;
+  color: var(--noksha-color-danger);
+  font-weight: 600;
+}
+
+/* Quantity steps */
+.nk-tiers {
+  margin: 10px 0;
+}
+.nk-tiers-title {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.nk-tiers-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nk-tier {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: 999px;
+  background: var(--noksha-color-card);
+  color: var(--noksha-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.nk-tier.is-active {
+  border-color: var(--noksha-color-brand);
+  background: color-mix(in srgb, var(--noksha-color-brand) 12%, var(--noksha-color-card));
+  font-weight: 600;
+}
+.nk-tier[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.nk-tier-row dd {
+  color: var(--noksha-color-success);
+}
 
 /* Image + text controls, and hero overflow fix. */
 .nk-hero-media,
@@ -1727,4 +1887,368 @@
 @media (max-width: 480px) {
   .nk-wa-float { padding: 12px; }
   .nk-wa-float span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+/* A section shown on phones only, or on larger screens only (same 768px line as the layout). */
+@media (min-width: 768px) {
+  .nk-only-mobile {
+    display: none !important;
+  }
+}
+@media (max-width: 767.98px) {
+  .nk-only-desktop {
+    display: none !important;
+  }
+}
+
+/* Bundle cards */
+.nk-bundle-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 10px;
+}
+.nk-bundle {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 18px 12px 14px;
+  border: 2px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius);
+  background: var(--noksha-color-card);
+  color: var(--noksha-color-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.nk-bundle.is-active,
+.nk-bundle:focus-visible {
+  border-color: var(--noksha-color-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--noksha-color-brand) 20%, transparent);
+  outline: none;
+}
+.nk-bundle[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.nk-bundle-badge {
+  position: absolute;
+  top: -11px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--noksha-color-brand);
+  color: var(--noksha-color-brand-foreground, #fff);
+  font-size: 0.75em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nk-bundle-qty {
+  font-weight: 600;
+}
+.nk-bundle-pay {
+  font-size: 1.35em;
+}
+.nk-bundle-full {
+  color: var(--noksha-color-muted);
+  font-size: 0.9em;
+}
+.nk-bundle-save {
+  color: var(--noksha-color-success);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+/* Table (size chart) and formatted text */
+.nk-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius);
+  background: var(--noksha-color-card);
+}
+.nk-table table {
+  width: 100%;
+  min-width: 320px;
+  border-collapse: collapse;
+}
+.nk-table th,
+.nk-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--noksha-color-border);
+  text-align: start;
+  white-space: nowrap;
+}
+.nk-table thead th {
+  background: color-mix(in srgb, var(--noksha-color-brand) 8%, var(--noksha-color-card));
+  font-weight: 700;
+}
+.nk-table tbody tr:last-child th,
+.nk-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.nk-table-note {
+  margin-top: 8px;
+  color: var(--noksha-color-muted);
+  font-size: 0.9em;
+}
+.nk-rich-body > :first-child {
+  margin-top: 0;
+}
+.nk-rich-body ul,
+.nk-rich-body ol {
+  padding-inline-start: 1.3em;
+}
+.nk-rich-body a {
+  color: var(--noksha-color-brand);
+  text-decoration: underline;
+}
+.nk-rich-body blockquote {
+  margin: 12px 0;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--noksha-color-brand);
+}
+
+/* "Show when": hidden until its condition holds; marked in the editor preview */
+.nk-landing [data-nk-when][hidden] {
+  display: none !important;
+}
+[data-nk-when-preview] {
+  outline: 2px dashed color-mix(in srgb, var(--noksha-color-brand) 55%, transparent);
+  outline-offset: -2px;
+}
+
+/* Two-step order form */
+.nk-step-count {
+  margin: 0 0 12px;
+  color: var(--noksha-color-muted);
+  font-size: 0.9em;
+  font-weight: 600;
+}
+.nk-step[hidden] {
+  display: none !important;
+}
+.nk-step-next {
+  width: 100%;
+  margin-top: 8px;
+}
+.nk-step-back {
+  display: block;
+  margin: 10px auto 0;
+}
+
+/* Language switch (a page linked to the same page in the other language) */
+.nk-lang-switch {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: var(--noksha-max-width, 1080px);
+  margin: 0 auto;
+  padding: 8px 16px 0;
+  font-size: 0.9em;
+}
+.nk-lang-switch > * {
+  padding: 4px 10px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: 999px;
+  text-decoration: none;
+  color: inherit;
+}
+.nk-lang-switch .is-current {
+  background: var(--noksha-color-brand);
+  border-color: var(--noksha-color-brand);
+  color: var(--noksha-color-brand-foreground, #fff);
+  font-weight: 600;
+}
+.nk-lang-switch a:hover,
+.nk-lang-switch a:focus-visible {
+  border-color: var(--noksha-color-brand);
+}
+
+/* Several products: tick any, set each quantity. */
+.nk-order > .nk-picker {
+  grid-column: 1 / -1;
+}
+.nk-order > .nk-picker + .nk-order-layout {
+  grid-column: 1 / -1;
+}
+.nk-picker {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.nk-picker legend {
+  margin-block-end: 0.75rem;
+  padding: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.nk-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+}
+.nk-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius);
+  background: var(--noksha-color-card);
+}
+.nk-pick.is-picked {
+  border-color: var(--noksha-color-brand);
+  box-shadow: 0 0 0 1px var(--noksha-color-brand);
+  background: color-mix(in srgb, var(--noksha-color-brand) 6%, var(--noksha-color-card));
+}
+.nk-pick.is-sold-out {
+  opacity: 0.6;
+}
+.nk-pick-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.nk-pick.is-sold-out .nk-pick-main {
+  cursor: default;
+}
+.nk-pick-main input {
+  flex: 0 0 auto;
+  inline-size: 22px;
+  block-size: 22px;
+  accent-color: var(--noksha-color-brand);
+}
+.nk-pick-main img,
+.nk-pick-noimg {
+  flex: 0 0 72px;
+  inline-size: 72px;
+  block-size: 72px;
+  object-fit: cover;
+  border-radius: calc(var(--noksha-radius) / 2);
+  background: var(--noksha-color-border);
+}
+.nk-pick-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.nk-pick-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: auto;
+}
+.nk-pick-foot .nk-qty-stepper {
+  max-inline-size: 9rem;
+}
+.nk-pick-foot .nk-qty-stepper button {
+  flex-basis: 40px;
+  min-block-size: 40px;
+}
+.nk-pick-foot .nk-qty-stepper input {
+  inline-size: 3rem;
+  min-block-size: 40px;
+  border: 1px solid var(--noksha-color-border);
+  border-inline: 0;
+  background: var(--noksha-color-canvas);
+  color: inherit;
+  font: inherit;
+}
+.nk-pick-price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.nk-pick-price s {
+  color: var(--noksha-color-muted);
+  font-size: 0.9em;
+}
+.nk-pick-out {
+  color: var(--noksha-color-danger);
+  font-weight: 600;
+}
+
+/* The ticked products in the order summary. */
+.nk-lines {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.nk-lines li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 8px;
+  border-block-end: 1px dashed var(--noksha-color-border);
+}
+.nk-lines img {
+  flex: 0 0 44px;
+  inline-size: 44px;
+  block-size: 44px;
+  object-fit: cover;
+  border-radius: calc(var(--noksha-radius) / 2);
+}
+.nk-line-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.nk-line-name em {
+  color: var(--noksha-color-muted);
+  font-style: normal;
+  white-space: nowrap;
+}
+.nk-lines .nk-lines-empty {
+  color: var(--noksha-color-muted);
+}
+span.nk-tier {
+  display: inline-flex;
+  align-items: center;
+  cursor: default;
+}
+
+/* The buyer picks the delivery area. */
+.nk-areas {
+  margin: 0 0 calc(var(--noksha-space, 16px) * 0.85);
+  padding: 0;
+  border: 0;
+}
+.nk-areas legend {
+  margin-block-end: 0.5rem;
+  padding: 0;
+  font-weight: 600;
+}
+.nk-form label.nk-area {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 48px;
+  margin-block-end: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius);
+  font-weight: 400;
+  cursor: pointer;
+}
+.nk-form label.nk-area:has(input:checked) {
+  border-color: var(--noksha-color-brand);
+  background: color-mix(in srgb, var(--noksha-color-brand) 8%, var(--noksha-color-card));
+}
+.nk-form label.nk-area input {
+  flex: 0 0 auto;
+  inline-size: 20px;
+  min-block-size: 20px;
+  block-size: 20px;
+  accent-color: var(--noksha-color-brand);
+}
+.nk-area span {
+  flex: 1 1 auto;
+}
+.nk-area em {
+  font-style: normal;
+  font-weight: 600;
 }

@@ -98,6 +98,61 @@ Terms (shown on the sign-up page; no separate privacy policy is published): http
 
 == Changelog ==
 
+= Unreleased =
+* CSS and JavaScript for HTML blocks: each HTML section has its own CSS and JavaScript boxes, and Page settings > More has page-wide custom code. CSS goes in the page head (and shows in the editor preview); scripts run at the end of the live page, one tag per block, not in the editor preview. As in WordPress, only users who may post unfiltered HTML can add or change scripts; others' saves keep them as they are. Backslashes in saved HTML and scripts are now kept.
+* Page settings in four tabs (Product & price, Delivery, Order form, More); rarely used settings are folded away and open by themselves when in use. Plainer names.
+* After publishing, the page address is shown to copy or open. The copy button also works on sites without https.
+* Home checklist: make a page, choose how buyers pay, place a test order, share the page.
+* Payments screen: how buyers pay and couriers shown apart with a line on each; test mode, courier updates and SMS under Advanced. A bKash or Nagad wallet with a number now shows as Ready.
+* A Bangla site (or a Bangla user profile) starts with a Bangla admin.
+* Create a page (easy setup): three plain questions (what you sell, the delivery charge, the colour) make a draft page. It uses only your own words and store data, never a template's sample text or reviews, and offers a short order form.
+* A look-over before publishing (also under the publish menu): no order form, a product that cannot be bought, payment not set up, free delivery, no photo or sample text left on the page, each with a Fix button.
+* Several products on one page (Offer tab, WooCommerce): list up to 20 products or options; the buyer ticks any of them and sets each quantity on cards (one column on phones). The summary, delivery charge, coupon and quantity discounts (counted over all pieces) follow. Checkout reads every price and stock from the store and makes one WooCommerce order with all the lines.
+* The buyer picks the delivery area (Offer tab): the order form shows up to six areas with their charges, instead of working the charge out from the address.
+* Shared blocks: make a section shared and add it to other pages. Edit it once and every page that shows it changes (their caches are cleared). A page can turn it back into its own copy. The order form cannot be shared.
+* Table section (size chart, specs): up to 6 columns and 20 rows, a note below, live words in cells, scrolls sideways on phones.
+* Formatted text section: bold, italic, lists, links and small headings, with a simple toolbar. Other tags, scripts and javascript: links are removed.
+* Show when: a section can show only during a sale, only when not on sale, only in stock, only when sold out, or between two dates. The page checks again with the live price, stock and the visitor's clock, so cached pages stay right. The editor shows every section and outlines the conditional ones.
+* Two-step order form (Checkout tab): the buyer's details first, then payment and the order button. Next checks the details and saves the phone as a lead; an error on a field takes the buyer back to its step.
+* Version history (menu next to Update page): earlier states of a page, one per editing session (at most every 10 minutes), before going live and before a restore; the newest 20 are kept. Restore puts the page back and keeps the state it replaced. Versions are hidden posts, so page views do not load them, and they are deleted with the page.
+* Export and import (Pages screen): a page as one .json file (shared blocks written out, images by URL, no site address). Import makes a new draft; the store product is kept on the same site, matched by SKU on another site, or left out with a note. Imported content is cleaned like any edit.
+* Bilingual pages (Link & language tab): link a page to the same page in the other language, or make a linked Bangla/English draft copy. Once both are live they show an English | বাংলা switch and hreflang tags; each keeps its own sections, price and orders. Publishing, unpublishing or deleting one updates the other.
+* My sections and My templates: keep a section (with its look) or a whole page (sections, order form, colors, offer settings, without the store product) and reuse it. A new page can start from My template.
+* Fixed: Duplicate made a new page from the bare template instead of copying the page. It now copies everything as a draft.
+* A section can show on all screens, phones only (under 768 px) or larger screens only. The order form always shows.
+* Live words in any text: {price}, {old_price}, {save}, {save_percent}, {product}, {stock}, {sale_ends}. They update when the option or price changes, and work in the SEO title.
+* Order form: rename fields, change their order (the area fields move together), and add up to five fields (short or long text, a choice, a date). Answers are kept on the Noksha and WooCommerce orders. Database version 11 (extra on orders).
+* Bundle cards section: the quantity discounts as cards (1 pc, 2 pcs, 3 pcs with the saving and a "Most popular" mark); a card sets the quantity.
+* Fixed: the order section and the order form had the same id, so the quantity, add-on and coupon boxes outside the form did not belong to it.
+* Sell a WooCommerce product from a landing page. Pick it in the editor (Offer tab); name, price, image and stock are read live, so the page and the order always agree. Variable products show an option picker.
+* A WooCommerce product order creates a real WooCommerce order (items, totals, address, stock) and links it to the Noksha order. Statuses stay in step both ways. Cancelling gives the stock back.
+* Out-of-stock products and quantities above stock are refused at checkout.
+* Pixel and catalog events use the WooCommerce product id for store products.
+* A store product can also be the order bump (simple products). It is read live and added to the same WooCommerce order; a sold-out bump is hidden.
+* Settings > General: choose whether WooCommerce sends its own emails for landing page orders.
+* Hooks for stores: filter `noksha_wc_shipped_status` (WooCommerce status for a shipped order, default processing) and action `noksha_wc_before_push`.
+* Checkout refuses a price the buyer did not see (a cached page with an old price) and returns the new one to confirm. Landing page caches are cleared when the WooCommerce product changes.
+* The countdown follows the WooCommerce sale end date when no time is set. A product that is sold out or not published shows a clear message and no sticky buy button.
+* Coupon field for WooCommerce products (Order form tab). WooCommerce checks the coupon; the discount shows live and is recorded on both orders.
+* Fixed: the add-on checkbox did not change the total or reach the order. Fixed: the editor crashed on opening a page.
+* Browser tests in tests/e2e (Playwright).
+* Editor: suggestions from the store product (headline, subtitle, description, key points, benefits and its real reviews). Nothing changes until you press a button; "Fill all empty fields" never replaces your own text. Reviews are the product's own approved reviews of 4 stars and up, verified buyers first.
+* Product gallery under the main image (switch in the Offer tab), the chosen option's own picture, and the product's average rating and review count on the page. Verified buyers are marked on reviews.
+* Fixed: the product's picture did not show in the top banner when the banner had no picture of its own.
+* Quantity discounts per page: "buy 2 or more, save 50", up to 4 steps, shown as buttons. The step is a "Quantity discount" line on the WooCommerce order, so coupons still apply to the full price.
+* Up to three add-ons per page (store products or custom). Pages with one add-on keep working.
+* A page from a cache corrects its price, stock and steps when it opens (new /live check). Optional "Only N left in stock" line from the real stock.
+* Delivery charge from the store's WooCommerce shipping zones, per page: the page's own charges, WooCommerce zones, or Auto (WooCommerce, else the page's charges). Free shipping minimums and free-shipping coupons count, local pickup is left out, the cheapest rate is used. Checkout refuses a delivery charge the buyer did not see.
+* Fixed: the WooCommerce order's state (district) was empty on a Bangla site, because WooCommerce translates state names. Districts now map to state codes by id.
+* Product structured data (schema.org Product, JSON-LD) on landing pages: name, images, live price in BDT (a price range for products with options), stock, sale end and the real rating. Filter noksha_product_schema can leave it out. Price tags for link previews too.
+* Ad events (ViewContent, InitiateCheckout, Purchase in the browser and the Conversions API) all use the same id: the chosen option, else the WooCommerce product, else the page. Each order line has its own id. Filter noksha_content_id maps ids to a catalog.
+* Analytics: sales by product (orders, pieces, sales, pieces sold as an add-on, each option, page visits and conversion).
+* Pages: make draft pages from up to 20 store products at once. Each takes the product's own text and reviews; sections it has nothing for are hidden, so no sample text is left in. The product search shows which products already have a page.
+* Fixed: product prices in the editor's product search showed an HTML code instead of the taka sign.
+* Fixed: saving a visitor who typed a phone and left (leads) always failed with an error; it called a method that did not exist.
+* Database version 10: `discount` and `coupon` on orders.
+* Database version 9: `wc_order_id` on orders, product and variation ids on order items.
+
 = 0.1.5 =
 * Wallet auto-verify (bKash merchant / Nagad), courier webhooks, confirm/return analytics, canvas editor polish.
 

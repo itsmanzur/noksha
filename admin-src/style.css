@@ -1993,6 +1993,165 @@ a.nk-btn-ghost {
   }
 }
 
+/* WooCommerce product picker (offer tab) */
+.nk-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.nk-source legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 600;
+}
+.nk-wc-picker {
+  display: grid;
+  gap: 10px;
+}
+.nk-wc-selected {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius, 8px);
+  background: var(--noksha-color-card);
+}
+.nk-wc-selected img {
+  object-fit: cover;
+  border-radius: 6px;
+}
+.nk-wc-results {
+  display: grid;
+  gap: 4px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.nk-wc-result {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: 6px;
+  background: var(--noksha-color-card);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.nk-wc-result:hover,
+.nk-wc-result[aria-pressed="true"] {
+  border-color: var(--noksha-color-brand);
+}
+.nk-wc-result img,
+.nk-wc-noimg {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--noksha-color-border);
+}
+.nk-wc-result span {
+  display: grid;
+}
+.nk-wc-result small {
+  color: var(--noksha-color-muted);
+}
+.nk-tag.is-warn {
+  color: var(--noksha-color-warning);
+}
+
+/* Suggestions from a store product (offer tab) */
+.nk-suggest {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px dashed var(--noksha-color-border);
+  border-radius: var(--noksha-radius, 8px);
+}
+.nk-suggest-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nk-suggest-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 8px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: 6px;
+  background: var(--noksha-color-card);
+}
+.nk-suggest-row p {
+  margin: 2px 0 0;
+}
+.nk-suggest-row .nk-btn {
+  flex: none;
+}
+
+/* Quantity steps editor */
+.nk-tier-edit {
+  display: grid;
+  grid-template-columns: 90px 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+.nk-tier-edit .nk-help {
+  grid-column: 1 / -1;
+  margin-top: -4px;
+}
+
+/* Several add-ons */
+.nk-bump-edit {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--noksha-color-border);
+}
+.nk-bump-edit:first-of-type {
+  border-top: 0;
+}
+.nk-bump-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Pages from store products */
+.nk-bulk-list {
+  display: grid;
+  gap: 6px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.nk-bulk-list li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: 6px;
+}
+.nk-bulk-list .nk-tag {
+  margin-inline-start: 6px;
+}
 /* Thumbnails for gallery, video, steps, compare, WhatsApp. */
 .nk-thumb-gallery { flex-direction: row; gap: 6px; }
 .nk-thumb-gallery i { flex: 1; height: 38px; border-radius: 6px; }
@@ -2013,3 +2172,322 @@ a.nk-btn-ghost {
 .nk-photo-cell { position: relative; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 8px; background: var(--nk-ed-soft); }
 .nk-photo-cell img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .nk-photo-cell .nk-icon-btn { position: absolute; top: 4px; right: 4px; background: rgba(255, 255, 255, 0.92); }
+
+/* My sections and my templates */
+.nk-library-save {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.nk-library-actions {
+  display: flex;
+  gap: 8px;
+}
+.nk-library-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nk-library-list li {
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+}
+.nk-library-item {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  padding: 10px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: 8px;
+  background: var(--noksha-color-card);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.nk-library-item:hover:not([disabled]) {
+  border-color: var(--noksha-color-brand);
+}
+.nk-library-item[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Order form fields: names, order, added fields */
+.nk-row-name input[type="text"],
+.nk-row-name select,
+.nk-row-name textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+.nk-row-tools,
+.nk-move {
+  display: inline-flex;
+  gap: 2px;
+  margin-top: 4px;
+}
+.nk-row-group {
+  padding: 6px 0;
+  border-top: 1px dashed var(--noksha-color-border);
+  border-bottom: 1px dashed var(--noksha-color-border);
+}
+.nk-row-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.nk-order-extra ul {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
+
+/* Table and formatted-text editors */
+.nk-table-grid {
+  display: grid;
+  gap: 4px;
+  align-items: center;
+  margin: 8px 0;
+  overflow-x: auto;
+}
+.nk-table-grid input {
+  width: 100%;
+  min-width: 0;
+}
+.nk-table-head {
+  font-weight: 700;
+}
+.nk-rich-toolbar {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.nk-rich-toolbar button {
+  min-width: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: 4px;
+  background: var(--noksha-color-card);
+  color: inherit;
+  cursor: pointer;
+}
+.nk-rich-input {
+  min-height: 140px;
+  padding: 8px 10px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: 6px;
+  background: var(--noksha-color-card);
+  overflow-wrap: anywhere;
+}
+.nk-rich-input:focus {
+  outline: 2px solid var(--noksha-color-brand);
+}
+
+.nk-when-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+@media (max-width: 480px) {
+  .nk-when-dates {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Version history */
+.nk-version-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.nk-version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--noksha-color-border);
+}
+.nk-version-row small {
+  display: block;
+  color: var(--noksha-color-muted);
+}
+
+/* Other language */
+.nk-translation {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--noksha-color-border);
+}
+.nk-translation-pick {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  margin-top: 12px;
+}
+.nk-translation-pick .nk-field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Several products and delivery areas */
+.nk-wc-items {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.nk-wc-items li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius, 8px);
+}
+.nk-wc-items img {
+  object-fit: cover;
+  border-radius: 6px;
+}
+.nk-wc-item-text {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.nk-wc-item-tools {
+  display: flex;
+  gap: 2px;
+}
+.nk-area-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px auto;
+  gap: 8px;
+  align-items: end;
+}
+
+/* Easy setup */
+.nk-quick-question {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.nk-quick-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.nk-quick-products {
+  display: grid;
+  gap: 6px;
+  max-height: 300px;
+  margin: 0;
+  overflow-y: auto;
+}
+.nk-quick-products li {
+  margin: 0;
+}
+.nk-quick-products label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius, 8px);
+  cursor: pointer;
+}
+.nk-quick-products label.is-picked {
+  border-color: var(--nk-brand, #0f766e);
+  background: var(--nk-brand-subtle, #ecfdf5);
+}
+.nk-quick-products img,
+.nk-quick-noimg {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--noksha-color-border);
+}
+.nk-quick-products span span,
+.nk-quick-products label > span:last-child {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.nk-quick-photo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.nk-quick-photo img {
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+/* Before publishing */
+.nk-check-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.nk-check-list li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius, 8px);
+}
+.nk-check-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 700;
+}
+.nk-check-list li.is-error {
+  border-color: #dc2626;
+}
+.nk-check-list li.is-error .nk-check-mark {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+/* WordPress styles number boxes itself; keep them like the other fields. */
+.nk-quick input.nk-ui-input[type="number"] {
+  border: 1px solid var(--nk-border);
+  border-radius: var(--nk-radius-sm);
+  padding: var(--nk-space-2) var(--nk-space-3);
+}
+
+/* Settings most sellers can leave alone */
+.nk-more {
+  border: 1px solid var(--noksha-color-border, var(--nk-border));
+  border-radius: var(--noksha-radius, 8px);
+}
+.nk-more > summary {
+  padding: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nk-more > div {
+  padding: 4px 12px 12px;
+}
+.nk-provider-about {
+  margin: 0;
+  font-size: 0.9em;
+}
+.nk-live-link {
+  width: 100%;
+}
+.nk-live-open,
+.nk-live-open:hover {
+  text-decoration: none;
+  padding: 8px 16px;
+}

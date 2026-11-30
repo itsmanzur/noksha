@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from '@wordpress/element';
+import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { LayoutGrid, MoreVertical, Table as TableIcon } from 'lucide-react';
 import {
   Button,
@@ -16,6 +16,7 @@ import {
 import { api } from '../api';
 import { formatNumber } from '../format';
 import { useConfirm, useToast } from '../providers';
+import { copyPageLink } from '../share';
 import { templateOptions as pickerOptions } from './TemplateThumb';
 
 export function Pages({ t, go, locale }) {
@@ -34,6 +35,17 @@ export function Pages({ t, go, locale }) {
   const [createLang, setCreateLang] = useState('en');
   const [createTitle, setCreateTitle] = useState('');
   const [busy, setBusy] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [myTemplates, setMyTemplates] = useState([]);
+  const [fromLibrary, setFromLibrary] = useState('');
+
+  useEffect(() => {
+    if (!modalOpen) {
+      setFromLibrary('');
+      return;
+    }
+    api('library').then((data) => setMyTemplates((data.items || []).filter((item) => item.kind === 'page'))).catch(() => setMyTemplates([]));
+  }, [modalOpen]);
 
   function load(pageNum = 1) {
     setStatus('loading');
@@ -91,18 +103,61 @@ export function Pages({ t, go, locale }) {
       toast({ message: t('pages.noLiveLink') });
       return;
     }
-    navigator.clipboard?.writeText(link).then(() => success(t('pages.copied'))).catch(() => toast({ message: link }));
+    copyPageLink(link).then(() => success(t('pages.copied'))).catch(() => toast({ message: link }));
+  }
+
+  // Export: the whole page as one .json file.
+  async function exportPage(page) {
+    setMenuId(0);
+    try {
+      const data = await api('pages/' + page.id + '/export');
+      const blob = new window.Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'noksha-' + (page.slug || 'page-' + page.id) + '.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      toast({ message: err.message || t('common.error') });
+    }
+  }
+
+  // Import: a new draft page from an exported file.
+  const importRef = useRef(null);
+  async function importFile(event) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+    setBusy(true);
+    try {
+      let data;
+      try {
+        data = JSON.parse(await file.text());
+      } catch (parseError) {
+        throw new Error(t('transfer.badFile'));
+      }
+      const result = await api('pages/import', { method: 'POST', body: { data } });
+      success(result.productDropped ? t('transfer.importedNoProduct') : t('transfer.imported'));
+      go('pages/' + result.id);
+    } catch (err) {
+      toast({ message: err.message || t('common.error') });
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function duplicatePage(page) {
     setBusy(true);
     try {
-      const payload = await api('pages/' + page.id).catch(() => ({}));
-      const template = payload.template || 'single';
-      const language = payload.language || 'en';
-      const created = await api('pages', {
+      // A full copy: sections, offer, order form, colors, SEO and A/B test.
+      const created = await api('pages/' + page.id + '/duplicate', {
         method: 'POST',
-        body: { template, language, title: (page.title || t('editor.untitled')) + ' (2)' },
+        body: { title: (page.title || t('editor.untitled')) + ' (2)' },
       });
       success(t('pages.duplicated'));
       go('pages/' + created.id);
@@ -122,6 +177,7 @@ export function Pages({ t, go, locale }) {
         template: createTemplate,
         language: createLang,
         title: createTitle.trim(),
+        library: fromLibrary,
       },
     })
       .then((page) => {
@@ -164,7 +220,11 @@ export function Pages({ t, go, locale }) {
       <header className="nk-screen-header">
         <h1>{t('pages.title')}</h1>
         <div className="nk-screen-actions">
-          <Button onClick={() => setModalOpen(true)}>{t('pages.new')}</Button>
+          <Button variant="ghost" onClick={() => importRef.current && importRef.current.click()} disabled={busy}>{t('transfer.import')}</Button>
+          <input ref={importRef} type="file" accept="application/json,.json" hidden aria-label={t('transfer.import')} onChange={importFile} />
+          <Button variant="ghost" onClick={() => setBulkOpen(true)}>{t('bulk.open')}</Button>
+          <Button variant="ghost" onClick={() => setModalOpen(true)}>{t('pages.fromTemplate')}</Button>
+          <Button onClick={() => go('quick')}>{t('quick.open')}</Button>
         </div>
       </header>
 
@@ -200,7 +260,7 @@ export function Pages({ t, go, locale }) {
         <EmptyState
           title={t('pages.emptyTitle')}
           description={t('pages.emptyBody')}
-          action={<Button onClick={() => setModalOpen(true)}>{t('pages.new')}</Button>}
+          action={<Button onClick={() => go('quick')}>{t('quick.open')}</Button>}
         />
       ) : view === 'grid' ? (
         <div className="nk-grid-cards">
@@ -255,6 +315,9 @@ export function Pages({ t, go, locale }) {
                         <Button variant="ghost" size="sm" onClick={() => duplicatePage(page)} disabled={busy}>
                           {t('pages.duplicate')}
                         </Button>
+                        <Button variant="ghost" size="sm" onClick={() => exportPage(page)}>
+                          {t('transfer.export')}
+                        </Button>
                         <Button variant="danger" size="sm" onClick={() => { setMenuId(0); removePage(page.id); }}>
                           {t('pages.delete')}
                         </Button>
@@ -297,6 +360,9 @@ export function Pages({ t, go, locale }) {
                 <Button size="sm" variant="ghost" onClick={() => copyLink(page)}>
                   {t('pages.copyLink')}
                 </Button>
+                <Button size="sm" variant="ghost" onClick={() => exportPage(page)}>
+                  {t('transfer.export')}
+                </Button>
                 <Button size="sm" variant="ghost" onClick={() => removePage(page.id)}>
                   {t('pages.delete')}
                 </Button>
@@ -334,6 +400,8 @@ export function Pages({ t, go, locale }) {
         </div>
       ) : null}
 
+      <FromProductsModal t={t} open={bulkOpen} onClose={() => setBulkOpen(false)} onMade={() => load(1)} go={go} defaultLang={createLang} />
+
       <Modal
         open={modalOpen}
         onClose={() => !busy && setModalOpen(false)}
@@ -350,6 +418,15 @@ export function Pages({ t, go, locale }) {
         }
       >
         <div className="nk-detail-stack">
+          {myTemplates.length ? (
+            <Select label={t('library.startFrom')} value={fromLibrary} onChange={(e) => setFromLibrary(e.target.value)}>
+              <option value="">{t('library.builtIn')}</option>
+              {myTemplates.map((item) => (
+                <option key={item.id} value={item.id}>{item.name}</option>
+              ))}
+            </Select>
+          ) : null}
+          {fromLibrary ? null : (
           <RadioCards
             legend={t('pages.templatePick')}
             className="nk-template-picker"
@@ -357,10 +434,13 @@ export function Pages({ t, go, locale }) {
             onChange={setCreateTemplate}
             options={templateOptions}
           />
+          )}
+          {fromLibrary ? null : (
           <Select label={t('pages.language')} value={createLang} onChange={(e) => setCreateLang(e.target.value)}>
             <option value="en">{t('settings.english')}</option>
             <option value="bn">{t('settings.bangla')}</option>
           </Select>
+          )}
           <Input
             label={t('pages.pageTitle')}
             value={createTitle}
@@ -370,5 +450,128 @@ export function Pages({ t, go, locale }) {
         </div>
       </Modal>
     </div>
+  );
+}
+/**
+ * Draft pages from store products, several at once. Each page gets the
+ * product's own text and reviews; sections it has nothing for are hidden.
+ */
+function FromProductsModal({ t, open, onClose, onMade, go, defaultLang }) {
+  const [query, setQuery] = useState('');
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [picked, setPicked] = useState([]);
+  const [lang, setLang] = useState(defaultLang || 'en');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const [searchError, setSearchError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!open) {
+      setQuery('');
+      setPicked([]);
+      setResult(null);
+      return undefined;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setSearchError(false);
+    const timer = window.setTimeout(() => {
+      api('wc-products?q=' + encodeURIComponent(query))
+        .then((data) => { if (!cancelled) setProducts(data.products || []); })
+        .catch(() => {
+          if (!cancelled) {
+            setProducts([]);
+            setSearchError(true);
+          }
+        })
+        .then(() => { if (!cancelled) setLoading(false); });
+    }, query ? 250 : 0);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [open, query, attempt]);
+
+  function toggle(id) {
+    setPicked((current) => (current.includes(id) ? current.filter((item) => item !== id) : (current.length < 20 ? current.concat(id) : current)));
+  }
+
+  async function make() {
+    setBusy(true);
+    try {
+      const data = await api('pages/from-products', { method: 'POST', body: { productIds: picked, language: lang } });
+      setResult(data);
+      setPicked([]);
+      onMade();
+    } catch (err) {
+      setResult({ made: [], failed: [{ productId: 0, message: err.message }] });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={() => !busy && onClose()}
+      title={t('bulk.title')}
+      footer={
+        result ? (
+          <Button onClick={onClose}>{t('bulk.done')}</Button>
+        ) : (
+          <>
+            <Button variant="ghost" onClick={onClose} disabled={busy}>{t('common.cancel')}</Button>
+            <Button onClick={make} loading={busy} disabled={!picked.length}>
+              {t('bulk.make').replace('{n}', String(picked.length))}
+            </Button>
+          </>
+        )
+      }
+    >
+      {result ? (
+        <div className="nk-detail-stack">
+          <p>{t('bulk.made').replace('{n}', String(result.made.length))}</p>
+          <ul className="nk-bulk-list">
+            {result.made.map((row) => (
+              <li key={row.pageId}>
+                <span>{row.title}</span>
+                <Button size="sm" variant="ghost" onClick={() => { onClose(); go('pages/' + row.pageId); }}>{t('bulk.openPage')}</Button>
+              </li>
+            ))}
+          </ul>
+          {result.failed.length ? (
+            <p className="nk-banner" role="alert">{t('bulk.failed').replace('{n}', String(result.failed.length))} {result.failed.map((row) => row.message).join(' ')}</p>
+          ) : null}
+        </div>
+      ) : (
+        <div className="nk-detail-stack">
+          <p className="nk-muted">{t('bulk.help')}</p>
+          <Input label={t('offer.wcSearch')} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('offer.wcSearchPlaceholder')} />
+          <Select label={t('pages.language')} value={lang} onChange={(e) => setLang(e.target.value)}>
+            <option value="en">{t('settings.english')}</option>
+            <option value="bn">{t('settings.bangla')}</option>
+          </Select>
+          {loading ? <p className="nk-muted">{t('common.loading')}</p> : null}
+          {!loading && searchError ? (
+            <div className="nk-banner" role="alert">
+              <p>{t('common.error')}</p>
+              <Button size="sm" variant="ghost" onClick={() => setAttempt((n) => n + 1)}>{t('common.retry')}</Button>
+            </div>
+          ) : null}
+          {!loading && !searchError && products.length === 0 ? <p className="nk-muted">{t('offer.wcNone')}</p> : null}
+          <ul className="nk-bulk-list">
+            {products.map((product) => (
+              <li key={product.id}>
+                <label>
+                  <input type="checkbox" checked={picked.includes(product.id)} onChange={() => toggle(product.id)} />
+                  {' '}{product.name}
+                  {product.pages > 0 ? <em className="nk-tag">{t('bulk.hasPage').replace('{n}', String(product.pages))}</em> : null}
+                </label>
+                <small className="nk-muted">{product.priceHtml}</small>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Modal>
   );
 }

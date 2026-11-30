@@ -80,10 +80,56 @@ final class Controller {
             ['methods' => 'GET', 'callback' => [$this, 'list_pages']] + $admin,
             ['methods' => 'POST', 'callback' => [$this, 'create_page']] + $admin,
         ]);
+        register_rest_route('noksha/v1', '/pages/quick', [
+            'methods' => 'POST',
+            'callback' => [$this, 'quick_page'],
+        ] + $admin);
+        register_rest_route('noksha/v1', '/pages/check', [
+            'methods' => 'POST',
+            'callback' => [$this, 'check_page'],
+        ] + $admin);
         register_rest_route('noksha/v1', '/pages/(?P<id>\d+)', [
             ['methods' => 'GET', 'callback' => [$this, 'get_page']] + $admin,
             ['methods' => 'PUT', 'callback' => [$this, 'put_page']] + $admin,
             ['methods' => 'DELETE', 'callback' => [$this, 'delete_page']] + $admin,
+        ]);
+        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/export', [
+            ['methods' => 'GET', 'callback' => [$this, 'export_page']] + $admin,
+        ]);
+        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/translation', [
+            ['methods' => 'POST', 'callback' => [$this, 'link_translation']] + $admin,
+        ]);
+        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/translation/copy', [
+            ['methods' => 'POST', 'callback' => [$this, 'copy_translation']] + $admin,
+        ]);
+        register_rest_route('noksha/v1', '/pages/import', [
+            ['methods' => 'POST', 'callback' => [$this, 'import_page']] + $admin,
+        ]);
+        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/versions', [
+            ['methods' => 'GET', 'callback' => [$this, 'page_versions']] + $admin,
+        ]);
+        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/versions/(?P<version>\d+)/restore', [
+            ['methods' => 'POST', 'callback' => [$this, 'restore_page_version']] + $admin,
+        ]);
+        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/duplicate', [
+            ['methods' => 'POST', 'callback' => [$this, 'duplicate_page']] + $admin,
+        ]);
+        register_rest_route('noksha/v1', '/library', [
+            ['methods' => 'GET', 'callback' => [$this, 'get_library']] + $admin,
+            ['methods' => 'POST', 'callback' => [$this, 'save_to_library']] + $admin,
+        ]);
+        register_rest_route('noksha/v1', '/library/(?P<id>[a-z0-9_]+)', [
+            ['methods' => 'DELETE', 'callback' => [$this, 'delete_from_library']] + $admin,
+            ['methods' => 'PUT', 'callback' => [$this, 'update_shared_block']] + $admin,
+        ]);
+        register_rest_route('noksha/v1', '/pages/from-products', [
+            ['methods' => 'POST', 'callback' => [$this, 'pages_from_products']] + $admin,
+        ]);
+        register_rest_route('noksha/v1', '/wc-products', [
+            ['methods' => 'GET', 'callback' => [$this, 'wc_products']] + $admin,
+        ]);
+        register_rest_route('noksha/v1', '/wc-products/(?P<id>\d+)/suggestions', [
+            ['methods' => 'GET', 'callback' => [$this, 'wc_suggestions']] + $admin,
         ]);
         register_rest_route('noksha/v1', '/preview', [
             'methods' => 'POST',
@@ -147,6 +193,18 @@ final class Controller {
         register_rest_route('noksha/v1', '/webhooks/(?P<courier>steadfast|pathao|redx)', [
             'methods' => 'POST',
             'callback' => [$this, 'courier_webhook'],
+        ] + $public);
+        register_rest_route('noksha/v1', '/shipping', [
+            'methods' => 'GET',
+            'callback' => [$this, 'shipping_quote'],
+        ] + $public);
+        register_rest_route('noksha/v1', '/live', [
+            'methods' => 'GET',
+            'callback' => [$this, 'live'],
+        ] + $public);
+        register_rest_route('noksha/v1', '/coupon', [
+            'methods' => 'POST',
+            'callback' => [$this, 'coupon'],
         ] + $public);
         register_rest_route('noksha/v1', '/otp/send', [
             'methods' => 'POST',
@@ -283,6 +341,8 @@ final class Controller {
             $pages[] = [
                 'id' => (int) $post->ID,
                 'title' => $post->post_title,
+                'slug' => $post->post_name,
+                'language' => get_post_meta($post->ID, '_noksha_language', true) === 'bn' ? 'bn' : 'en',
                 'status' => $post->post_status === 'publish' ? 'publish' : 'draft',
                 'link' => $post->post_status === 'publish' ? get_permalink($post) : '',
                 'visits' => $visits,
@@ -305,11 +365,74 @@ final class Controller {
         $template = sanitize_key((string) $request->get_param('template'));
         $lang = $request->get_param('language') === 'bn' ? 'bn' : 'en';
         $title = sanitize_text_field((string) $request->get_param('title'));
-        $id = Pages::create($template, $lang, $title);
+        // From "My templates" when a library id is given.
+        $library = sanitize_key((string) $request->get_param('library'));
+        $id = $library !== ''
+            ? \Noksha\Pages\Library::create_page($library, $title)
+            : Pages::create($template, $lang, $title);
         if (is_wp_error($id)) {
             return $id;
         }
         return Pages::payload($id);
+    }
+
+    /** A draft page from the easy setup's answers. */
+    public function quick_page(\WP_REST_Request $request) {
+        $params = $request->get_json_params();
+        $id = \Noksha\Pages\QuickSetup::create(is_array($params) ? $params : []);
+        return is_wp_error($id) ? $id : Pages::payload($id);
+    }
+
+    /** What to look at before the page (as it is in the editor) goes live. */
+    public function check_page(\WP_REST_Request $request): array {
+        $params = $request->get_json_params();
+        $doc = Sanitizer::document(is_array($params) ? $params : []);
+        $doc['offer'] = \Noksha\Catalog\WcProduct::apply($doc['offer']);
+        return ['issues' => \Noksha\Pages\Checkup::run($doc)];
+    }
+
+    public function duplicate_page(\WP_REST_Request $request) {
+        $id = Pages::duplicate((int) $request['id'], sanitize_text_field((string) $request->get_param('title')));
+        return is_wp_error($id) ? $id : Pages::payload($id);
+    }
+
+    public function get_library(): array {
+        return ['items' => \Noksha\Pages\Library::all()];
+    }
+
+    public function save_to_library(\WP_REST_Request $request) {
+        $params = $request->get_json_params();
+        $params = is_array($params) ? $params : [];
+        $name = (string) ($params['name'] ?? '');
+        $section = is_array($params['section'] ?? null) ? $params['section'] : [];
+        $item = match ((string) ($params['kind'] ?? '')) {
+            'page' => \Noksha\Pages\Library::save_page((int) ($params['pageId'] ?? 0), $name, is_array($params['page'] ?? null) ? $params['page'] : null),
+            'shared' => \Noksha\Pages\Library::save_shared($section, $name),
+            default => \Noksha\Pages\Library::save_section($section, $name),
+        };
+        if (is_wp_error($item)) {
+            return $item;
+        }
+        return ['id' => $item['id'], 'items' => \Noksha\Pages\Library::all()];
+    }
+
+    /**
+     * Save a shared block for every page that uses it.
+     */
+    public function update_shared_block(\WP_REST_Request $request) {
+        $params = $request->get_json_params();
+        $item = \Noksha\Pages\Library::update_shared((string) $request['id'], is_array($params['section'] ?? null) ? $params['section'] : []);
+        if (is_wp_error($item)) {
+            return $item;
+        }
+        return ['items' => \Noksha\Pages\Library::all(), 'pages' => count(\Noksha\Pages\Library::pages_using_shared((string) $request['id']))];
+    }
+
+    public function delete_from_library(\WP_REST_Request $request) {
+        if (!\Noksha\Pages\Library::delete((string) $request['id'])) {
+            return new \WP_Error('noksha_not_found', 'Not in the library.', ['status' => 404]);
+        }
+        return ['items' => \Noksha\Pages\Library::all()];
     }
 
     public function get_page(\WP_REST_Request $request) {
@@ -321,6 +444,68 @@ final class Controller {
         return Pages::update((int) $request['id'], is_array($params) ? $params : []);
     }
 
+    /**
+     * Link this page to a page in the other language (pageId 0 unlinks).
+     */
+    public function link_translation(\WP_REST_Request $request) {
+        $id = (int) $request['id'];
+        $linked = \Noksha\Pages\Translation::link($id, (int) $request->get_param('pageId'));
+        if (is_wp_error($linked)) {
+            return $linked;
+        }
+        return ['translation' => \Noksha\Pages\Translation::of($id)];
+    }
+
+    /**
+     * Make a linked draft copy of this page in the other language.
+     */
+    public function copy_translation(\WP_REST_Request $request) {
+        $id = (int) $request['id'];
+        $copy = \Noksha\Pages\Translation::create_copy($id);
+        if (is_wp_error($copy)) {
+            return $copy;
+        }
+        return ['id' => $copy, 'translation' => \Noksha\Pages\Translation::of($id)];
+    }
+
+    /**
+     * The whole page as one file's content.
+     */
+    public function export_page(\WP_REST_Request $request) {
+        return \Noksha\Pages\Transfer::export((int) $request['id']);
+    }
+
+    /**
+     * A new draft page from an exported file.
+     */
+    public function import_page(\WP_REST_Request $request) {
+        $params = $request->get_json_params();
+        $params = is_array($params) ? $params : [];
+        return \Noksha\Pages\Transfer::import($params['data'] ?? null, sanitize_text_field((string) ($params['title'] ?? '')));
+    }
+
+    /**
+     * Earlier states of a page, newest first.
+     */
+    public function page_versions(\WP_REST_Request $request): array|\WP_Error {
+        $post = get_post((int) $request['id']);
+        if (!$post || $post->post_type !== PostType::TYPE) {
+            return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+        }
+        return ['versions' => \Noksha\Pages\Versions::all($post->ID)];
+    }
+
+    /**
+     * Put a page back to an earlier state (the current one is kept as a version).
+     */
+    public function restore_page_version(\WP_REST_Request $request) {
+        $result = \Noksha\Pages\Versions::restore((int) $request['id'], (int) $request['version']);
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        return ['page' => $result, 'versions' => \Noksha\Pages\Versions::all((int) $request['id'])];
+    }
+
     public function delete_page(\WP_REST_Request $request): array|\WP_Error {
         $post = get_post((int) $request['id']);
         if (!$post || $post->post_type !== PostType::TYPE) {
@@ -330,12 +515,49 @@ final class Controller {
         return ['deleted' => true];
     }
 
+    /**
+     * One draft page per chosen store product. Returns what was made and what was not.
+     */
+    public function pages_from_products(\WP_REST_Request $request): array {
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) $request->get_param('productIds')))));
+        $ids = array_slice($ids, 0, \Noksha\Pages\FromProduct::MAX);
+        $lang = $request->get_param('language') === 'bn' ? 'bn' : 'en';
+        $made = [];
+        $failed = [];
+        foreach ($ids as $product_id) {
+            $result = \Noksha\Pages\FromProduct::create($product_id, $lang);
+            if (is_wp_error($result)) {
+                $failed[] = ['productId' => $product_id, 'message' => $result->get_error_message()];
+            } else {
+                $made[] = $result;
+            }
+        }
+        return ['made' => $made, 'failed' => $failed];
+    }
+
+    public function wc_suggestions(\WP_REST_Request $request) {
+        return \Noksha\Catalog\WcSuggest::for_product((int) $request['id']);
+    }
+
+    public function wc_products(\WP_REST_Request $request): array {
+        $active = \Noksha\Catalog\WcProduct::active();
+        return [
+            'active' => $active,
+            'products' => $active
+                ? \Noksha\Catalog\WcProduct::search(sanitize_text_field((string) $request->get_param('q')), 20, !empty($request->get_param('simple')), !empty($request->get_param('options')))
+                : [],
+        ];
+    }
+
     public function preview(\WP_REST_Request $request): array {
         $params = $request->get_json_params();
         $params = is_array($params) ? $params : [];
         $doc = Sanitizer::document($params);
+        $doc['offer'] = \Noksha\Catalog\WcProduct::apply($doc['offer']);
         $doc['id'] = (int) ($params['id'] ?? 0);
         $doc['title'] = sanitize_text_field((string) ($params['title'] ?? ''));
+        // The linked other-language page is read from the site, not from the request.
+        $doc['translation'] = $doc['id'] > 0 ? \Noksha\Pages\Translation::of($doc['id']) : null;
         return ['html' => Renderer::document($doc, true)];
     }
 
@@ -635,7 +857,7 @@ final class Controller {
     }
 
     public function capture_lead(\WP_REST_Request $request) {
-        if ($this->limited('lead', 40)) {
+        if (RateLimit::hit('lead', 40)) {
             return new \WP_Error('noksha_rate', 'Too many requests.', ['status' => 429]);
         }
         $params = $this->params($request);
@@ -730,6 +952,153 @@ final class Controller {
         $variant = in_array($variant, ['a', 'b'], true) ? $variant : '';
         Tracker::record($page_id, $event, $session, $variant);
         return ['ok' => true];
+    }
+
+    /**
+     * The delivery charge for a district from the store's WooCommerce zones.
+     * cost is null when no zone delivers there; 'fallback' says the page's own
+     * charges apply then (Auto). Never cached.
+     */
+    public function shipping_quote(\WP_REST_Request $request) {
+        if (RateLimit::hit('shipping', 240)) {
+            return new \WP_Error('noksha_rate', 'Too many requests.', ['status' => 429]);
+        }
+        $page_id = (int) $request->get_param('page_id');
+        $post = get_post($page_id);
+        if (!$post || $post->post_type !== \Noksha\Pages\PostType::TYPE || $post->post_status !== 'publish') {
+            return new \WP_Error('noksha_page_closed', 'This page is not taking orders.', ['status' => 404]);
+        }
+        $doc = Pages::document($page_id);
+        $offer = \Noksha\Catalog\WcProduct::apply($doc['offer'], max(0, (int) $request->get_param('variation_id')));
+        $source = \Noksha\Shipping\WcRates::source($offer);
+        $data = ['source' => $source, 'cost' => null, 'label' => '', 'fallback' => $source === 'auto', 'ready' => true];
+        $district = \Noksha\Region\Geo::district(sanitize_text_field((string) $request->get_param('district_id')));
+        $bumps = \Noksha\Orders\Pricing::chosen_bumps($offer, ['bumps' => (array) $request->get_param('bumps')]);
+        $qty = max(1, min(10, (int) ($request->get_param('qty') ?: 1)));
+        $ready = true;
+        if (\Noksha\Orders\Cart::is_multi($offer)) {
+            $cart = \Noksha\Orders\Cart::from_input($offer, $request->get_param('items'), $bumps);
+            $ready = $cart['problem'] === '';
+            $offer['cart'] = $cart['lines'];
+            $qty = \Noksha\Orders\Cart::pieces($cart['lines']);
+            // Nothing picked yet is not "no delivery": the page keeps its own charge.
+            $data['ready'] = $ready;
+        }
+        if ($source !== 'noksha' && $district !== null && $ready) {
+            $tier = \Noksha\Orders\Pricing::tier_discount($offer, $qty, \Noksha\Orders\Cart::total(\Noksha\Orders\Cart::lines($offer, $qty)));
+            $coupon = \Noksha\Catalog\WcCoupon::clean((string) $request->get_param('coupon'));
+            $coupon_discount = 0.0;
+            if ($coupon !== '' && \Noksha\Catalog\WcCoupon::enabled_for($doc)) {
+                $checked = \Noksha\Catalog\WcCoupon::preview($offer, $qty, array_column($bumps, 'index'), $coupon);
+                $coupon_discount = is_wp_error($checked) ? 0.0 : (float) $checked['discount'];
+                $coupon = is_wp_error($checked) ? '' : $coupon;
+            }
+            $quote = \Noksha\Shipping\WcRates::quote($offer, $qty, $bumps, $district['id'], $district['name'], '', $tier + $coupon_discount, $coupon);
+            if ($quote !== null) {
+                $data['cost'] = $quote['cost'];
+                $data['label'] = $quote['label'];
+            }
+        }
+        $response = new \WP_REST_Response($data);
+        $response->header('Cache-Control', 'no-store, max-age=0');
+        return $response;
+    }
+
+    /**
+     * Live price and stock for a landing page. A page cache can serve old HTML;
+     * the page asks this once on load and corrects itself. Never cached.
+     */
+    public function live(\WP_REST_Request $request) {
+        if (RateLimit::hit('live', 240)) {
+            return new \WP_Error('noksha_rate', 'Too many requests.', ['status' => 429]);
+        }
+        $page_id = (int) $request->get_param('page_id');
+        $post = get_post($page_id);
+        if (!$post || $post->post_type !== \Noksha\Pages\PostType::TYPE || $post->post_status !== 'publish') {
+            return new \WP_Error('noksha_page_closed', 'This page is not taking orders.', ['status' => 404]);
+        }
+        $offer = Pages::document($page_id)['offer'];
+        $data = ['source' => 'custom', 'tiers' => $offer['tiers'] ?? []];
+        if (\Noksha\Catalog\WcProduct::is_wc_offer($offer)) {
+            $wc = is_array($offer['wc'] ?? null) ? $offer['wc'] : [];
+            $data = [
+                'source' => 'woocommerce',
+                'tiers' => $offer['tiers'] ?? [],
+                'price' => (float) $offer['price'],
+                'compareAt' => (float) $offer['compareAt'],
+                'variationId' => (int) $offer['variationId'],
+                'available' => !empty($wc['available']),
+                'stock' => $wc['stock'] ?? null,
+                'backorders' => !empty($wc['backorders']),
+                'variations' => array_map(static function (array $row): array {
+                    return [
+                        'id' => (int) $row['id'],
+                        'price' => (float) $row['price'],
+                        'regularPrice' => (float) $row['regularPrice'],
+                        'stock' => $row['stock'],
+                        'inStock' => !empty($row['inStock']),
+                    ];
+                }, is_array($wc['variations'] ?? null) ? $wc['variations'] : []),
+                'bumps' => array_map(static function ($bump): array {
+                    return ['enabled' => !empty($bump['enabled']), 'price' => (float) ($bump['price'] ?? 0)];
+                }, is_array($offer['bumps'] ?? null) ? $offer['bumps'] : []),
+            ];
+            if (\Noksha\Orders\Cart::is_multi($offer)) {
+                $data['items'] = array_map(static function (array $row): array {
+                    return [
+                        'id' => (int) $row['buyId'],
+                        'price' => (float) $row['price'],
+                        'regularPrice' => (float) $row['regularPrice'],
+                        'available' => !empty($row['available']),
+                        'maxQty' => (int) $row['maxQty'],
+                    ];
+                }, $offer['items']);
+            }
+        }
+        $response = new \WP_REST_Response($data);
+        $response->header('Cache-Control', 'no-store, max-age=0');
+        return $response;
+    }
+
+    /**
+     * What a coupon would take off, for the page's order summary. Saves nothing.
+     */
+    public function coupon(\WP_REST_Request $request) {
+        if (RateLimit::hit('coupon', 30)) {
+            return new \WP_Error('noksha_rate', 'Too many attempts.', ['status' => 429]);
+        }
+        $params = $this->params($request);
+        // Same form token as checkout (dev-noksha): it does not depend on who is signed in.
+        if (!\Noksha\Support\PublicNonce::verify((string) ($params['nonce'] ?? ''))) {
+            return new \WP_Error('noksha_nonce', 'The form expired.', ['status' => 403]);
+        }
+        $page_id = (int) ($params['page_id'] ?? 0);
+        $post = get_post($page_id);
+        if (!$post || $post->post_type !== \Noksha\Pages\PostType::TYPE || $post->post_status !== 'publish') {
+            return new \WP_Error('noksha_page_closed', 'This page is not taking orders.', ['status' => 409]);
+        }
+        $doc = Pages::document($page_id);
+        $lang = $doc['language'];
+        if (!\Noksha\Catalog\WcCoupon::enabled_for($doc)) {
+            return new \WP_Error('noksha_coupon_invalid', \Noksha\I18n\Catalog::line($lang, 'coupon_invalid'), ['status' => 400]);
+        }
+        $offer = \Noksha\Catalog\WcProduct::apply($doc['offer'], max(0, (int) ($params['variation_id'] ?? 0)));
+        $qty = max(1, min(10, (int) ($params['qty'] ?? 1)));
+        $indexes = array_column(\Noksha\Orders\Pricing::chosen_bumps($offer, $params), 'index');
+        if (\Noksha\Orders\Cart::is_multi($offer)) {
+            $cart = \Noksha\Orders\Cart::from_input($offer, $params['items'] ?? []);
+            if ($cart['problem'] !== '') {
+                return new \WP_Error('noksha_coupon_invalid', \Noksha\I18n\Catalog::line($lang, $cart['problem']), ['status' => 400]);
+            }
+            $offer['cart'] = $cart['lines'];
+            $qty = \Noksha\Orders\Cart::pieces($cart['lines']);
+        }
+        $result = \Noksha\Catalog\WcCoupon::preview($offer, $qty, $indexes, (string) ($params['code'] ?? ''));
+        if (is_wp_error($result)) {
+            $message = $result->get_error_message();
+            return new \WP_Error('noksha_coupon_invalid', $message !== '' ? $message : \Noksha\I18n\Catalog::line($lang, 'coupon_invalid'), ['status' => 400]);
+        }
+        return ['ok' => true, 'discount' => $result['discount'], 'code' => $result['code']];
     }
 
     public function send_otp(\WP_REST_Request $request) {

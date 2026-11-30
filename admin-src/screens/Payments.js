@@ -17,7 +17,6 @@ import { useToast } from '../providers';
 
 const GATEWAYS = ['cod', 'manual_bkash', 'manual_nagad', 'sslcommerz'];
 const COURIERS = ['steadfast', 'pathao', 'redx'];
-const PROVIDERS = [...GATEWAYS, ...COURIERS];
 
 function generateSecret() {
   const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -91,11 +90,9 @@ export function Payments({ t, onSandbox, locale }) {
     if (id === 'sslcommerz') {
       return settings.ssl_ready && settings.sslcommerz_store_id ? 'ready' : 'needs';
     }
-    if (id === 'manual_bkash') {
-      return settings.walletVerify?.bkash || settings.has_bkash_api ? 'ready' : 'needs';
-    }
-    if (id === 'manual_nagad') {
-      return settings.walletVerify?.nagad || settings.has_nagad_api ? 'ready' : 'needs';
+    // Buyers see a wallet as soon as it has a number; automatic checking is extra.
+    if (id === 'manual_bkash' || id === 'manual_nagad') {
+      return String(settings.gateways?.[id]?.number || '').trim() ? 'ready' : 'needs';
     }
     if (settings.shipping?.couriers?.[id]?.ready) return 'ready';
     return 'needs';
@@ -103,7 +100,7 @@ export function Payments({ t, onSandbox, locale }) {
 
   function statusLabel(code) {
     if (code === 'ready') return t('payments.statusReady');
-    if (code === 'needs') return t('payments.statusNeedsKeys');
+    if (code === 'needs') return t('payments.statusNeedsInfo');
     return t('payments.statusOff');
   }
 
@@ -135,6 +132,33 @@ export function Payments({ t, onSandbox, locale }) {
   const sslOn = settings && settings.gateways?.sslcommerz?.enabled;
   const sslMissing = sslOn && !settings.ssl_ready && password === '';
 
+  function card(id) {
+    const isCourier = COURIERS.includes(id);
+    const enabled = isCourier
+      ? Boolean(settings.couriers?.[id]?.enabled)
+      : Boolean(settings.gateways?.[id]?.enabled);
+    return (
+      <div key={id} className="nk-provider-card">
+        <div className="nk-provider-head">
+          <strong>{providerLabel(id)}</strong>
+          <Badge>{statusLabel(providerStatus(id))}</Badge>
+        </div>
+        <p className="nk-muted nk-provider-about">{t('payments.about.' + id)}</p>
+        <Toggle
+          checked={enabled}
+          onChange={(checked) => {
+            if (isCourier) patchCourier(id, { enabled: checked });
+            else patchGateway(id, { enabled: checked });
+          }}
+          label={t('payments.enabled')}
+        />
+        <Button type="button" variant="secondary" size="sm" onClick={() => setDrawerId(id)}>
+          {t('payments.configure')}
+        </Button>
+      </div>
+    );
+  }
+
   const drawerTitle = drawerId ? providerLabel(drawerId) : '';
 
   const drawerBody = useMemo(() => {
@@ -157,6 +181,9 @@ export function Payments({ t, onSandbox, locale }) {
             value={gw.instructions || ''}
             onChange={(e) => patchGateway(drawerId, { instructions: e.target.value })}
           />
+          <details className="nk-more">
+          <summary>{t('payments.autoTitle')}</summary>
+          <div className="nk-detail-stack">
           <Toggle
             checked={Boolean(gw.auto_verify)}
             onChange={(checked) => patchGateway(drawerId, { auto_verify: checked })}
@@ -210,6 +237,8 @@ export function Payments({ t, onSandbox, locale }) {
               {settings.walletVerify?.nagad ? <Badge>{t('payments.walletReady')}</Badge> : null}
             </>
           )}
+          </div>
+          </details>
         </div>
       );
     }
@@ -331,25 +360,7 @@ export function Payments({ t, onSandbox, locale }) {
           <h1>{t('payments.title')}</h1>
           <p className="nk-muted">{t('payments.intro')}</p>
         </div>
-        <div className="nk-screen-actions">
-          <Toggle
-            checked={Boolean(settings.sandbox)}
-            onChange={(checked) => {
-              setSettings({ ...settings, sandbox: checked });
-              onSandbox(checked);
-            }}
-            label={settings.sandbox ? t('payments.sandboxMode') : t('payments.live')}
-          />
-        </div>
       </header>
-
-      {!settings.sandbox ? (
-        <Card>
-          <p className="nk-muted" style={{ margin: 0 }}>{t('payments.liveWarning')}</p>
-        </Card>
-      ) : (
-        <p className="nk-muted">{t('payments.sandboxHelp')}</p>
-      )}
 
       {error ? (
         <Card>
@@ -357,35 +368,32 @@ export function Payments({ t, onSandbox, locale }) {
         </Card>
       ) : null}
 
-      <h2 style={{ margin: 0 }}>{t('payments.providers')}</h2>
-      <div className="nk-provider-grid">
-        {PROVIDERS.map((id) => {
-          const isCourier = COURIERS.includes(id);
-          const enabled = isCourier
-            ? Boolean(settings.couriers?.[id]?.enabled)
-            : Boolean(settings.gateways?.[id]?.enabled);
-          const chip = providerStatus(id);
-          return (
-            <div key={id} className="nk-provider-card">
-              <div className="nk-provider-head">
-                <strong>{providerLabel(id)}</strong>
-                <Badge>{statusLabel(chip)}</Badge>
-              </div>
-              <Toggle
-                checked={enabled}
-                onChange={(checked) => {
-                  if (isCourier) patchCourier(id, { enabled: checked });
-                  else patchGateway(id, { enabled: checked });
-                }}
-                label={t('payments.enabled')}
-              />
-              <Button type="button" variant="secondary" size="sm" onClick={() => setDrawerId(id)}>
-                {t('payments.configure')}
-              </Button>
-            </div>
-          );
-        })}
-      </div>
+      <section className="nk-detail-stack">
+        <h2 style={{ margin: 0 }}>{t('payments.getPaid')}</h2>
+        <p className="nk-muted">{t('payments.getPaidHelp')}</p>
+        <div className="nk-provider-grid">{GATEWAYS.map(card)}</div>
+      </section>
+
+      <section className="nk-detail-stack">
+        <h2 style={{ margin: 0 }}>{t('payments.sendParcels')}</h2>
+        <p className="nk-muted">{t('payments.sendParcelsHelp')}</p>
+        <div className="nk-provider-grid">{COURIERS.map(card)}</div>
+      </section>
+
+      <details className="nk-more">
+      <summary>{t('payments.advanced')}</summary>
+      <div className="nk-detail-stack">
+      <Card title={t('payments.testTitle')}>
+        <Toggle
+          checked={Boolean(settings.sandbox)}
+          onChange={(checked) => {
+            setSettings({ ...settings, sandbox: checked });
+            onSandbox(checked);
+          }}
+          label={t('payments.sandboxMode')}
+        />
+        <p className="nk-muted">{t(settings.sandbox ? 'payments.sandboxHelp' : 'payments.liveWarning')}</p>
+      </Card>
 
       <Card title={t('payments.webhooks')}>
         <p className="nk-muted">{t('payments.webhooksHelp')}</p>
@@ -433,6 +441,8 @@ export function Payments({ t, onSandbox, locale }) {
         </Select>
         <p className="nk-muted">{t('payments.otpHelp')}</p>
       </Card>
+      </div>
+      </details>
 
       <div className="nk-sticky-save">
         <Button type="submit" loading={saving}>

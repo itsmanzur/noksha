@@ -14,11 +14,12 @@ import { api } from '../api';
 import { formatMoney, formatNumber } from '../format';
 import '../styles/screens.css';
 
+// In the order a new seller does them. Couriers and ad pixels can wait.
 const CHECKLIST_STEPS = [
-  { key: 'payments', titleKey: 'onboarding.payments', helpKey: 'onboarding.paymentsHelp', actionKey: 'onboarding.openPayments', route: 'payments', mark: 'payments' },
+  { key: 'page', titleKey: 'onboarding.page', helpKey: 'onboarding.pageHelp', actionKey: 'quick.open', route: 'quick' },
+  { key: 'payments', titleKey: 'onboarding.payments', helpKey: 'onboarding.paymentsHelp', actionKey: 'onboarding.openPayments', route: 'payments' },
   { key: 'test_order', titleKey: 'onboarding.testOrder', helpKey: 'onboarding.testOrderHelp', actionKey: 'onboarding.openPages', route: 'pages' },
-  { key: 'pixels', titleKey: 'onboarding.pixels', helpKey: 'onboarding.pixelsHelp', actionKey: 'onboarding.openSettings', route: 'settings', mark: 'pixels' },
-  { key: 'courier', titleKey: 'onboarding.courier', helpKey: 'onboarding.courierHelp', actionKey: 'onboarding.openCouriers', route: 'payments' },
+  { key: 'shared', titleKey: 'onboarding.share', helpKey: 'onboarding.shareHelp', actionKey: 'onboarding.openPages', route: 'pages' },
 ];
 
 function greetingKey() {
@@ -145,7 +146,6 @@ export function Home({ t, go, locale }) {
   const [error, setError] = useState('');
   const [data, setData] = useState(null);
   const [onboarding, setOnboarding] = useState(null);
-  const [shippingAvailable, setShippingAvailable] = useState(false);
   const [shell, setShell] = useState({ needsCall: 0, leadsToday: 0 });
   const [range, setRange] = useState({ preset: '7d' });
 
@@ -157,13 +157,11 @@ export function Home({ t, go, locale }) {
     Promise.all([
       api(`analytics?range=${days}`),
       api('onboarding').catch(() => null),
-      api('settings').catch(() => null),
       api('shell').catch(() => ({ needsCall: 0, leadsToday: 0 })),
     ])
-      .then(([report, board, settings, shellData]) => {
+      .then(([report, board, shellData]) => {
         setData(report);
         setOnboarding(board);
-        setShippingAvailable(((settings?.shipping?.available) || []).length > 0);
         setShell({
           needsCall: Number(shellData?.needsCall) || 0,
           leadsToday: Number(shellData?.leadsToday) || 0,
@@ -180,15 +178,10 @@ export function Home({ t, go, locale }) {
     load();
   }, [load]);
 
-  const courierDone = Boolean(onboarding?.courier) || shippingAvailable;
-
   const checklistState = useMemo(() => {
     if (!onboarding) return [];
-    return CHECKLIST_STEPS.map((step) => ({
-      ...step,
-      done: step.key === 'courier' ? courierDone : Boolean(onboarding[step.key]),
-    }));
-  }, [onboarding, courierDone]);
+    return CHECKLIST_STEPS.map((step) => ({ ...step, done: Boolean(onboarding[step.key]) }));
+  }, [onboarding]);
 
   const doneCount = checklistState.filter((s) => s.done).length;
   const allDone = doneCount >= CHECKLIST_STEPS.length;
@@ -266,7 +259,10 @@ export function Home({ t, go, locale }) {
             </span>
           </h1>
         </div>
-        <DateRangePicker value={range} onChange={setRange} presets={datePresets} />
+        <div className="nk-screen-actions">
+          <Button onClick={() => go('quick')}>{t('quick.open')}</Button>
+          <DateRangePicker value={range} onChange={setRange} presets={datePresets} />
+        </div>
       </header>
 
       {showChecklist ? (

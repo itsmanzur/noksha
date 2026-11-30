@@ -37,6 +37,8 @@ export function EditorTopBar({
   onSave,
   onSaveDraft,
   onUnpublish,
+  onHistory,
+  onCheck,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -154,6 +156,14 @@ export function EditorTopBar({
               <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onSaveDraft(); }}>
                 {t('editor.saveDraft')}
               </button>
+              <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onCheck(); }}>
+                {t('check.open')}
+              </button>
+              {onHistory ? (
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onHistory(); }}>
+                  {t('versions.open')}
+                </button>
+              ) : null}
               {liveStatus === 'publish' ? (
                 <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onUnpublish(); }}>
                   {t('editor.unpublish')}

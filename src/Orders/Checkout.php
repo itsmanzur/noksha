@@ -9,6 +9,8 @@ namespace Noksha\Orders;
 
 use Noksha\Analytics\Capi;
 use Noksha\Analytics\Tracker;
+use Noksha\Catalog\WcCoupon;
+use Noksha\Catalog\WcProduct;
 use Noksha\Fraud\Blacklist;
 use Noksha\I18n\Catalog;
 use Noksha\Leads\Repository as Leads;
@@ -22,6 +24,7 @@ use Noksha\Payments\WalletVerifier;
 use Noksha\Support\RateLimit;
 use Noksha\Region\Geo;
 use Noksha\Region\Phone;
+use Noksha\Shipping\WcRates;
 
 final class Checkout {
     public function place(array $input) {
@@ -99,6 +102,29 @@ final class Checkout {
             ? sanitize_textarea_field((string) ($input['note'] ?? ''))
             : '';
 
+        // Fields the page owner added: checked against the page's settings, kept with their labels.
+        $extra = [];
+        $custom_input = is_array($input['custom'] ?? null) ? $input['custom'] : [];
+        foreach ((array) ($doc['checkout']['customFields'] ?? []) as $custom) {
+            $raw = (string) ($custom_input[$custom['id']] ?? '');
+            $value = $custom['type'] === 'textarea' ? sanitize_textarea_field($raw) : sanitize_text_field($raw);
+            if ($custom['type'] === 'select' && $value !== '' && !in_array($value, (array) $custom['options'], true)) {
+                $value = '';
+            }
+            if ($custom['type'] === 'date' && $value !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+                $value = '';
+            }
+            if (!empty($custom['required']) && $value === '') {
+                return new \WP_Error('noksha_required_field', sprintf(Catalog::line($lang, 'field_required'), $custom['label']), [
+                    'status' => 400,
+                    'field' => 'custom[' . $custom['id'] . ']',
+                ]);
+            }
+            if ($value !== '') {
+                $extra[] = ['label' => (string) $custom['label'], 'value' => noksha_clip($value, 500)];
+            }
+        }
+
         $method = sanitize_key((string) ($input['payment_method'] ?? ''));
         $available = (new Manager())->available($doc['checkout']['payments']);
         if (!in_array($method, $available, true)) {
@@ -110,18 +136,124 @@ final class Checkout {
         }
 
         $qty = (int) ($input['qty'] ?? 1);
-        $qty = max(1, min(10, $qty));
+        $qty = max(1, min(Cart::MAX_QTY, $qty));
+
+        // WooCommerce offers: price, name and stock come from the product now,
+        // never from what the browser sent.
+        $requested_variation = max(0, (int) ($input['variation_id'] ?? 0));
+        $doc['offer'] = WcProduct::apply($doc['offer'], $requested_variation);
+        $multi = Cart::is_multi($doc['offer']);
+        if (!$multi && WcProduct::is_wc_offer($doc['offer'])) {
+            $wc = $doc['offer']['wc'];
+            if (empty($wc['available'])) {
+                return $this->error('out_of_stock', $lang, 409);
+            }
+            if ($requested_variation > 0 && (int) $doc['offer']['variationId'] !== $requested_variation) {
+                return $this->error('out_of_stock', $lang, 409);
+            }
+            $limit = WcProduct::max_qty($doc['offer']);
+            if ($limit !== null && $qty > $limit) {
+                return $this->error('stock_limit', $lang, 409);
+            }
+        }
+
         $price = round((float) $doc['offer']['price'], 2);
         $shipping = self::shipping_for(
             $doc['offer'],
             (string) ($geo['district_id'] ?? ''),
             (string) ($geo['upazila_id'] ?? '')
         );
-        $bump = is_array($doc['offer']['bump'] ?? null) ? $doc['offer']['bump'] : [];
-        $want_bump = !empty($input['bump']) && !empty($bump['enabled']) && (float) ($bump['price'] ?? 0) > 0;
-        $bump_price = $want_bump ? round((float) $bump['price'], 2) : 0.0;
-        $subtotal = round(($price * $qty) + $bump_price, 2);
-        $total = round($subtotal + $shipping, 2);
+        $chosen_bumps = Pricing::chosen_bumps($doc['offer'], $input);
+        $want_bump = $chosen_bumps !== [];
+        $bump_price = round(array_sum(array_column($chosen_bumps, 'price')), 2);
+        $bump_indexes = array_column($chosen_bumps, 'index');
+
+        // Several products: the buyer's picks, priced from the store now.
+        if ($multi) {
+            $cart = Cart::from_input($doc['offer'], $input['items'] ?? [], $chosen_bumps);
+            if ($cart['problem'] !== '') {
+                return $this->error($cart['problem'], $lang, $cart['problem'] === 'choose_product' ? 400 : 409);
+            }
+            $doc['offer']['cart'] = $cart['lines'];
+            $qty = Cart::pieces($cart['lines']);
+        }
+        $lines = Cart::lines($doc['offer'], $qty);
+        $lines_total = Cart::total($lines);
+
+        // A coupon is checked by WooCommerce before anything is saved.
+        $coupon_code = '';
+        if (WcCoupon::enabled_for($doc) && !empty($input['coupon'])) {
+            $checked = WcCoupon::preview($doc['offer'], $qty, $bump_indexes, (string) $input['coupon']);
+            if (is_wp_error($checked)) {
+                return $this->coupon_error($checked, $lang);
+            }
+            $coupon_code = $checked['code'];
+        }
+
+        // The page may come from a cache and show an old price. Never charge a price
+        // the buyer did not see: send the new one back and let them confirm.
+        $expected = isset($input['expected_price']) ? round((float) $input['expected_price'], 2) : 0.0;
+        $expected_bump = isset($input['expected_bumps_total'])
+            ? round((float) $input['expected_bumps_total'], 2)
+            : (isset($input['expected_bump_price']) ? round((float) $input['expected_bump_price'], 2) : 0.0);
+        $expected_items = isset($input['expected_items_total']) ? round((float) $input['expected_items_total'], 2) : 0.0;
+        if (($multi && $expected_items > 0 && abs($expected_items - $lines_total) > 0.009)
+            || (!$multi && $expected > 0 && abs($expected - $price) > 0.009)
+            || ($want_bump && $expected_bump > 0 && abs($expected_bump - $bump_price) > 0.009)) {
+            return new \WP_Error('noksha_price_changed', Catalog::line($lang, 'price_changed'), [
+                'status' => 409,
+                'price' => $price,
+                'bump_price' => $bump_price,
+                'bump_prices' => self::bump_prices($doc['offer']),
+                'item_prices' => $multi ? (object) array_column($doc['offer']['items'], 'price', 'buyId') : null,
+            ]);
+        }
+        // Quantity discount from the page's steps. A cached page may show old steps;
+        // like the price, a different amount is sent back for the buyer to confirm.
+        $tier = Pricing::tier_discount($doc['offer'], $qty, $lines_total);
+        if (isset($input['expected_tier_discount']) && abs(round((float) $input['expected_tier_discount'], 2) - $tier) > 0.009) {
+            return new \WP_Error('noksha_price_changed', Catalog::line($lang, 'price_changed'), [
+                'status' => 409,
+                'price' => $price,
+                'bump_price' => $bump_price,
+                'tiers' => $doc['offer']['tiers'] ?? [],
+            ]);
+        }
+        // Delivery from the store's WooCommerce zones, when the page asks for it.
+        $ship_rate = [];
+        $ship_source = WcRates::source($doc['offer']);
+        if ($ship_source !== WcRates::SOURCE_NOKSHA && ($geo['district_id'] ?? '') !== '') {
+            $coupon_discount = ($coupon_code !== '' && isset($checked) && is_array($checked)) ? (float) $checked['discount'] : 0.0;
+            $quote = WcRates::quote($doc['offer'], $qty, $chosen_bumps, (string) $geo['district_id'], (string) $geo['district_name'], (string) $geo['upazila_name'], $tier + $coupon_discount, $coupon_code);
+            if ($quote !== null) {
+                $shipping = $quote['cost'];
+                $ship_rate = $quote;
+            } elseif ($ship_source === WcRates::SOURCE_WC) {
+                return $this->error('no_delivery', $lang, 400);
+            }
+        }
+        // The delivery area the buyer picked, when the page asks them to.
+        $areas = Cart::areas($doc['offer'], $lang);
+        if ($areas !== []) {
+            $picked = sanitize_key((string) ($input['shipping_zone'] ?? ''));
+            $area = array_column($areas, null, 'id')[$picked] ?? null;
+            if ($area === null) {
+                return $this->error('choose_delivery', $lang, 400);
+            }
+            $shipping = $area['price'];
+            $ship_rate = ['label' => $area['label']];
+            $extra[] = ['label' => Catalog::line($lang, 'delivery_area'), 'value' => $area['label']];
+        }
+        // A page that showed another delivery charge (old cache, or the charge was still loading).
+        if (isset($input['expected_shipping']) && $input['expected_shipping'] !== '' && abs(round((float) $input['expected_shipping'], 2) - $shipping) > 0.009) {
+            return new \WP_Error('noksha_price_changed', Catalog::line($lang, 'shipping_changed'), [
+                'status' => 409,
+                'price' => $price,
+                'shipping' => $shipping,
+            ]);
+        }
+        $subtotal = round($lines_total + $bump_price, 2);
+        $total = round($subtotal - $tier + $shipping, 2);
         $event_id = self::event_id((string) ($input['event_id'] ?? ''), $number = Repository::next_number());
         $attribution = self::attribution($input);
         $variant = self::variant((string) ($input['variant'] ?? ''));
@@ -157,16 +289,26 @@ final class Checkout {
             }
         }
 
-        $items = [[
-            'name' => $doc['offer']['productName'] !== '' ? $doc['offer']['productName'] : $post->post_title,
-            'qty' => $qty,
-            'price' => $price,
-        ]];
-        if ($want_bump) {
+        $is_wc = WcProduct::is_wc_offer($doc['offer']);
+        $items = [];
+        foreach ($lines as $line) {
             $items[] = [
-                'name' => (string) ($bump['name'] !== '' ? $bump['name'] : 'Add-on'),
+                'name' => $line['name'] !== '' ? $line['name'] : $post->post_title,
+                'qty' => $line['qty'],
+                'price' => $line['price'],
+                'product_id' => $is_wc ? $line['productId'] : 0,
+                'variation_id' => $is_wc ? $line['variationId'] : 0,
+            ];
+        }
+        $product_name = Cart::title($lines);
+        $product_name = $product_name !== '' ? $product_name : $post->post_title;
+        foreach ($chosen_bumps as $chosen) {
+            $items[] = [
+                'name' => $chosen['name'],
                 'qty' => 1,
-                'price' => $bump_price,
+                'price' => $chosen['price'],
+                'product_id' => $chosen['productId'],
+                'variation_id' => 0,
             ];
         }
 
@@ -190,6 +332,7 @@ final class Checkout {
             'currency' => 'BDT',
             'subtotal' => $subtotal,
             'shipping' => $shipping,
+            'discount' => $tier,
             'total' => $total,
             'collect_amount' => $total,
             'cod_settled' => 0,
@@ -202,6 +345,7 @@ final class Checkout {
             'attribution' => wp_json_encode($attribution),
             'event_id' => $event_id,
             'customer_note' => $note,
+            'extra' => $extra !== [] ? (string) wp_json_encode($extra) : '',
             'session_id' => $session,
             'language' => $lang,
         ], $items);
@@ -216,7 +360,39 @@ final class Checkout {
             $wpdb->query('ROLLBACK');
             return $this->error('page_closed', $lang, 500);
         }
-        $order['product_name'] = $doc['offer']['productName'] !== '' ? $doc['offer']['productName'] : $post->post_title;
+        $order['product_name'] = $product_name;
+
+        // WooCommerce product: create the real WC order (items, totals, stock) now,
+        // inside the same transaction, so a failure leaves nothing behind.
+        if ($is_wc) {
+            $created = WcBridge::create(
+                $order,
+                $doc['offer'],
+                $qty,
+                $chosen_bumps,
+                $method,
+                $coupon_code,
+                $tier,
+                $ship_rate
+            );
+            if (is_wp_error($created)) {
+                $wpdb->query('ROLLBACK');
+                return $created->get_error_code() === 'noksha_coupon_invalid'
+                    ? $this->coupon_error($created, $lang)
+                    : $this->error('out_of_stock', $lang, 409);
+            }
+            // WooCommerce worked out the discount and the total; the Noksha row follows it.
+            $total = (float) $created['total'];
+            Repository::update($id, [
+                'wc_order_id' => $created['id'],
+                'discount' => round($created['discount'] + $tier, 2),
+                'coupon' => $coupon_code,
+                'total' => $total,
+                'collect_amount' => $total,
+            ], false);
+            $order = Repository::find($id) ?: $order;
+            $order['product_name'] = $product_name;
+        }
 
         // Network gateways: commit insert first so row locks are not held during HTTP.
         $network_gateway = ($method === 'sslcommerz');
@@ -304,23 +480,20 @@ final class Checkout {
             'message' => Catalog::line($lang, 'thank_you_text'),
             'key' => Renderer::order_key($order),
         ];
+        // The same ids as ViewContent and InitiateCheckout, so the ad platform joins them up.
+        $content_id = \Noksha\Analytics\ContentId::for_offer($doc['offer'], $page_id);
         // Do not fire Purchase before an external payment redirect completes.
         if (empty($result['redirect'])) {
+            $contents = \Noksha\Analytics\ContentId::contents(Repository::items($id), $page_id);
             $payload['purchase'] = [
                 'value' => (float) $order['total'],
                 'currency' => 'BDT',
                 'event_id' => $order['event_id'],
                 'order_number' => $order['order_number'],
-                'content_name' => $doc['offer']['productName'],
-                'content_ids' => [(string) $page_id],
+                'content_name' => $product_name,
+                'content_ids' => $multi ? array_column($contents, 'id') : [$content_id],
                 'num_items' => (int) $order['qty'],
-                'contents' => array_map(static function (array $item) use ($page_id): array {
-                    return [
-                        'id' => (string) $page_id,
-                        'quantity' => (int) ($item['qty'] ?? 1),
-                        'item_price' => (float) ($item['price'] ?? 0),
-                    ];
-                }, Repository::items($id)),
+                'contents' => $contents,
             ];
         }
         return $payload;
@@ -399,6 +572,24 @@ final class Checkout {
     private static function variant(string $value): string {
         $value = strtolower($value);
         return in_array($value, ['a', 'b'], true) ? $value : '';
+    }
+
+    /**
+     * Each add-on's current price, by index, for a page that showed old ones.
+     *
+     * @return list<float>
+     */
+    private static function bump_prices(array $offer): array {
+        $list = is_array($offer['bumps'] ?? null) ? $offer['bumps'] : [];
+        return array_map(static fn($bump) => round((float) ($bump['price'] ?? 0), 2), $list);
+    }
+
+    /**
+     * A coupon that cannot be used. WooCommerce's own reason is shown when it gave one.
+     */
+    private function coupon_error(\WP_Error $error, string $lang): \WP_Error {
+        $message = $error->get_error_message();
+        return new \WP_Error('noksha_coupon_invalid', $message !== '' ? $message : Catalog::line($lang, 'coupon_invalid'), ['status' => 400]);
     }
 
     private function error(string $code, string $lang, int $status): \WP_Error {

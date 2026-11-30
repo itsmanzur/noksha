@@ -82,6 +82,16 @@ final class Assets {
         wp_enqueue_style('noksha-landing', NOKSHA_URL . 'assets/landing.css', ['noksha-fonts'], NOKSHA_VERSION);
         $tokens = Tokens::merge(is_array($payload['tokens']) ? $payload['tokens'] : null);
         wp_add_inline_style('noksha-landing', Tokens::css($tokens));
+        $code = Renderer::custom_code($payload);
+        if ($code['css'] !== '') {
+            wp_add_inline_style('noksha-landing', $code['css']);
+        }
+        if ($code['js'] !== []) {
+            add_action('wp_footer', static function () use ($code): void {
+                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the seller's own scripts, saved only by users with unfiltered_html.
+                echo Renderer::script_tags($code['js']);
+            }, 100);
+        }
         $hero = '';
         foreach (($payload['sections'] ?? []) as $section) {
             if (($section['type'] ?? '') === 'hero' && !empty($section['props']['imageUrl'])) {
