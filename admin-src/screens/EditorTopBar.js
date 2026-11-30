@@ -38,6 +38,7 @@ export function EditorTopBar({
   onSaveDraft,
   onUnpublish,
   onHistory,
+  onCheck,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -154,6 +155,9 @@ export function EditorTopBar({
             <div className="nk-editor-publish-menu" role="menu">
               <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onSaveDraft(); }}>
                 {t('editor.saveDraft')}
+              </button>
+              <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onCheck(); }}>
+                {t('check.open')}
               </button>
               {onHistory ? (
                 <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onHistory(); }}>

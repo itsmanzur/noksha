@@ -266,7 +266,10 @@ export function Home({ t, go, locale }) {
             </span>
           </h1>
         </div>
-        <DateRangePicker value={range} onChange={setRange} presets={datePresets} />
+        <div className="nk-screen-actions">
+          <Button onClick={() => go('quick')}>{t('quick.open')}</Button>
+          <DateRangePicker value={range} onChange={setRange} presets={datePresets} />
+        </div>
       </header>
 
       {showChecklist ? (

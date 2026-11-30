@@ -63,8 +63,10 @@ foreach (Noksha\Pages\Library::all() as $item) {
         Noksha\Pages\Library::delete((string) $item['id']);
     }
 }
-foreach (get_posts(['post_type' => Noksha\Pages\PostType::TYPE, 'post_status' => 'any', 'numberposts' => 50, 's' => 'E2E from template']) as $made) {
-    wp_delete_post($made->ID, true);
+foreach (['E2E from template', 'E2E Easy'] as $title) {
+    foreach (get_posts(['post_type' => Noksha\Pages\PostType::TYPE, 'post_status' => 'any', 'numberposts' => 50, 's' => $title]) as $made) {
+        wp_delete_post($made->ID, true);
+    }
 }
 delete_option('noksha_e2e_state');
 echo 'removed ' . count((array) $rows) . " test orders and the fixture\n";

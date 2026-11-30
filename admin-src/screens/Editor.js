@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { api, AsyncView, money } from '../api';
 import { useConfirm } from '../providers';
-import { Modal, Tabs } from '../ui';
+import { Button, Modal, Tabs } from '../ui';
 import { EditorTopBar } from './EditorTopBar';
 import { EditorSectionList } from './EditorSectionList';
 import { Icon, IconButton, SECTION_ICONS } from './editorShared';
@@ -170,6 +170,9 @@ export function Editor({ t, id, go }) {
   const [settingsTab, setSettingsTab] = useState('offer');
   const [addOpen, setAddOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  // The look-over before going live: its findings, and whether publishing is waiting on it.
+  const [checkup, setCheckup] = useState(null);
+  const checkingRef = useRef(false);
   // Focus mode by default: hides the WP admin menu/bar so the preview gets the full width.
   const [fullscreen, setFullscreen] = useState(true);
 
@@ -685,6 +688,40 @@ export function Editor({ t, id, go }) {
     });
   }
 
+  function checkPage(publishing) {
+    if (checkingRef.current || !pageRef.current) {
+      return;
+    }
+    checkingRef.current = true;
+    api('pages/check', { method: 'POST', body: pageRef.current }).then((data) => {
+      const issues = data.issues || [];
+      if (publishing && !issues.length) {
+        save('publish');
+      } else {
+        setCheckup({ issues, publishing });
+      }
+    }).catch((err) => {
+      // The check is a help, not a gate: if it cannot run, publishing goes on.
+      if (publishing) {
+        save('publish');
+      } else {
+        setError(err.message);
+      }
+    }).then(() => { checkingRef.current = false; });
+  }
+
+  // The button beside a finding goes to where it is fixed.
+  function fixIssue(issue) {
+    setCheckup(null);
+    if (issue.screen) {
+      leave(issue.screen);
+    } else if (issue.sectionId) {
+      setView({ kind: 'section', id: issue.sectionId });
+    } else if (issue.tab) {
+      openSettings(issue.tab);
+    }
+  }
+
   async function leave(path) {
     if (dirty) {
       const ok = await confirm({
@@ -757,11 +794,21 @@ export function Editor({ t, id, go }) {
             onRedo={redo}
             onToggleFullscreen={() => setFullscreen((value) => !value)}
             onDevice={setDevice}
-            onSave={save}
+            onSave={(status) => (status === 'publish' ? checkPage(true) : save(status))}
+            onCheck={() => checkPage(false)}
             onSaveDraft={() => save('draft')}
             onUnpublish={() => save('draft')}
             onHistory={() => setHistoryOpen(true)}
           />
+          {checkup ? (
+            <PageCheck
+              t={t}
+              checkup={checkup}
+              onClose={() => setCheckup(null)}
+              onFix={fixIssue}
+              onPublish={() => { setCheckup(null); save('publish'); }}
+            />
+          ) : null}
           {historyOpen ? (
             <VersionHistory
               t={t}
@@ -1327,6 +1374,49 @@ function TranslationFields({ t, page, onLinked, onOpen }) {
       )}
       {message ? <p className="nk-muted" role="status">{message}</p> : null}
     </div>
+  );
+}
+
+/**
+ * What to look at before the page goes live, each with a button to fix it.
+ * An error (buyers could not order) holds publishing back.
+ */
+function PageCheck({ t, checkup, onClose, onFix, onPublish }) {
+  const { issues, publishing } = checkup;
+  const blocked = issues.some((issue) => issue.level === 'error');
+  const words = (issue) => t('check.' + issue.code)
+    .replace('{section}', issue.sectionType ? t('section.' + issue.sectionType) : '')
+    .replace('{n}', String(issue.count || ''))
+    .replace('{method}', issue.method ? t('check.method.' + issue.method) : '');
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t(publishing ? 'check.beforePublish' : 'check.open')}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>{t('check.close')}</Button>
+          {publishing && !blocked ? <Button onClick={onPublish}>{t('check.publishAnyway')}</Button> : null}
+        </>
+      }
+    >
+      {issues.length === 0 ? <p>{t('check.allGood')}</p> : (
+        <>
+          <p className="nk-muted">{t(blocked ? 'check.blocked' : 'check.intro')}</p>
+          <ul className="nk-check-list">
+            {issues.map((issue, index) => (
+              <li key={index} className={issue.level === 'error' ? 'is-error' : ''}>
+                <span className="nk-check-mark" aria-hidden="true">{issue.level === 'error' ? '✕' : '!'}</span>
+                <span>{words(issue)}</span>
+                {issue.tab || issue.sectionId || issue.screen ? (
+                  <Button size="sm" variant="secondary" onClick={() => onFix(issue)}>{t('check.fix')}</Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Modal>
   );
 }
 

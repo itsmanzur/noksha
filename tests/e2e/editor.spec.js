@@ -196,7 +196,7 @@ test.describe('editor: WooCommerce product', () => {
     await expect(page.getByText('Saved.')).toBeVisible();
 
     await page.goto(`${fixture.adminUrl}#/pages`);
-    await page.getByRole('button', { name: 'New page' }).first().click();
+    await page.getByRole('button', { name: 'From a template' }).click();
     const create = page.getByRole('dialog');
     await create.getByLabel('Start from').selectOption({ label: 'E2E template' });
     await create.getByLabel('Page title').fill('E2E from template');
@@ -259,6 +259,8 @@ test.describe('editor: WooCommerce product', () => {
     await expect(frame.getByText('Suburbs')).toBeVisible();
     const saved = page.waitForResponse((res) => res.url().includes(`pages/${fixture.manyEditId}`) && res.request().method() !== 'GET');
     await page.getByRole('button', { name: /^(Publish|Update page)$/ }).first().click();
+    // The page still has the template's sample text, so it is shown before going live.
+    await page.getByRole('button', { name: 'Publish anyway' }).click();
     expect((await saved).ok()).toBeTruthy();
     await page.reload();
     await page.getByRole('button', { name: /Page settings/ }).first().click();
@@ -270,6 +272,48 @@ test.describe('editor: WooCommerce product', () => {
     await page.getByRole('switch', { name: /Several products/ }).click({ force: true });
     await expect(page.locator('.nk-wc-selected').first()).toContainText('E2E Addon');
     expect(errors, 'no JavaScript errors in the editor').toEqual([]);
+  });
+
+  test('easy setup: three questions, a check, then publish', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    await page.goto(`${fixture.adminUrl}#/pages`);
+    await page.getByRole('button', { name: 'Create a page' }).first().click();
+    await expect(page.getByText('What are you selling?')).toBeVisible({ timeout: 20000 });
+    await page.getByText('I will write it').click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('alert')).toContainText('Write the product name');
+    await page.getByLabel('Product name').fill('E2E Easy Honey');
+    await page.getByLabel('Price (৳)', { exact: true }).fill('650');
+    await page.screenshot({ path: testInfo.outputPath('easy-1.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await page.getByLabel('Inside Dhaka (৳)').fill('55');
+    await page.screenshot({ path: testInfo.outputPath('easy-2.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByText('Amber', { exact: true }).click();
+    await page.getByText('English', { exact: true }).last().click();
+    await page.screenshot({ path: testInfo.outputPath('easy-3.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Create the page' }).click();
+
+    // The editor opens on the draft.
+    await page.waitForURL(/#\/pages\/\d+/, { timeout: 30000 });
+    const frame = page.frameLocator('iframe.nk-editor-iframe');
+    await expect(frame.locator('.nk-hero h1')).toHaveText('E2E Easy Honey', { timeout: 20000 });
+
+    // Publishing shows what to look at first; the product has no photo.
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('The product has no photo');
+    await page.screenshot({ path: testInfo.outputPath('easy-check.png') });
+    await dialog.getByRole('button', { name: 'Fix' }).first().click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('radio', { name: 'Custom product' }).first()).toBeChecked();
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await page.getByRole('button', { name: 'Publish anyway' }).click();
+    await expect(page.getByRole('button', { name: 'Update page' })).toBeVisible({ timeout: 20000 });
+    expect(errors, 'no JavaScript errors').toEqual([]);
   });
 
   test('shared blocks', async ({ page }) => {

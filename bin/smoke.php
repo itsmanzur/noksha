@@ -1305,6 +1305,72 @@ if (Noksha\Catalog\WcProduct::active()) {
     $stripped = Noksha\Pages\Library::without_product($basket);
     check($stripped['multi'] === false && $stripped['items'] === [], 'a copy without a product drops the list');
 
+    // ---- Easy setup and the look-over before publishing ----
+    $quick_try = static function (array $input) {
+        $result = Noksha\Pages\QuickSetup::create($input);
+        if (!is_wp_error($result)) {
+            Pages::forget_cached($result);
+        }
+        return $result;
+    };
+    $check_codes = static function (int $page): array {
+        Pages::forget_cached($page);
+        return array_column(Noksha\Pages\Checkup::run(Pages::document($page) + ['language' => 'en']), 'code');
+    };
+    check($code($quick_try(['source' => 'custom', 'price' => 100])) === 'noksha_quick_name', 'easy setup asks for the product name');
+    check($code($quick_try(['source' => 'custom', 'name' => 'Honey'])) === 'noksha_quick_price', 'and the price');
+    check($code($quick_try(['source' => 'woocommerce', 'productIds' => [999999]])) === 'noksha_quick_product', 'and a store product that exists');
+
+    $hand = $quick_try(['source' => 'custom', 'name' => 'Pure honey 500 g', 'price' => 650, 'compareAt' => 500, 'description' => 'From our own bee boxes.', 'inside' => 55, 'outside' => 130, 'shortForm' => true, 'design' => 'food', 'language' => 'bn']);
+    check(is_int($hand), 'easy setup makes a page from a name and a price');
+    $hand_page = Pages::payload($hand);
+    check($hand_page['status'] === 'draft' && $hand_page['title'] === 'Pure honey 500 g' && $hand_page['language'] === 'bn', 'it is a draft in the chosen language');
+    check((float) $hand_page['offer']['price'] === 650.0 && (float) $hand_page['offer']['compareAt'] === 0.0, 'a lower earlier price is not shown as a discount');
+    check($hand_page['offer']['shippingChoice'] === true && !$hand_page['checkout']['fields']['district']['enabled'] && $hand_page['checkout']['fields']['address']['enabled'], 'the short form asks for the address and lets the buyer pick the area');
+    check(array_column($hand_page['sections'], 'type') === ['hero', 'product', 'faq', 'order_form'], 'only sections with the seller\'s own content');
+    $hand_json = wp_json_encode($hand_page['sections'], JSON_UNESCAPED_UNICODE);
+    check(!str_contains($hand_json, 'সরিষার') && !str_contains($hand_json, 'নাসরিন') && str_contains($hand_json, '৳55'), 'no template sample text or reviews; the delivery charges are in the questions');
+    check(is_array($hand_page['tokens']), 'the chosen colour is applied');
+    $hand_codes = $check_codes($hand);
+    check($hand_codes === ['no_photo'], 'the look-over asks only for a photo ' . wp_json_encode($hand_codes));
+
+    $one = $quick_try(['source' => 'woocommerce', 'productIds' => [$mp_a], 'inside' => 60, 'outside' => 120, 'shortForm' => false, 'language' => 'en']);
+    $one_page = is_int($one) ? Pages::payload($one) : null;
+    check($one_page !== null && $one_page['offer']['productId'] === $mp_a && $one_page['offer']['multi'] === false && $one_page['title'] === 'Smoke book A', 'one store product makes a one-product page');
+    check($one_page['offer']['shippingChoice'] === false && $one_page['checkout']['fields']['district']['enabled'], 'the detailed form keeps the district');
+    $many = $quick_try(['source' => 'woocommerce', 'productIds' => [$mp_a, $mp_parent_id], 'inside' => 0, 'outside' => 0, 'shortForm' => true, 'language' => 'en']);
+    $many_page = is_int($many) ? Pages::payload($many) : null;
+    check($many_page !== null && $many_page['offer']['multi'] === true && count($many_page['offer']['items']) === 3 && $many_page['offer']['items'][0]['selected'] === true, 'several products make a several-products page, one card per option');
+    $many_codes = is_int($many) ? $check_codes($many) : [];
+    check(in_array('free_delivery', $many_codes, true) && !in_array('sample_text', $many_codes, true), 'zero delivery is pointed out ' . wp_json_encode($many_codes));
+
+    $sample = Pages::create('single', 'en', 'Smoke untouched template');
+    $sample_issues = Noksha\Pages\Checkup::run(Pages::document($sample));
+    $sample_sections = array_column(array_filter($sample_issues, static fn($issue) => $issue['code'] === 'sample_text'), 'sectionType');
+    check(in_array('reviews', $sample_sections, true) && in_array('hero', $sample_sections, true), 'sample reviews and headline left in a template are pointed out');
+    $bare = Pages::document($sample);
+    $bare['sections'] = [];
+    $bare['offer'] = array_merge($bare['offer'], ['price' => 0]);
+    $bare['checkout']['payments'] = ['manual_bkash'];
+    add_filter('option_noksha_settings', $no_wallet = static function ($value) {
+        $value['gateways']['manual_bkash']['number'] = '';
+        return $value;
+    });
+    $bare_issues = Noksha\Pages\Checkup::run($bare);
+    remove_filter('option_noksha_settings', $no_wallet);
+    check($bare_issues[0]['level'] === 'error' && in_array('no_order_form', array_column($bare_issues, 'code'), true) && in_array('no_price', array_column($bare_issues, 'code'), true), 'a page without an order form is an error, listed first');
+    $check_req = new WP_REST_Request('POST', '/noksha/v1/pages/check');
+    $check_req->set_header('content-type', 'application/json');
+    $check_req->set_body(wp_json_encode(Pages::payload($sample)));
+    wp_set_current_user(0);
+    check(rest_do_request($check_req)->get_status() >= 401, 'only a manager can run the check');
+
+    foreach ([$hand, $one, $many, $sample] as $made_id) {
+        if (is_int($made_id)) {
+            wp_delete_post($made_id, true);
+        }
+    }
+
     foreach ([$mp_page, is_array($mp_in) ? $mp_in['id'] : 0, $mp_coupon_id, $mp_a, $mp_b, $mp_c, $mp_parent_id] as $mp_id) {
         if ($mp_id) {
             wp_delete_post($mp_id, true);

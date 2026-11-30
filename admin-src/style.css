@@ -2368,3 +2368,100 @@ a.nk-btn-ghost {
   gap: 8px;
   align-items: end;
 }
+
+/* Easy setup */
+.nk-quick-question {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.nk-quick-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.nk-quick-products {
+  display: grid;
+  gap: 6px;
+  max-height: 300px;
+  margin: 0;
+  overflow-y: auto;
+}
+.nk-quick-products li {
+  margin: 0;
+}
+.nk-quick-products label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius, 8px);
+  cursor: pointer;
+}
+.nk-quick-products label.is-picked {
+  border-color: var(--nk-brand, #0f766e);
+  background: var(--nk-brand-subtle, #ecfdf5);
+}
+.nk-quick-products img,
+.nk-quick-noimg {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--noksha-color-border);
+}
+.nk-quick-products span span,
+.nk-quick-products label > span:last-child {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.nk-quick-photo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.nk-quick-photo img {
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+/* Before publishing */
+.nk-check-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.nk-check-list li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius, 8px);
+}
+.nk-check-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 700;
+}
+.nk-check-list li.is-error {
+  border-color: #dc2626;
+}
+.nk-check-list li.is-error .nk-check-mark {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+/* WordPress styles number boxes itself; keep them like the other fields. */
+.nk-quick input.nk-ui-input[type="number"] {
+  border: 1px solid var(--nk-border);
+  border-radius: var(--nk-radius-sm);
+  padding: var(--nk-space-2) var(--nk-space-3);
+}

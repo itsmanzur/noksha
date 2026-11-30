@@ -33,6 +33,7 @@ import { Brand } from './screens/Brand';
 import { Settings } from './screens/Settings';
 import { Welcome } from './screens/Welcome';
 import { UiKit } from './screens/UiKit';
+import { QuickSetup } from './screens/QuickSetup';
 
 const NAV_GROUPS = [
   {
@@ -322,8 +323,8 @@ function ShellApp() {
 
   const section = route.name === 'ui-kit' && boot.debug
     ? 'ui-kit'
-    : route.name === 'welcome'
-      ? 'welcome'
+    : route.name === 'welcome' || route.name === 'quick'
+      ? route.name
       : (route.name === 'pages' && route.id ? 'pages' : (
         NAV_GROUPS.some((g) => g.items.some((i) => i.id === route.name)) ? route.name : 'home'
       ));
@@ -339,6 +340,7 @@ function ShellApp() {
   else if (section === 'brand') screen = <Brand t={t} onPreview={setTokens} locale={locale} />;
   else if (section === 'settings') screen = <Settings t={t} locale={locale} />;
   else if (section === 'welcome') screen = <Welcome t={t} go={go} locale={locale} />;
+  else if (section === 'quick') screen = <QuickSetup t={t} go={go} locale={locale} />;
 
   const editing = section === 'pages' && route.id;
   const ThemeIcon = themePref === 'dark' ? Moon : (themePref === 'light' ? Sun : Monitor);

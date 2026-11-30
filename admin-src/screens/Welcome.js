@@ -4,12 +4,10 @@ import { useToast } from '../providers';
 import {
   Button,
   Input,
-  RadioCards,
   Select,
   Stepper,
   Toggle,
 } from '../ui';
-import { templateOptions } from './TemplateThumb';
 
 const STEPS = [
   { id: 'store', labelKey: 'welcome.stepStore' },
@@ -18,12 +16,11 @@ const STEPS = [
   { id: 'page', labelKey: 'welcome.stepPage' },
 ];
 
-export function Welcome({ t, go, locale }) {
+export function Welcome({ t, go }) {
   const { error: toastError } = useToast();
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(true);
   const [settings, setSettings] = useState(null);
-  const [template, setTemplate] = useState('single');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -72,11 +69,7 @@ export function Welcome({ t, go, locale }) {
         api('onboarding', { method: 'PUT', body: { payments: true } }).catch(() => {});
       }
       if (step === 3) {
-        await api('pages', {
-          method: 'POST',
-          body: { template, language: settings?.default_language || locale },
-        });
-        go('home');
+        go('quick');
         return;
       }
       setStep((s) => Math.min(s + 1, STEPS.length - 1));
@@ -137,18 +130,7 @@ export function Welcome({ t, go, locale }) {
       </>
     );
   } else {
-    body = (
-      <>
-        <p className="nk-muted">{t('welcome.pageHelp')}</p>
-        <RadioCards
-          legend={t('pages.templatePick')}
-          className="nk-template-picker"
-          value={template}
-          onChange={setTemplate}
-          options={templateOptions(t, ['blank'])}
-        />
-      </>
-    );
+    body = <p className="nk-muted">{t('welcome.pageHelp')}</p>;
   }
 
   return (

@@ -222,7 +222,8 @@ export function Pages({ t, go, locale }) {
           <Button variant="ghost" onClick={() => importRef.current && importRef.current.click()} disabled={busy}>{t('transfer.import')}</Button>
           <input ref={importRef} type="file" accept="application/json,.json" hidden aria-label={t('transfer.import')} onChange={importFile} />
           <Button variant="ghost" onClick={() => setBulkOpen(true)}>{t('bulk.open')}</Button>
-          <Button onClick={() => setModalOpen(true)}>{t('pages.new')}</Button>
+          <Button variant="ghost" onClick={() => setModalOpen(true)}>{t('pages.fromTemplate')}</Button>
+          <Button onClick={() => go('quick')}>{t('quick.open')}</Button>
         </div>
       </header>
 
@@ -258,7 +259,7 @@ export function Pages({ t, go, locale }) {
         <EmptyState
           title={t('pages.emptyTitle')}
           description={t('pages.emptyBody')}
-          action={<Button onClick={() => setModalOpen(true)}>{t('pages.new')}</Button>}
+          action={<Button onClick={() => go('quick')}>{t('quick.open')}</Button>}
         />
       ) : view === 'grid' ? (
         <div className="nk-grid-cards">

@@ -80,6 +80,14 @@ final class Controller {
             ['methods' => 'GET', 'callback' => [$this, 'list_pages']] + $admin,
             ['methods' => 'POST', 'callback' => [$this, 'create_page']] + $admin,
         ]);
+        register_rest_route('noksha/v1', '/pages/quick', [
+            'methods' => 'POST',
+            'callback' => [$this, 'quick_page'],
+        ] + $admin);
+        register_rest_route('noksha/v1', '/pages/check', [
+            'methods' => 'POST',
+            'callback' => [$this, 'check_page'],
+        ] + $admin);
         register_rest_route('noksha/v1', '/pages/(?P<id>\d+)', [
             ['methods' => 'GET', 'callback' => [$this, 'get_page']] + $admin,
             ['methods' => 'PUT', 'callback' => [$this, 'put_page']] + $admin,
@@ -366,6 +374,21 @@ final class Controller {
             return $id;
         }
         return Pages::payload($id);
+    }
+
+    /** A draft page from the easy setup's answers. */
+    public function quick_page(\WP_REST_Request $request) {
+        $params = $request->get_json_params();
+        $id = \Noksha\Pages\QuickSetup::create(is_array($params) ? $params : []);
+        return is_wp_error($id) ? $id : Pages::payload($id);
+    }
+
+    /** What to look at before the page (as it is in the editor) goes live. */
+    public function check_page(\WP_REST_Request $request): array {
+        $params = $request->get_json_params();
+        $doc = Sanitizer::document(is_array($params) ? $params : []);
+        $doc['offer'] = \Noksha\Catalog\WcProduct::apply($doc['offer']);
+        return ['issues' => \Noksha\Pages\Checkup::run($doc)];
     }
 
     public function duplicate_page(\WP_REST_Request $request) {

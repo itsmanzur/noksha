@@ -99,6 +99,8 @@ Terms (shown on the sign-up page; no separate privacy policy is published): http
 == Changelog ==
 
 = Unreleased =
+* Create a page (easy setup): three plain questions (what you sell, the delivery charge, the colour) make a draft page. It uses only your own words and store data, never a template's sample text or reviews, and offers a short order form.
+* A look-over before publishing (also under the publish menu): no order form, a product that cannot be bought, payment not set up, free delivery, no photo or sample text left on the page, each with a Fix button.
 * Several products on one page (Offer tab, WooCommerce): list up to 20 products or options; the buyer ticks any of them and sets each quantity on cards (one column on phones). The summary, delivery charge, coupon and quantity discounts (counted over all pieces) follow. Checkout reads every price and stock from the store and makes one WooCommerce order with all the lines.
 * The buyer picks the delivery area (Offer tab): the order form shows up to six areas with their charges, instead of working the charge out from the address.
 * Shared blocks: make a section shared and add it to other pages. Edit it once and every page that shows it changes (their caches are cleared). A page can turn it back into its own copy. The order form cannot be shared.
