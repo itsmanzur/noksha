@@ -1371,6 +1371,17 @@ if (Noksha\Catalog\WcProduct::active()) {
         }
     }
 
+    // ---- Home checklist and the admin language ----
+    $board_before = get_option('noksha_onboarding', []);
+    $board = Options::update_onboarding(['shared' => false]);
+    check($board['page'] === true && $board['shared'] === false, 'the checklist sees a live page');
+    check(Options::update_onboarding(['shared' => true])['shared'] === true && Options::onboarding()['shared'] === true, 'sharing a page is remembered');
+    update_option('noksha_onboarding', $board_before, false);
+    add_filter('locale', $bangla_site = static fn() => 'bn_BD');
+    $bn_default = Options::default_settings()['default_language'];
+    remove_filter('locale', $bangla_site);
+    check($bn_default === 'bn', 'a Bangla site starts with a Bangla admin');
+
     foreach ([$mp_page, is_array($mp_in) ? $mp_in['id'] : 0, $mp_coupon_id, $mp_a, $mp_b, $mp_c, $mp_parent_id] as $mp_id) {
         if ($mp_id) {
             wp_delete_post($mp_id, true);

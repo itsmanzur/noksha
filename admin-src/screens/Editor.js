@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { api, AsyncView, money } from '../api';
 import { useConfirm } from '../providers';
+import { copyPageLink } from '../share';
 import { Button, Modal, Tabs } from '../ui';
 import { EditorTopBar } from './EditorTopBar';
 import { EditorSectionList } from './EditorSectionList';
@@ -173,6 +174,8 @@ export function Editor({ t, id, go }) {
   // The look-over before going live: its findings, and whether publishing is waiting on it.
   const [checkup, setCheckup] = useState(null);
   const checkingRef = useRef(false);
+  // The address, shown right after the page goes live.
+  const [wentLive, setWentLive] = useState('');
   // Focus mode by default: hides the WP admin menu/bar so the preview gets the full width.
   const [fullscreen, setFullscreen] = useState(true);
 
@@ -665,6 +668,7 @@ export function Editor({ t, id, go }) {
       return;
     }
     const target = nextStatus || current.status;
+    const goingLive = target === 'publish' && liveStatus !== 'publish';
     const body = { ...current, status: target };
     setSaving(target === 'publish' && liveStatus !== 'publish' ? 'publish' : 'save');
     setError('');
@@ -679,6 +683,9 @@ export function Editor({ t, id, go }) {
         setSaved(JSON.stringify({ ...current, status: data.status, link: data.link, slug: data.slug }));
       }
       setLiveStatus(data.status);
+      if (goingLive && data.status === 'publish') {
+        setWentLive(data.link || '');
+      }
       setSaving('');
       setJustSaved(true);
       window.setTimeout(() => setJustSaved(false), 2500);
@@ -800,6 +807,7 @@ export function Editor({ t, id, go }) {
             onUnpublish={() => save('draft')}
             onHistory={() => setHistoryOpen(true)}
           />
+          {wentLive ? <PageIsLive t={t} link={wentLive} onClose={() => setWentLive('')} /> : null}
           {checkup ? (
             <PageCheck
               t={t}
@@ -1109,35 +1117,25 @@ function EditorInspector({
       ),
     },
     {
+      value: 'delivery',
+      label: t('editor.deliveryTitle'),
+      content: <DeliveryFields t={t} offer={page.offer} onChange={(offer) => onPatch({ offer })} />,
+    },
+    {
       value: 'checkout',
       label: t('editor.checkoutTitle'),
       content: <CheckoutFields t={t} checkout={page.checkout} settings={settings} onChange={(checkout) => onPatch({ checkout })} onSetup={() => onLeave('payments')} />,
     },
     {
-      value: 'seo',
-      label: t('editor.seoTab'),
-      content: <PageSeoFields t={t} page={page} onChange={onPatch} />,
-    },
-    {
-      value: 'ab',
-      label: t('ab.title'),
-      content: <PageAbFields t={t} page={page} onChange={onPatch} />,
-    },
-    {
-      value: 'colors',
-      label: t('editor.colorsTitle'),
+      value: 'more',
+      label: t('editor.moreTitle'),
       content: (
-        <>
-          <p className="nk-muted">{t('editor.colorsHelp')}</p>
-          <ColorFields t={t} tokens={page.tokens} onChange={(tokens) => onPatch({ tokens })} />
-        </>
-      ),
-    },
-    {
-      value: 'page',
-      label: t('editor.pageTitle'),
-      content: (
-        <>
+        <div className="nk-form-stack">
+          <More title={t('editor.colorsTitle')}>
+            <p className="nk-muted">{t('editor.colorsHelp')}</p>
+            <ColorFields t={t} tokens={page.tokens} onChange={(tokens) => onPatch({ tokens })} />
+          </More>
+          <More title={t('editor.pageTitle')}>
           <PageMetaFields t={t} page={page} onChange={onPatch} onDelete={onRemovePage} />
           <TranslationFields t={t} page={page} onLinked={onTranslation} onOpen={(id) => onLeave('pages/' + id)} />
           <SaveToLibrary
@@ -1147,7 +1145,14 @@ function EditorInspector({
             defaultName={page.title}
             onSave={(name) => api('library', { method: 'POST', body: { kind: 'page', name, pageId: page.id, page: { language: page.language, sections: page.sections, checkout: page.checkout, offer: page.offer, tokens: page.tokens } } }).then((data) => onLibraryChange && onLibraryChange(data.items || []))}
           />
-        </>
+          </More>
+          <More title={t('editor.seoTab')}>
+            <PageSeoFields t={t} page={page} onChange={onPatch} />
+          </More>
+          <More title={t('ab.title')} open={page.ab && page.ab.enabled}>
+            <PageAbFields t={t} page={page} onChange={onPatch} />
+          </More>
+        </div>
       ),
     },
   ];
@@ -1374,6 +1379,28 @@ function TranslationFields({ t, page, onLinked, onOpen }) {
       )}
       {message ? <p className="nk-muted" role="status">{message}</p> : null}
     </div>
+  );
+}
+
+/** The page just went live: its address, to copy or open. */
+function PageIsLive({ t, link, onClose }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t('live.title')}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>{t('check.close')}</Button>
+          <a className="nk-ui-btn is-secondary is-md nk-live-open" href={link} target="_blank" rel="noreferrer">{t('live.open')}</a>
+          <Button onClick={() => copyPageLink(link).then(() => setCopied(true)).catch(() => {})}>{copied ? t('live.copied') : t('live.copy')}</Button>
+        </>
+      }
+    >
+      <p>{t('live.help')}</p>
+      <input type="text" className="nk-live-link" readOnly value={link} aria-label={t('live.address')} onFocus={(event) => event.target.select()} />
+    </Modal>
   );
 }
 
@@ -2444,9 +2471,25 @@ function BumpFields({ t, index, bump, isWc, onChange, onRemove }) {
   );
 }
 
-function OfferFields({ t, offer, onChange, afterProduct }) {
+/** Part of a settings tab that most sellers can leave alone. Open when it is in use. */
+function More({ title, open, children }) {
+  const [startOpen] = useState(Boolean(open));
+  return (
+    <details className="nk-more" open={startOpen || undefined}>
+      <summary>{title}</summary>
+      <div className="nk-form-stack">{children}</div>
+    </details>
+  );
+}
+
+/** Delivery charges: the page's own two charges, areas the buyer picks, or the store's zones. */
+function DeliveryFields({ t, offer, onChange }) {
   const price = Number(offer.price) || 0;
   const compare = Number(offer.compareAt) || 0;
+  const isWc = offer.source === 'woocommerce';
+  const isMulti = isWc && Boolean(offer.multi);
+  const choosesArea = Boolean(offer.shippingChoice);
+  const ownAreas = choosesArea && Array.isArray(offer.shippingOptions) && offer.shippingOptions.length > 0;
   const inside = Number(offer.shippingInside != null ? offer.shippingInside : offer.shipping) || 0;
   const outside = Number(offer.shippingOutside != null ? offer.shippingOutside : offer.shipping) || 0;
   const off = compare > price && price > 0 ? Math.round((1 - price / compare) * 100) : 0;
@@ -2466,10 +2509,48 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
       ],
     });
   }
+  return (
+    <div className="nk-form-stack">
+      {ownAreas ? null : (
+        <div className="nk-two">
+          <MoneyField label={t('offer.shippingInside')} help={t('offer.shippingInsideHelp')} value={inside} onChange={(value) => setShipping({ shippingInside: value })} />
+          <MoneyField label={t('offer.shippingOutside')} help={t('offer.shippingOutsideHelp')} value={outside} onChange={(value) => setShipping({ shippingOutside: value })} />
+        </div>
+      )}
+      <Switch checked={choosesArea} label={t('offer.shippingChoice')} onChange={(shippingChoice) => onChange({ ...offer, shippingChoice })} />
+      <p className="nk-help">{t('offer.shippingChoiceHelp')}</p>
+      {choosesArea ? <AreaFields t={t} offer={offer} onChange={onChange} /> : null}
+      {isMulti || ownAreas ? null : <div className="nk-total">
+        <div>
+          <span className="nk-muted">{t('offer.customerPays')}</span>
+          <strong>{money(price + inside)} / {money(price + outside)}</strong>
+        </div>
+        <small>
+          {t('offer.shippingZones').replace('{inside}', money(inside)).replace('{outside}', money(outside))}
+          {off > 0 ? <em className="nk-tag is-ok">{t('offer.off').replace('{n}', String(off))}</em> : null}
+        </small>
+      </div>}
+      {isWc && !choosesArea ? (
+        <More title={t('offer.shippingStore')} open={(offer.shippingSource || 'noksha') !== 'noksha'}>
+          <label className="nk-field">
+            <span>{t('offer.shippingSource')}</span>
+            <select value={offer.shippingSource || 'noksha'} onChange={(event) => onChange({ ...offer, shippingSource: event.target.value })}>
+              <option value="noksha">{t('offer.shippingSourceNoksha')}</option>
+              <option value="woocommerce">{t('offer.shippingSourceWc')}</option>
+              <option value="auto">{t('offer.shippingSourceAuto')}</option>
+            </select>
+            <small className="nk-help">{t('offer.shippingSourceHelp')}</small>
+          </label>
+        </More>
+      ) : null}
+    </div>
+  );
+}
+
+function OfferFields({ t, offer, onChange, afterProduct }) {
+  const price = Number(offer.price) || 0;
   const isWc = offer.source === 'woocommerce';
   const isMulti = isWc && Boolean(offer.multi);
-  const choosesArea = Boolean(offer.shippingChoice);
-  const ownAreas = choosesArea && Array.isArray(offer.shippingOptions) && offer.shippingOptions.length > 0;
   function setMulti(multi) {
     const items = Array.isArray(offer.items) ? offer.items : [];
     if (multi) {
@@ -2512,15 +2593,17 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
       ) : isWc ? (
         <>
           <WcProductPicker t={t} offer={offer} onChange={onChange} />
-          <Switch checked={offer.gallery !== false} label={t('offer.gallery')} onChange={(gallery) => onChange({ ...offer, gallery })} />
-          <Switch checked={Boolean(offer.stockHint)} label={t('offer.stockHint')} onChange={(stockHint) => onChange({ ...offer, stockHint })} />
-          {offer.stockHint ? (
-            <label className="nk-field">
-              <span>{t('offer.stockHintMax')}</span>
-              <input type="number" min="1" max="50" value={offer.stockHintMax || 10} onChange={(event) => onChange({ ...offer, stockHintMax: Math.max(1, Math.min(50, Number(event.target.value) || 10)) })} />
-            </label>
-          ) : null}
-          <p className="nk-help">{t('offer.stockHintHelp')}</p>
+          <More title={t('offer.displayTitle')} open={offer.gallery === false || offer.stockHint}>
+            <Switch checked={offer.gallery !== false} label={t('offer.gallery')} onChange={(gallery) => onChange({ ...offer, gallery })} />
+            <Switch checked={Boolean(offer.stockHint)} label={t('offer.stockHint')} onChange={(stockHint) => onChange({ ...offer, stockHint })} />
+            {offer.stockHint ? (
+              <label className="nk-field">
+                <span>{t('offer.stockHintMax')}</span>
+                <input type="number" min="1" max="50" value={offer.stockHintMax || 10} onChange={(event) => onChange({ ...offer, stockHintMax: Math.max(1, Math.min(50, Number(event.target.value) || 10)) })} />
+              </label>
+            ) : null}
+            <p className="nk-help">{t('offer.stockHintHelp')}</p>
+          </More>
           {afterProduct}
         </>
       ) : (
@@ -2532,8 +2615,10 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
           </div>
         </>
       )}
-      <div className="nk-ed-group">
-        <h3 className="nk-group-title">{t('offer.tiersTitle')}</h3>
+      {isWc ? null : (
+        <ImageField t={t} label={t('offer.image')} value={offer.imageUrl} onChange={(imageUrl) => onChange({ ...offer, imageUrl })} />
+      )}
+      <More title={t('offer.tiersTitle')} open={tiers.length > 0}>
         <p className="nk-muted">{t(isMulti ? 'offer.tiersHelpMulti' : 'offer.tiersHelp')}</p>
         {tiers.map((tier, index) => (
           <div className="nk-tier-edit" key={index}>
@@ -2551,42 +2636,8 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
             <Icon name="plus" size={16} /> {t('offer.tierAdd')}
           </button>
         ) : null}
-      </div>
-      <Switch checked={choosesArea} label={t('offer.shippingChoice')} onChange={(shippingChoice) => onChange({ ...offer, shippingChoice })} />
-      <p className="nk-help">{t('offer.shippingChoiceHelp')}</p>
-      {isWc && !choosesArea ? (
-        <label className="nk-field">
-          <span>{t('offer.shippingSource')}</span>
-          <select value={offer.shippingSource || 'noksha'} onChange={(event) => onChange({ ...offer, shippingSource: event.target.value })}>
-            <option value="noksha">{t('offer.shippingSourceNoksha')}</option>
-            <option value="woocommerce">{t('offer.shippingSourceWc')}</option>
-            <option value="auto">{t('offer.shippingSourceAuto')}</option>
-          </select>
-          <small className="nk-help">{t('offer.shippingSourceHelp')}</small>
-        </label>
-      ) : null}
-      {ownAreas ? null : (
-        <div className="nk-two">
-          <MoneyField label={t('offer.shippingInside')} help={t('offer.shippingInsideHelp')} value={inside} onChange={(value) => setShipping({ shippingInside: value })} />
-          <MoneyField label={t('offer.shippingOutside')} help={t('offer.shippingOutsideHelp')} value={outside} onChange={(value) => setShipping({ shippingOutside: value })} />
-        </div>
-      )}
-      {choosesArea ? <AreaFields t={t} offer={offer} onChange={onChange} /> : null}
-      {isMulti || ownAreas ? null : <div className="nk-total">
-        <div>
-          <span className="nk-muted">{t('offer.customerPays')}</span>
-          <strong>{money(price + inside)} / {money(price + outside)}</strong>
-        </div>
-        <small>
-          {t('offer.shippingZones').replace('{inside}', money(inside)).replace('{outside}', money(outside))}
-          {off > 0 ? <em className="nk-tag is-ok">{t('offer.off').replace('{n}', String(off))}</em> : null}
-        </small>
-      </div>}
-      {isWc ? null : (
-        <ImageField t={t} label={t('offer.image')} value={offer.imageUrl} onChange={(imageUrl) => onChange({ ...offer, imageUrl })} />
-      )}
-      <div className="nk-ed-group">
-        <h3 className="nk-group-title">{t('offer.bumpTitle')}</h3>
+      </More>
+      <More title={t('offer.bumpTitle')} open={bumps.some((item) => item.enabled)}>
         <p className="nk-muted">{t('offer.bumpHelp')}</p>
         {bumps.map((bump, index) => (
           <BumpFields
@@ -2604,7 +2655,7 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
             <Icon name="plus" size={16} /> {t('offer.bumpAdd')}
           </button>
         ) : null}
-      </div>
+      </More>
     </div>
   );
 }
@@ -2761,6 +2812,15 @@ function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
         </div>
       </div>
 
+      <Switch
+        checked={Boolean(checkout.coupon)}
+        label={t('checkout.coupon')}
+        onChange={(coupon) => onChange({ ...checkout, coupon })}
+      />
+      <p className="nk-help">{t('checkout.couponHelp')}</p>
+      <TextField label={t('checkout.note')} help={t('checkout.noteHelp')} value={checkout.deliveryNote} multiline maxLength={300} onChange={(deliveryNote) => onChange({ ...checkout, deliveryNote })} />
+
+      <More title={t('checkout.moreLook')} open={checkout.multiStep}>
       <div className="nk-group">
         <h3>{t('checkout.summary')}</h3>
         <Choice label={t('checkout.summary')} value={checkout.summaryPosition} onChange={(summaryPosition) => onChange({ ...checkout, summaryPosition })} options={[
@@ -2787,18 +2847,12 @@ function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
       </div>
 
       <Switch
-        checked={Boolean(checkout.coupon)}
-        label={t('checkout.coupon')}
-        onChange={(coupon) => onChange({ ...checkout, coupon })}
-      />
-      <p className="nk-help">{t('checkout.couponHelp')}</p>
-      <Switch
         checked={Boolean(checkout.multiStep)}
         label={t('checkout.multiStep')}
         onChange={(multiStep) => onChange({ ...checkout, multiStep })}
       />
       <p className="nk-help">{t('checkout.multiStepHelp')}</p>
-      <TextField label={t('checkout.note')} help={t('checkout.noteHelp')} value={checkout.deliveryNote} multiline maxLength={300} onChange={(deliveryNote) => onChange({ ...checkout, deliveryNote })} />
+      </More>
     </div>
   );
 }

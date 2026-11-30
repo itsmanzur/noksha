@@ -189,7 +189,8 @@ test.describe('editor: WooCommerce product', () => {
 
     // Keep the page as "My template", then start a new page from it.
     await page.getByRole('button', { name: /Page settings/ }).first().click();
-    await page.getByRole('tab', { name: 'Link & language' }).click();
+    await page.getByRole('tab', { name: 'More' }).click();
+    await page.getByText('Link & language', { exact: true }).click();
     await page.getByRole('button', { name: 'Save as my template' }).click();
     await page.getByLabel('Name').fill('E2E template');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -246,6 +247,7 @@ test.describe('editor: WooCommerce product', () => {
     await rows.nth(1).getByRole('checkbox').check();
 
     // Delivery areas.
+    await page.getByRole('tab', { name: 'Delivery' }).click();
     await expect(page.getByRole('switch', { name: /delivery area/ })).toBeChecked();
     await expect(page.locator('.nk-area-edit')).toHaveCount(2);
     await page.getByRole('button', { name: 'Add an area' }).click();
@@ -264,9 +266,11 @@ test.describe('editor: WooCommerce product', () => {
     expect((await saved).ok()).toBeTruthy();
     await page.reload();
     await page.getByRole('button', { name: /Page settings/ }).first().click();
+    await page.getByRole('tab', { name: 'Delivery' }).click();
+    await expect(page.locator('.nk-area-edit')).toHaveCount(3);
+    await page.getByRole('tab', { name: 'Product & price' }).click();
     await expect(rows.nth(1)).toContainText('E2E Shirt - L');
     await expect(rows.nth(1).getByRole('checkbox')).toBeChecked();
-    await expect(page.locator('.nk-area-edit')).toHaveCount(3);
 
     // Back to one product: the first in the list.
     await page.getByRole('switch', { name: /Several products/ }).click({ force: true });
@@ -312,7 +316,22 @@ test.describe('editor: WooCommerce product', () => {
     await expect(page.getByRole('radio', { name: 'Custom product' }).first()).toBeChecked();
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await page.getByRole('button', { name: 'Publish anyway' }).click();
-    await expect(page.getByRole('button', { name: 'Update page' })).toBeVisible({ timeout: 20000 });
+    // Live: the address is shown, ready to copy and share.
+    await expect(page.getByRole('dialog')).toContainText('Your page is live', { timeout: 20000 });
+    await expect(page.getByLabel('Page address')).toHaveValue(/e2e-easy-honey/);
+    await page.getByRole('button', { name: 'Copy the address' }).click();
+    await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('easy-live.png') });
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click();
+    await expect(page.getByRole('button', { name: 'Update page' })).toBeVisible();
+
+    // Payments in plain words, and the home checklist.
+    await page.goto(`${fixture.adminUrl}#/payments`);
+    await expect(page.getByRole('heading', { name: 'How buyers pay you' })).toBeVisible({ timeout: 20000 });
+    await page.screenshot({ path: testInfo.outputPath('payments.png'), fullPage: true });
+    await expect(page.getByText('Test mode on')).toBeHidden();
+    await page.getByText('Advanced: test mode').click();
+    await expect(page.getByText('Test mode on')).toBeVisible();
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
 
@@ -426,7 +445,8 @@ test.describe('editor: WooCommerce product', () => {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${fixture.adminUrl}#/pages/${fixture.shipPageId}`);
     await page.getByRole('button', { name: /Page settings/ }).click();
-    await page.getByRole('tab', { name: 'Link & language' }).click();
+    await page.getByRole('tab', { name: 'More' }).click();
+    await page.getByText('Link & language', { exact: true }).click();
     await page.getByRole('button', { name: 'Make the Bangla copy' }).click();
     await page.getByRole('button', { name: 'Make the Bangla copy' }).last().click();
     await expect(page.getByText('The copy is made as a draft')).toBeVisible({ timeout: 30000 });

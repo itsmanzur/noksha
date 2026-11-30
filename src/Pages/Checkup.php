@@ -86,7 +86,7 @@ final class Checkup {
                 ? array_column($areas, 'price')
                 : [(float) $offer['shippingInside'], (float) $offer['shippingOutside']];
             if (array_sum($charges) <= 0) {
-                $add('free_delivery', 'warn', ['tab' => 'offer']);
+                $add('free_delivery', 'warn', ['tab' => 'delivery']);
             }
         }
 

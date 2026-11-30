@@ -99,6 +99,11 @@ Terms (shown on the sign-up page; no separate privacy policy is published): http
 == Changelog ==
 
 = Unreleased =
+* Page settings in four tabs (Product & price, Delivery, Order form, More); rarely used settings are folded away and open by themselves when in use. Plainer names.
+* After publishing, the page address is shown to copy or open. The copy button also works on sites without https.
+* Home checklist: make a page, choose how buyers pay, place a test order, share the page.
+* Payments screen: how buyers pay and couriers shown apart with a line on each; test mode, courier updates and SMS under Advanced. A bKash or Nagad wallet with a number now shows as Ready.
+* A Bangla site (or a Bangla user profile) starts with a Bangla admin.
 * Create a page (easy setup): three plain questions (what you sell, the delivery charge, the colour) make a draft page. It uses only your own words and store data, never a template's sample text or reviews, and offers a short order form.
 * A look-over before publishing (also under the publish menu): no order form, a product that cannot be bought, payment not set up, free delivery, no photo or sample text left on the page, each with a Fix button.
 * Several products on one page (Offer tab, WooCommerce): list up to 20 products or options; the buyer ticks any of them and sets each quantity on cards (one column on phones). The summary, delivery charge, coupon and quantity discounts (counted over all pieces) follow. Checkout reads every price and stock from the store and makes one WooCommerce order with all the lines.

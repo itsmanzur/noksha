@@ -2465,3 +2465,29 @@ a.nk-btn-ghost {
   border-radius: var(--nk-radius-sm);
   padding: var(--nk-space-2) var(--nk-space-3);
 }
+
+/* Settings most sellers can leave alone */
+.nk-more {
+  border: 1px solid var(--noksha-color-border, var(--nk-border));
+  border-radius: var(--noksha-radius, 8px);
+}
+.nk-more > summary {
+  padding: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nk-more > div {
+  padding: 4px 12px 12px;
+}
+.nk-provider-about {
+  margin: 0;
+  font-size: 0.9em;
+}
+.nk-live-link {
+  width: 100%;
+}
+.nk-live-open,
+.nk-live-open:hover {
+  text-decoration: none;
+  padding: 8px 16px;
+}

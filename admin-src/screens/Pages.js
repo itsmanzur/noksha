@@ -16,6 +16,7 @@ import {
 import { api } from '../api';
 import { formatNumber } from '../format';
 import { useConfirm, useToast } from '../providers';
+import { copyPageLink } from '../share';
 import { templateOptions as pickerOptions } from './TemplateThumb';
 
 export function Pages({ t, go, locale }) {
@@ -102,7 +103,7 @@ export function Pages({ t, go, locale }) {
       toast({ message: t('pages.noLiveLink') });
       return;
     }
-    navigator.clipboard?.writeText(link).then(() => success(t('pages.copied'))).catch(() => toast({ message: link }));
+    copyPageLink(link).then(() => success(t('pages.copied'))).catch(() => toast({ message: link }));
   }
 
   // Export: the whole page as one .json file.

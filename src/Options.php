@@ -16,7 +16,8 @@ final class Options {
     public static function default_settings(): array {
         return [
             'region' => 'bd',
-            'default_language' => 'en',
+            // A Bangla site starts with a Bangla admin.
+            'default_language' => str_starts_with((string) get_locale(), 'bn') ? 'bn' : 'en',
             'store_name' => '',
             'sandbox' => true,
             'pixels' => [
@@ -101,7 +102,15 @@ final class Options {
             'payments' => false,
             'test_order' => false,
             'pixels' => false,
+            'shared' => false,
         ], $stored);
+        // Read from the pages themselves: is one live?
+        $board['page'] = get_posts([
+            'post_type' => \Noksha\Pages\PostType::TYPE,
+            'post_status' => 'publish',
+            'numberposts' => 1,
+            'fields' => 'ids',
+        ]) !== [];
         if (!$board['payments']) {
             $gateways = self::settings()['gateways'];
             if (!empty($gateways['cod']['enabled'])
@@ -137,9 +146,10 @@ final class Options {
             'payments' => array_key_exists('payments', $input) ? !empty($input['payments']) : !empty($current['payments']),
             'test_order' => array_key_exists('test_order', $input) ? !empty($input['test_order']) : !empty($current['test_order']),
             'pixels' => array_key_exists('pixels', $input) ? !empty($input['pixels']) : !empty($current['pixels']),
+            'shared' => array_key_exists('shared', $input) ? !empty($input['shared']) : !empty($current['shared']),
         ];
         update_option('noksha_onboarding', $next, false);
-        return $next;
+        return $next + ['page' => $current['page']];
     }
 
     public static function settings(): array {
