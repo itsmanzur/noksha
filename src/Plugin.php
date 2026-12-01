@@ -38,5 +38,6 @@ final class Plugin {
         (new Assets())->register();
         \Noksha\Front\BuyerConfirm::register();
         \Noksha\Front\TrackOrder::register();
+        \Noksha\Leads\Reminders::register();
     }
 }

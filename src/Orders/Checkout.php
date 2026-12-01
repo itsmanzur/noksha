@@ -508,7 +508,7 @@ final class Checkout {
         if ($method !== 'sslcommerz' && ($order['status'] ?? '') !== 'cancelled') {
             Capi::purchase($order, $doc['offer']);
         }
-        Leads::mark_converted($page_id, $phone);
+        Leads::mark_converted($page_id, $phone, $id);
         if (($order['status'] ?? '') !== 'cancelled') {
             Sms::order_placed($order);
         }

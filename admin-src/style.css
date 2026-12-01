@@ -2831,3 +2831,10 @@ a.nk-btn-ghost {
   text-decoration: none;
   padding: 8px 16px;
 }
+
+.nk-recovery {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--nk-brand-subtle, #ecfdf5);
+}

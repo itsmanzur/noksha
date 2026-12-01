@@ -109,6 +109,13 @@ test.describe('editor: WooCommerce product', () => {
     expect(errors, 'no JavaScript errors in the editor').toEqual([]);
   });
 
+  test('leads: the reminder SMS line', async ({ page }) => {
+    await page.goto(`${fixture.adminUrl}#/leads`);
+    // The reminder is off on the test site: the screen says where to turn it on.
+    await expect(page.locator('.nk-recovery')).toContainText(/Settings > SMS & OTP|Last 30 days/, { timeout: 20000 });
+    await expect(page.getByRole('columnheader', { name: 'Reminder SMS' })).toBeVisible();
+  });
+
   test('analytics: sales by product', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));

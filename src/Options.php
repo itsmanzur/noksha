@@ -55,7 +55,10 @@ final class Options {
                     'shipped' => ['enabled' => true, 'en' => '', 'bn' => ''],
                     'delivered' => ['enabled' => true, 'en' => '', 'bn' => ''],
                     'cancelled' => ['enabled' => false, 'en' => '', 'bn' => ''],
+                    'abandoned' => ['enabled' => false, 'en' => '', 'bn' => ''],
                 ],
+                // Minutes after a visitor left before the reminder SMS.
+                'reminder_delay' => 60,
             ],
             'woocommerce' => [
                 // Send WooCommerce's own emails for orders placed on a landing page.
@@ -258,6 +261,9 @@ final class Options {
                     : 'risk',
                 'otp_ttl' => max(120, min(900, (int) ($sms['otp_ttl'] ?? $current['sms']['otp_ttl'] ?? 300))),
                 'confirm_link' => array_key_exists('confirm_link', $sms) ? !empty($sms['confirm_link']) : !empty($current['sms']['confirm_link']),
+                'reminder_delay' => in_array((int) ($sms['reminder_delay'] ?? $current['sms']['reminder_delay'] ?? 60), \Noksha\Leads\Reminders::DELAYS, true)
+                    ? (int) ($sms['reminder_delay'] ?? $current['sms']['reminder_delay'] ?? 60)
+                    : 60,
                 'events' => self::sms_events($sms['events'] ?? null, $current['sms']['events'] ?? []),
             ],
             'woocommerce' => [
@@ -338,7 +344,7 @@ final class Options {
                 ? $input[$event]
                 : (is_array($current) && is_array($current[$event] ?? null) ? $current[$event] : []);
             $out[$event] = [
-                'enabled' => array_key_exists('enabled', $row) ? !empty($row['enabled']) : $event !== 'cancelled',
+                'enabled' => array_key_exists('enabled', $row) ? !empty($row['enabled']) : !in_array($event, \Noksha\Notify\Sms::OFF_BY_DEFAULT, true),
                 'en' => noksha_clip(sanitize_textarea_field((string) ($row['en'] ?? '')), 320),
                 'bn' => noksha_clip(sanitize_textarea_field((string) ($row['bn'] ?? '')), 320),
             ];

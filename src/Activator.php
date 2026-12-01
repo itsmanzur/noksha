@@ -8,7 +8,7 @@
 namespace Noksha;
 
 final class Activator {
-    public const DB_VERSION = '13';
+    public const DB_VERSION = '14';
 
     /** @var array<string, int> Table suffix → minimum DB version that created it. */
     private const TABLE_SINCE = [
@@ -91,6 +91,7 @@ final class Activator {
 
     public static function deactivate(): void {
         flush_rewrite_rules(false);
+        wp_clear_scheduled_hook(\Noksha\Leads\Reminders::HOOK);
     }
 
     public static function maybe_upgrade(): void {
@@ -188,6 +189,9 @@ final class Activator {
                 return false;
             }
         }
+        if (!$wpdb->get_var("SHOW COLUMNS FROM {$wpdb->prefix}noksha_leads LIKE 'reminded_at'")) {
+            return false;
+        }
         $events = $wpdb->prefix . 'noksha_events';
         $events_found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($events)));
         if ($events_found === $events && !$wpdb->get_var("SHOW COLUMNS FROM {$events} LIKE 'variant'")) {
@@ -235,6 +239,16 @@ final class Activator {
         // An order whose advance covered everything keeps collecting nothing.
         $wpdb->query("UPDATE {$table} SET collect_amount = total WHERE collect_amount = 0 AND total > 0 AND advance = 0");
         $wpdb->query("UPDATE {$table} SET cod_settled = 0 WHERE cod_settled IS NULL");
+
+        // v14: the reminder SMS to leads, and the order a lead turned into.
+        $leads = $wpdb->prefix . 'noksha_leads';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($leads))) === $leads) {
+            foreach (['reminded_at' => 'datetime NULL', 'order_id' => 'bigint(20) unsigned NOT NULL DEFAULT 0'] as $name => $definition) {
+                if (!$wpdb->get_var("SHOW COLUMNS FROM {$leads} LIKE '{$name}'")) {
+                    $wpdb->query("ALTER TABLE {$leads} ADD COLUMN {$name} {$definition}");
+                }
+            }
+        }
 
         $items = $wpdb->prefix . 'noksha_order_items';
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($items))) === $items) {
@@ -392,6 +406,8 @@ final class Activator {
             name varchar(191) NOT NULL DEFAULT '',
             session_id varchar(64) NOT NULL DEFAULT '',
             converted tinyint(1) NOT NULL DEFAULT 0,
+            reminded_at datetime NULL,
+            order_id bigint(20) unsigned NOT NULL DEFAULT 0,
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
             PRIMARY KEY  (id),

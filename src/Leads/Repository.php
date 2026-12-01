@@ -40,10 +40,12 @@ final class Repository {
         ]);
     }
 
-    public static function mark_converted(int $page_id, string $phone): void {
+    /** The visitor ordered: the lead is done, and remembers the order (for "recovered by the reminder"). */
+    public static function mark_converted(int $page_id, string $phone, int $order_id = 0): void {
         global $wpdb;
         $wpdb->query($wpdb->prepare(
-            'UPDATE ' . self::table() . ' SET converted = 1, updated_at = %s WHERE page_id = %d AND phone = %s AND converted = 0',
+            'UPDATE ' . self::table() . ' SET converted = 1, order_id = %d, updated_at = %s WHERE page_id = %d AND phone = %s AND converted = 0',
+            $order_id,
             current_time('mysql'),
             $page_id,
             $phone
@@ -78,6 +80,7 @@ final class Repository {
                 'name' => $row['name'],
                 'updatedAt' => $row['updated_at'],
                 'createdAt' => $row['created_at'],
+                'remindedAt' => (string) ($row['reminded_at'] ?? ''),
             ];
         }, is_array($rows) ? $rows : []);
         return [

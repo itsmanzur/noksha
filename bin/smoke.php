@@ -1604,6 +1604,96 @@ if (Noksha\Catalog\WcProduct::active()) {
     remove_filter('option_noksha_settings', $tr_text);
     wp_delete_post($tr_page, true);
 
+    // ---- A reminder SMS to visitors who left without ordering ----
+    $rm = Noksha\Leads\Reminders::class;
+    check(!$rm::enabled() && $rm::run() === 0, 'off by default: nothing is sent');
+    // No SMS leaves this test: every request to the SMS provider is caught and kept here.
+    $rm_sent = [];
+    add_filter('pre_http_request', $rm_catch = static function ($pre, $args, $url) use (&$rm_sent) {
+        if (str_contains((string) $url, 'bulksmsbd.net')) {
+            $rm_sent[] = $args['body'];
+            return ['headers' => [], 'body' => '{"response_code":202}', 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => []];
+        }
+        return $pre;
+    }, 10, 3);
+    add_filter('option_noksha_settings', $rm_on = static function ($value) {
+        $value['sms']['enabled'] = true;
+        $value['sms']['events']['abandoned']['enabled'] = true;
+        $value['sms']['reminder_delay'] = 30;
+        return $value;
+    });
+    add_filter('option_noksha_secrets', $rm_key = static function ($value) {
+        $value['sms_api_key'] = 'smoke-key';
+        return $value;
+    });
+    $rm_page = Pages::create('single', 'en', 'Smoke reminder');
+    $rm_offer = Pages::payload($rm_page)['offer'];
+    $rm_offer['productName'] = 'Smoke Honey';
+    $rm_checkout = Pages::payload($rm_page)['checkout'];
+    $rm_checkout['payments'] = ['cod'];
+    Pages::update($rm_page, ['status' => 'publish', 'offer' => $rm_offer, 'checkout' => $rm_checkout]);
+    global $wpdb;
+    $rm_lead = static function (string $phone, int $minutes_ago) use ($rm_page, $wpdb): int {
+        Noksha\Leads\Repository::capture($rm_page, $phone, 'smokelead' . $phone, 'Lead ' . substr($phone, -2));
+        $id = (int) $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . Noksha\Leads\Repository::table() . ' WHERE page_id = %d AND phone = %s', $rm_page, $phone));
+        $when = wp_date('Y-m-d H:i:s', current_time('timestamp') - $minutes_ago * MINUTE_IN_SECONDS);
+        $wpdb->update(Noksha\Leads\Repository::table(), ['created_at' => $when, 'updated_at' => $when], ['id' => $id]);
+        return $id;
+    };
+    $rm_n = wp_rand(100, 999);
+    $rm_due = $rm_lead('01712' . $rm_n . '001', 45);
+    $rm_new = $rm_lead('01712' . $rm_n . '002', 5);
+    $rm_old = $rm_lead('01712' . $rm_n . '003', 60 * 30);
+    $rm_ordered = $rm_lead('01712' . $rm_n . '004', 45);
+    $rm_blocked = $rm_lead('01712' . $rm_n . '005', 45);
+    Noksha\Orders\Repository::insert(['page_id' => 0, 'order_number' => 'NK-SMOKE-' . $rm_n, 'status' => 'pending', 'phone' => '01712' . $rm_n . '004', 'total' => 1], []);
+    Noksha\Fraud\Blacklist::add('01712' . $rm_n . '005', 'smoke');
+    // The same phone also left its number on another page.
+    Noksha\Leads\Repository::capture($id, '01712' . $rm_n . '001', 'smokeleadother', 'Lead 01');
+    $wpdb->query($wpdb->prepare('UPDATE ' . Noksha\Leads\Repository::table() . ' SET created_at = %s WHERE page_id = %d AND phone = %s', wp_date('Y-m-d H:i:s', current_time('timestamp') - 50 * MINUTE_IN_SECONDS), $id, '01712' . $rm_n . '001'));
+    $rm_row = static fn(int $id) => $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Noksha\Leads\Repository::table() . ' WHERE id = %d', $id), ARRAY_A);
+
+    // Other leads on the site may be due too; only this test's numbers are looked at.
+    // (It takes the list as an argument: an arrow function would keep a copy from when it was made.)
+    $rm_ours = static fn(array $all): array => array_values(array_filter($all, static fn($body) => str_starts_with((string) $body['number'], '01712' . $rm_n)));
+    // Older leads on the test site come first; run until this test's are reached.
+    for ($rm_i = 0; $rm_i < 20 && $rm_row($rm_due)['reminded_at'] === null; $rm_i++) {
+        $rm::run();
+    }
+    $rm_mine = $rm_ours($rm_sent);
+    check(count($rm_mine) === 1 && $rm_mine[0]['number'] === '01712' . $rm_n . '001', 'one SMS, to the lead that waited long enough, though it left its number on two pages ' . wp_json_encode(array_column($rm_mine, 'number')));
+    check(str_contains($rm_mine[0]['message'] ?? '', 'Smoke Honey') && str_contains($rm_mine[0]['message'] ?? '', 'utm_campaign=recovery'), 'the SMS names the product and links back to the page, tagged');
+    check($rm_row($rm_due)['reminded_at'] !== null && $rm_row($rm_new)['reminded_at'] === null && $rm_row($rm_old)['reminded_at'] === null, 'too new and too old leads are left alone');
+    check((int) $rm_row($rm_ordered)['converted'] === 1 && $rm_row($rm_ordered)['reminded_at'] === null, 'a phone that has ordered since gets no reminder');
+    check($rm_row($rm_blocked)['reminded_at'] !== null, 'a blocked number is marked but gets no SMS');
+    $rm::run();
+    check(count($rm_ours($rm_sent)) === 1, 'a lead is never reminded twice');
+
+    // The reminded visitor comes back and orders.
+    $rm_back = $checkout->place([
+        'nonce' => PublicNonce::create(), 'page_id' => $rm_page, 'name' => 'Lead 01', 'phone' => '01712' . $rm_n . '001',
+        'division_id' => '6', 'district_id' => '47', 'upazila_id' => 'thana-dhanmondi', 'address' => 'Road 3',
+        'payment_method' => 'cod', 'session_id' => 'smokeback' . $rm_n,
+    ]);
+    $rm_back_row = is_array($rm_back) ? Orders::find_by_number($rm_back['orderNumber']) : null;
+    check($rm_back_row && (int) $rm_row($rm_due)['order_id'] === (int) $rm_back_row['id'], 'the order is linked to the reminded lead');
+    $rm_stats = $rm::stats();
+    check($rm_stats['orders'] >= 1 && $rm_stats['revenue'] >= (float) $rm_back_row['total'] && $rm_stats['reminded'] >= 2, 'the Leads screen counts it as recovered ' . wp_json_encode($rm_stats));
+
+    $rm::ensure_scheduled();
+    check((bool) wp_next_scheduled($rm::HOOK), 'switched on, the task is scheduled');
+    remove_filter('option_noksha_settings', $rm_on);
+    $rm::ensure_scheduled();
+    check(!wp_next_scheduled($rm::HOOK), 'switched off, the task is removed');
+    check(Noksha\Notify\Sms::message('abandoned', ['language' => 'en']) === null, 'the reminder text is off unless turned on');
+
+    remove_filter('option_noksha_secrets', $rm_key);
+    remove_filter('pre_http_request', $rm_catch, 10);
+    Noksha\Fraud\Blacklist::remove('01712' . $rm_n . '005');
+    $wpdb->delete(Noksha\Orders\Repository::table(), ['order_number' => 'NK-SMOKE-' . $rm_n]);
+    $wpdb->query($wpdb->prepare('DELETE FROM ' . Noksha\Leads\Repository::table() . ' WHERE page_id = %d OR phone LIKE %s', $rm_page, '01712' . $rm_n . '%'));
+    wp_delete_post($rm_page, true);
+
     // ---- Home checklist and the admin language ----
     $board_before = get_option('noksha_onboarding', []);
     $board = Options::update_onboarding(['shared' => false]);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from '@wordpress/element';
 import { Phone, MessageCircle, Trash2 } from 'lucide-react';
 import { api } from '../api';
-import { formatNumber, formatRelative } from '../format';
+import { formatMoney, formatNumber, formatRelative } from '../format';
 import { useConfirm, useToast } from '../providers';
 import {
   Button,
@@ -47,6 +47,8 @@ export function Leads({ t, locale }) {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  // The reminder SMS: on or off, and what it brought back.
+  const [recovery, setRecovery] = useState(null);
 
   const [blacklistStatus, setBlacklistStatus] = useState('loading');
   const [blacklistError, setBlacklistError] = useState('');
@@ -64,6 +66,7 @@ export function Leads({ t, locale }) {
         setTotal(Number(data.total) || 0);
         setPage(Number(data.page) || nextPage);
         setTotalPages(Number(data.totalPages) || 1);
+        setRecovery(data.recovery ? { ...data.recovery, on: Boolean(data.reminderOn) } : null);
         setLeadsStatus('ready');
       })
       .catch((err) => {
@@ -135,6 +138,16 @@ export function Leads({ t, locale }) {
 
   const incompletePanel = (
     <Card title={t('leads.incomplete')}>
+      {recovery ? (
+        <p className="nk-recovery" role="status">
+          {recovery.on
+            ? t('leads.recovered')
+              .replace('{orders}', formatNumber(recovery.orders, locale))
+              .replace('{money}', formatMoney(recovery.revenue, locale))
+              .replace('{sent}', formatNumber(recovery.reminded, locale))
+            : t('leads.reminderOff')}
+        </p>
+      ) : null}
       {leadsStatus === 'error' ? (
         <EmptyState
           title={t('common.error')}
@@ -176,6 +189,11 @@ export function Leads({ t, locale }) {
                 key: 'updatedAt',
                 label: t('orders.when'),
                 render: (row) => formatRelative(row.updatedAt, locale) || row.updatedAt,
+              },
+              {
+                key: 'remindedAt',
+                label: t('leads.reminder'),
+                render: (row) => (row.remindedAt ? t('leads.reminderSent').replace('{when}', formatRelative(row.remindedAt, locale) || row.remindedAt) : '—'),
               },
             ]}
             rows={leads}

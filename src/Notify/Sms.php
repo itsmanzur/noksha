@@ -11,7 +11,10 @@ use Noksha\Options;
 
 final class Sms {
     /** Order events that can send a customer message. */
-    public const EVENTS = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+    public const EVENTS = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled', 'abandoned'];
+
+    /** Off until the store turns them on. */
+    public const OFF_BY_DEFAULT = ['cancelled', 'abandoned'];
 
     public const COURIERS = ['steadfast' => 'Steadfast', 'pathao' => 'Pathao', 'redx' => 'RedX'];
 
@@ -51,6 +54,11 @@ final class Sms {
             'cancelled' => [
                 'en' => 'Your order {order} has been cancelled. Please call us if this is a mistake. — {store}',
                 'bn' => 'আপনার অর্ডার {order} বাতিল করা হয়েছে। ভুল হলে আমাদের ফোন করুন। — {store}',
+            ],
+            // To a visitor who typed a phone number and left without ordering.
+            'abandoned' => [
+                'en' => 'You did not finish your order for {product}. Order here: {page} — {store}',
+                'bn' => 'আপনার {product} অর্ডারটি শেষ হয়নি। এখানে অর্ডার করুন: {page} — {store}',
             ],
         ];
     }
@@ -141,7 +149,7 @@ final class Sms {
      */
     public static function message(string $event, array $order): ?string {
         $saved = Options::settings()['sms']['events'][$event] ?? [];
-        $enabled = array_key_exists('enabled', $saved) ? !empty($saved['enabled']) : $event !== 'cancelled';
+        $enabled = array_key_exists('enabled', $saved) ? !empty($saved['enabled']) : !in_array($event, self::OFF_BY_DEFAULT, true);
         if (!$enabled) {
             return null;
         }
@@ -177,6 +185,8 @@ final class Sms {
             '{tracking}' => $tracking,
             '{confirm}' => self::confirm_text($order, $lang),
             '{track_page}' => \Noksha\Front\TrackOrder::url($lang),
+            '{product}' => (string) ($order['product_name'] ?? ''),
+            '{page}' => (string) ($order['page_link'] ?? ''),
         ];
     }
 

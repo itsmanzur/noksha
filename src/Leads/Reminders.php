@@ -1,0 +1,148 @@
+<?php
+/**
+ * One reminder SMS to a visitor who typed a phone number and left without
+ * ordering, with a link back to the page.
+ *
+ * A scheduled task looks every ten minutes for leads that have waited long
+ * enough. Each lead gets at most one SMS, only within a day of leaving, never
+ * to a blocked number, and not when that phone has ordered since (on any page).
+ * An order from a reminded lead counts as recovered on the Leads screen.
+ *
+ * @package Noksha
+ */
+
+namespace Noksha\Leads;
+
+use Noksha\Fraud\Blacklist;
+use Noksha\Notify\Sms;
+use Noksha\Options;
+use Noksha\Pages\Repository as Pages;
+
+final class Reminders {
+    public const HOOK = 'noksha_lead_reminders';
+    public const DELAYS = [30, 60, 180];
+    /** Leads older than this are left alone. */
+    private const MAX_AGE = DAY_IN_SECONDS;
+    private const BATCH = 100;
+
+    public static function register(): void {
+        add_filter('cron_schedules', [self::class, 'schedule_interval']);
+        add_action(self::HOOK, [self::class, 'run']);
+        add_action('init', [self::class, 'ensure_scheduled']);
+    }
+
+    /** @param array<string, array<string, mixed>> $schedules */
+    public static function schedule_interval(array $schedules): array {
+        $schedules['noksha_ten_minutes'] = ['interval' => 10 * MINUTE_IN_SECONDS, 'display' => 'Every 10 minutes (Noksha)'];
+        return $schedules;
+    }
+
+    /** The task runs only while the reminder SMS is switched on. */
+    public static function ensure_scheduled(): void {
+        $next = wp_next_scheduled(self::HOOK);
+        if (self::enabled() && !$next) {
+            wp_schedule_event(time() + MINUTE_IN_SECONDS, 'noksha_ten_minutes', self::HOOK);
+        } elseif (!self::enabled() && $next) {
+            wp_clear_scheduled_hook(self::HOOK);
+        }
+    }
+
+    public static function enabled(): bool {
+        $sms = Options::settings()['sms'];
+        return !empty($sms['enabled']) && !empty($sms['events']['abandoned']['enabled']);
+    }
+
+    /** Minutes to wait after the visitor left. */
+    public static function delay(): int {
+        $delay = (int) (Options::settings()['sms']['reminder_delay'] ?? 60);
+        return in_array($delay, self::DELAYS, true) ? $delay : 60;
+    }
+
+    /**
+     * Send the reminders that are due.
+     *
+     * @return int How many were sent.
+     */
+    public static function run(): int {
+        if (!self::enabled()) {
+            return 0;
+        }
+        global $wpdb;
+        $table = Repository::table();
+        $now = current_time('timestamp');
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT * FROM {$table} WHERE converted = 0 AND reminded_at IS NULL AND created_at <= %s AND created_at >= %s ORDER BY id LIMIT %d",
+            wp_date('Y-m-d H:i:s', $now - self::delay() * MINUTE_IN_SECONDS),
+            wp_date('Y-m-d H:i:s', $now - self::MAX_AGE),
+            self::BATCH
+        ), ARRAY_A);
+        $sent = 0;
+        $day_ago = wp_date('Y-m-d H:i:s', $now - DAY_IN_SECONDS);
+        foreach ((array) $rows as $lead) {
+            $phone = (string) $lead['phone'];
+            // Ordered since (here or on another page): no reminder.
+            if (\Noksha\Orders\Repository::phone_count($phone, (string) $lead['created_at']) > 0) {
+                $wpdb->update($table, ['converted' => 1, 'updated_at' => current_time('mysql')], ['id' => (int) $lead['id']]);
+                continue;
+            }
+            // One reminder per phone a day, however many pages it left a number on.
+            $already = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM {$table} WHERE phone = %s AND reminded_at >= %s",
+                $phone,
+                $day_ago
+            ));
+            // Marked first, so a slow or failed send is never repeated.
+            $wpdb->update($table, ['reminded_at' => current_time('mysql')], ['id' => (int) $lead['id']]);
+            if ($already > 0 || Blacklist::has($phone)) {
+                continue;
+            }
+            $message = self::message($lead);
+            if ($message !== null && Sms::send($phone, $message)) {
+                $sent++;
+            }
+        }
+        return $sent;
+    }
+
+    /** The reminder text for a lead, or null when its page is gone. */
+    public static function message(array $lead): ?string {
+        $page_id = (int) $lead['page_id'];
+        $link = get_post_status($page_id) === 'publish' ? (string) get_permalink($page_id) : '';
+        if ($link === '') {
+            return null;
+        }
+        $doc = Pages::document($page_id);
+        return Sms::message('abandoned', [
+            'customer_name' => (string) $lead['name'],
+            'phone' => (string) $lead['phone'],
+            'language' => $doc['language'],
+            'product_name' => (string) ($doc['offer']['productName'] ?? get_the_title($page_id)),
+            // The order that follows shows where it came from.
+            'page_link' => add_query_arg(['utm_source' => 'sms', 'utm_medium' => 'sms', 'utm_campaign' => 'recovery'], $link),
+        ]);
+    }
+
+    /**
+     * Orders that came from reminded leads, in the last days.
+     *
+     * @return array{orders:int,revenue:float,reminded:int}
+     */
+    public static function stats(int $days = 30): array {
+        global $wpdb;
+        $leads = Repository::table();
+        $orders = \Noksha\Orders\Repository::table();
+        $since = wp_date('Y-m-d H:i:s', current_time('timestamp') - $days * DAY_IN_SECONDS);
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT COUNT(DISTINCT o.id) AS orders, COALESCE(SUM(o.total), 0) AS revenue
+             FROM {$leads} l INNER JOIN {$orders} o ON o.id = l.order_id
+             WHERE l.reminded_at IS NOT NULL AND l.reminded_at >= %s AND o.status NOT IN ('cancelled', 'fake')",
+            $since
+        ), ARRAY_A);
+        $reminded = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$leads} WHERE reminded_at >= %s", $since));
+        return [
+            'orders' => (int) ($row['orders'] ?? 0),
+            'revenue' => round((float) ($row['revenue'] ?? 0), 2),
+            'reminded' => $reminded,
+        ];
+    }
+}

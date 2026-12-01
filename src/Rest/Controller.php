@@ -864,7 +864,11 @@ final class Controller {
         return Leads::query([
             'page' => (int) $request->get_param('page'),
             'per_page' => (int) ($request->get_param('per_page') ?: 50),
-        ]);
+        ]) + [
+            // The reminder SMS: on or off, and what it brought back.
+            'reminderOn' => \Noksha\Leads\Reminders::enabled(),
+            'recovery' => \Noksha\Leads\Reminders::stats(),
+        ];
     }
 
     public function capture_lead(\WP_REST_Request $request) {
