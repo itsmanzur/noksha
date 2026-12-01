@@ -2379,3 +2379,51 @@ span.nk-tier {
 .nk-landing [hidden] {
   display: none !important;
 }
+
+/* Columns section: stacked on phones, side by side from 768px */
+.nk-cols {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--noksha-space, 16px) * 1.25);
+}
+.nk-cols-reverse .nk-cols {
+  flex-direction: column-reverse;
+}
+.nk-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.nk-col-text > :first-child {
+  margin-top: 0;
+}
+.nk-col-text > :last-child {
+  margin-bottom: 0;
+}
+.nk-col-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--noksha-radius);
+}
+.nk-col-btn {
+  align-self: flex-start;
+}
+.nk-shortcode {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 768px) {
+  .nk-cols,
+  .nk-cols-reverse .nk-cols {
+    display: grid;
+  }
+  .nk-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .nk-cols-1 { grid-template-columns: minmax(0, 1fr); }
+  .nk-cols-1_1_1 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nk-cols-1_1_1_1 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nk-cols-2_1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .nk-cols-1_2 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .nk-cols-center .nk-cols { align-items: center; }
+}

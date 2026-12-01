@@ -365,6 +365,8 @@ test.describe('editor: WooCommerce product', () => {
 
     // Save live, then open the page itself.
     // A draft needs Publish. A live page that autosaved has nothing left to update.
+    // Let a running autosave finish: the button is disabled while it saves.
+    await expect(page.getByText('All changes saved')).toBeVisible({ timeout: 30000 });
     const publish = page.getByRole('button', { name: /^(Publish|Update page)$/ }).first();
     if (await publish.isEnabled()) {
       await publish.click();
@@ -389,6 +391,59 @@ test.describe('editor: WooCommerce product', () => {
     await expect(box).toHaveCSS('color', 'rgb(255, 0, 0)');
     // The script ran, with its backslash intact (\D keeps only digits).
     await expect(box).toHaveAttribute('data-ran', '12');
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
+  test('a row of columns with a shortcode', async ({ page }, testInfo) => {
+    test.setTimeout(120000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(`${fixture.adminUrl}#/pages/${fixture.manyEditId}`);
+    await page.getByRole('button', { name: 'Add section' }).click({ timeout: 30000 });
+    await page.getByRole('dialog').getByText('Columns', { exact: true }).click();
+    await page.getByRole('radio', { name: 'Three equal columns' }).click();
+    await expect(page.locator('.nk-col-edit')).toHaveCount(3);
+    // Column 3: a shortcode (the tracking form).
+    await page.locator('.nk-col-edit').nth(2).getByLabel('Add to this column').selectOption('shortcode');
+    await page.locator('.nk-col-edit').nth(2).getByRole('textbox', { name: 'Shortcode' }).fill('[noksha_track_order lang="en"]');
+    await page.locator('.nk-col-edit').nth(1).getByLabel('Add to this column').selectOption('button');
+    await page.locator('.nk-col-edit').nth(1).getByLabel('Button text').fill('E2E Col Button');
+    const frame = page.frameLocator('iframe.nk-editor-iframe');
+    await expect(frame.locator('.nk-cols-1_1_1 .nk-shortcode')).toContainText('Track your order', { timeout: 20000 });
+    await page.screenshot({ path: testInfo.outputPath('columns-editor.png'), fullPage: true });
+
+    // Save live and look at the page itself, wide and on a phone.
+    // Let a running autosave finish: the button is disabled while it saves.
+    await expect(page.getByText('All changes saved')).toBeVisible({ timeout: 30000 });
+    const publish = page.getByRole('button', { name: /^(Publish|Update page)$/ }).first();
+    if (await publish.isEnabled()) {
+      await publish.click();
+    }
+    const anyway = page.getByRole('button', { name: 'Publish anyway' });
+    const readLink = () => page.evaluate(async (id) => {
+      const res = await fetch(window.nokshaBoot.root + 'pages/' + id, { credentials: 'same-origin', headers: { 'X-WP-Nonce': window.nokshaBoot.nonce } });
+      const data = await res.json();
+      return data.status === 'publish' && data.sections.some((s) => s.type === 'columns' && s.props.layout === '1-1-1') ? data.link : '';
+    }, fixture.manyEditId);
+    await expect.poll(async () => {
+      if (await anyway.isVisible()) {
+        await anyway.click();
+      }
+      return readLink();
+    }, { timeout: 30000 }).not.toBe('');
+    await page.goto(await readLink());
+    const cols = page.locator('.nk-cols-1_1_1 > .nk-col');
+    await expect(cols).toHaveCount(3);
+    const a = await cols.nth(0).boundingBox();
+    const b = await cols.nth(1).boundingBox();
+    expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+    expect(b.x).toBeGreaterThan(a.x + a.width - 1);
+    await expect(page.getByRole('link', { name: 'E2E Col Button' })).toHaveAttribute('href', '#nk-order');
+    await page.setViewportSize({ width: 375, height: 800 });
+    const c = await cols.nth(0).boundingBox();
+    const d = await cols.nth(1).boundingBox();
+    expect(d.y).toBeGreaterThan(c.y + c.height - 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
 

@@ -347,6 +347,10 @@ final class Renderer {
             'shared' => self::shared($props, $payload, $preview),
             'table' => self::table($props, $preview),
             'text' => self::rich_text($props, $preview),
+            'columns' => self::columns($props, $preview),
+            'shortcode' => ($props['code'] ?? '') !== ''
+                ? '<section class="nk-section nk-shortcode-section">' . self::run_shortcode((string) $props['code']) . '</section>'
+                : '',
             'html' => ($props['html'] ?? '') !== ''
                 ? '<section class="nk-section nk-html"><div class="nk-html-inner">' . Sanitizer::clean_html((string) $props['html']) . '</div></section>'
                 : '',
@@ -1330,6 +1334,51 @@ final class Renderer {
     /**
      * Formatted text (already reduced to safe tags when saved; checked again here).
      */
+    /**
+     * One row of columns. On phones they stack (the last first when asked);
+     * from 768px they sit side by side in the chosen widths.
+     */
+    private static function columns(array $props, bool $preview): string {
+        $cols = '';
+        foreach ((array) ($props['columns'] ?? []) as $column) {
+            $inner = '';
+            foreach ((array) ($column['blocks'] ?? []) as $block) {
+                $inner .= self::column_block((array) $block);
+            }
+            $cols .= '<div class="nk-col">' . $inner . '</div>';
+        }
+        $layout = str_replace('-', '_', (string) ($props['layout'] ?? '1-1'));
+        return '<section class="nk-section nk-columns' . (!empty($props['mobileReverse']) ? ' nk-cols-reverse' : '') . (($props['align'] ?? '') === 'center' ? ' nk-cols-center' : '') . '">'
+            . (($props['title'] ?? '') !== '' ? self::editable('h2', 'title', (string) $props['title'], '', $preview) : '')
+            . '<div class="nk-cols nk-cols-' . esc_attr($layout) . '">' . $cols . '</div>'
+            . '</section>';
+    }
+
+    private static function column_block(array $block): string {
+        return match ((string) ($block['type'] ?? '')) {
+            'text' => '<div class="nk-col-text">' . Sanitizer::rich((string) ($block['body'] ?? '')) . '</div>',
+            'image' => ($block['url'] ?? '') !== '' ? '<div class="nk-col-image">' . self::image((string) $block['url'], (string) ($block['alt'] ?? ''), false) . '</div>' : '',
+            'button' => ($block['label'] ?? '') !== ''
+                ? '<a class="nk-btn nk-col-btn" href="' . esc_url((string) ($block['link'] ?? '#nk-order')) . '">' . esc_html((string) $block['label']) . '</a>'
+                : '',
+            'html' => '<div class="nk-col-html">' . Sanitizer::clean_html((string) ($block['html'] ?? '')) . '</div>',
+            'shortcode' => self::run_shortcode((string) ($block['code'] ?? '')),
+            default => '',
+        };
+    }
+
+    /**
+     * Another plugin's shortcode, run as on any WordPress page. Its output is that
+     * plugin's own HTML; scripts it needs load on the live page.
+     */
+    private static function run_shortcode(string $code): string {
+        $code = Sanitizer::shortcode($code);
+        if ($code === '') {
+            return '';
+        }
+        return '<div class="nk-shortcode">' . do_shortcode($code) . '</div>';
+    }
+
     private static function rich_text(array $props, bool $preview): string {
         $body = Sanitizer::rich((string) ($props['body'] ?? ''));
         if ($body === '' && ($props['title'] ?? '') === '' && !$preview) {

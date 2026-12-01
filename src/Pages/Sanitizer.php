@@ -316,6 +316,10 @@ final class Sanitizer {
                 'label' => self::short($props['label'] ?? '', 40),
                 'message' => self::long($props['message'] ?? '', 200),
             ],
+            // One row of 1 to 4 columns, each a short list of blocks.
+            'columns' => self::columns($props),
+            // Another plugin's shortcode, run on the page.
+            'shortcode' => ['code' => self::shortcode($props['code'] ?? '')],
             'html' => [
                 'html' => self::html($props['html'] ?? '', $stored),
                 // This block's own CSS and JavaScript.
@@ -669,6 +673,74 @@ final class Sanitizer {
     /**
      * Formatted text, kept to a few safe tags. Links get rel="noopener".
      */
+    /** Column layouts and how many columns each has; widths are in the page CSS. */
+    public const COLUMN_LAYOUTS = ['1' => 1, '1-1' => 2, '2-1' => 2, '1-2' => 2, '1-1-1' => 3, '1-1-1-1' => 4];
+    public const COLUMN_BLOCKS = 6;
+
+    /**
+     * @return array{title:string,layout:string,mobileReverse:bool,align:string,columns:list<array{blocks:list<array<string, mixed>>}>}
+     */
+    private static function columns(array $props): array {
+        $layout = (string) ($props['layout'] ?? '1-1');
+        $layout = isset(self::COLUMN_LAYOUTS[$layout]) ? $layout : '1-1';
+        $raw = array_values((array) ($props['columns'] ?? []));
+        $columns = [];
+        for ($i = 0; $i < self::COLUMN_LAYOUTS[$layout]; $i++) {
+            $blocks = [];
+            $column = is_array($raw[$i] ?? null) ? $raw[$i] : [];
+            foreach (array_slice((array) ($column['blocks'] ?? []), 0, self::COLUMN_BLOCKS) as $block) {
+                $clean = self::column_block($block);
+                if ($clean !== null) {
+                    $blocks[] = $clean;
+                }
+            }
+            $columns[] = ['blocks' => $blocks];
+        }
+        return [
+            'title' => self::short($props['title'] ?? ''),
+            'layout' => $layout,
+            // On phones, the last column first (a picture above its text, say).
+            'mobileReverse' => !empty($props['mobileReverse']),
+            'align' => ($props['align'] ?? '') === 'center' ? 'center' : 'top',
+            'columns' => $columns,
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function column_block($block): ?array {
+        if (!is_array($block)) {
+            return null;
+        }
+        return match ((string) ($block['type'] ?? '')) {
+            'text' => ['type' => 'text', 'body' => self::rich($block['body'] ?? '')],
+            'image' => ['type' => 'image', 'url' => self::url($block['url'] ?? ''), 'alt' => self::short($block['alt'] ?? '', 120)],
+            'button' => ['type' => 'button', 'label' => self::short($block['label'] ?? '', 40), 'link' => self::link($block['link'] ?? '')],
+            'html' => ['type' => 'html', 'html' => self::html($block['html'] ?? '')],
+            'shortcode' => ['type' => 'shortcode', 'code' => self::shortcode($block['code'] ?? '')],
+            default => null,
+        };
+    }
+
+    /** A button goes to the order form, another part of the page (#name), or a web address. */
+    private static function link($value): string {
+        $link = trim((string) $value);
+        if ($link === '') {
+            return '#nk-order';
+        }
+        if (preg_match('/^#[A-Za-z][\w-]*$/', $link)) {
+            return $link;
+        }
+        $url = self::url($link);
+        return $url !== '' ? $url : '#nk-order';
+    }
+
+    /** One or more shortcodes as typed: text only, starting with "[". */
+    public static function shortcode($value): string {
+        $code = trim(wp_strip_all_tags((string) $value));
+        $code = noksha_clip($code, 1000);
+        return str_starts_with($code, '[') ? $code : '';
+    }
+
     public static function rich($value): string {
         $allowed = [
             'p' => [], 'br' => [], 'strong' => [], 'b' => [], 'em' => [], 'i' => [], 'u' => [],

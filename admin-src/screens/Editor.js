@@ -23,7 +23,7 @@ const TYPE_GROUPS = [
   { key: 'attention', types: ['hero', 'countdown', 'whatsapp'] },
   { key: 'trust', types: ['benefits', 'reviews', 'guarantee', 'faq', 'compare', 'table', 'text'] },
   { key: 'product', types: ['product', 'bundles', 'gallery', 'video', 'steps', 'order_form'] },
-  { key: 'advanced', types: ['html'] },
+  { key: 'advanced', types: ['columns', 'shortcode', 'html'] },
 ];
 
 /** Tiny CSS wireframe so sellers can see what a section looks like before adding it. */
@@ -118,6 +118,17 @@ function blankSection(type, t) {
     faq: { title: t('section.faq'), items: [{ q: '', a: '' }] },
     guarantee: { title: t('section.guarantee'), text: '' },
     html: { html: '', css: '', js: '' },
+    columns: {
+      title: '',
+      layout: '1-1',
+      mobileReverse: false,
+      align: 'top',
+      columns: [
+        { blocks: [{ type: 'text', body: '<p>' + t('columns.sampleText') + '</p>' }] },
+        { blocks: [{ type: 'image', url: '', alt: '' }] },
+      ],
+    },
+    shortcode: { code: '' },
     order_form: { title: t('section.order_form'), buttonLabel: t('editor.orderNow') },
     gallery: { title: t('section.gallery'), images: [] },
     video: { title: t('section.video'), url: '', caption: '' },
@@ -1597,6 +1608,126 @@ function TableFields({ t, props, onChange }) {
  * Formatted text: bold, italic, lists, links and a small heading. The page keeps
  * only these (the server removes anything else).
  */
+/** Column layouts: key, how many columns, and the widths drawn on the picker. */
+const COLUMN_LAYOUTS = [
+  ['1-1', [1, 1]],
+  ['1-1-1', [1, 1, 1]],
+  ['1-1-1-1', [1, 1, 1, 1]],
+  ['2-1', [2, 1]],
+  ['1-2', [1, 2]],
+  ['1', [1]],
+];
+const COLUMN_BLOCK_TYPES = ['text', 'image', 'button', 'html', 'shortcode'];
+const COLUMN_BLOCKS = 6;
+
+function blankBlock(type) {
+  return {
+    text: { type, body: '' },
+    image: { type, url: '', alt: '' },
+    button: { type, label: '', link: '#nk-order' },
+    html: { type, html: '' },
+    shortcode: { type, code: '' },
+  }[type];
+}
+
+/**
+ * One row of columns. Each column holds up to six blocks: text, a picture, a
+ * button, HTML or a shortcode. On phones the columns stack.
+ */
+function ColumnsFields({ t, props, onChange }) {
+  const layout = COLUMN_LAYOUTS.some(([key]) => key === props.layout) ? props.layout : '1-1';
+  const widths = COLUMN_LAYOUTS.find(([key]) => key === layout)[1];
+  const all = Array.isArray(props.columns) ? props.columns : [];
+  // Columns past the layout are kept until saved, so switching back restores them.
+  const columns = widths.map((_, i) => all[i] || { blocks: [] });
+  function setColumn(index, blocks) {
+    const next = widths.map((_, i) => all[i] || { blocks: [] });
+    next[index] = { blocks };
+    onChange({ columns: next.concat(all.slice(widths.length)) });
+  }
+  return (
+    <>
+      <TextField label={t('columns.title')} value={props.title || ''} onChange={(title) => onChange({ title })} />
+      <div className="nk-ed-field">
+        <span className="nk-ed-label">{t('columns.layout')}</span>
+        <div className="nk-layout-pick" role="radiogroup" aria-label={t('columns.layout')}>
+          {COLUMN_LAYOUTS.map(([key, parts]) => (
+            <button key={key} type="button" role="radio" aria-checked={layout === key} aria-label={t('columns.layout.' + key)} title={t('columns.layout.' + key)} className={layout === key ? 'is-active' : ''} onClick={() => onChange({ layout: key })}>
+              {parts.map((part, i) => <i key={i} style={{ flexGrow: part }} />)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Switch checked={Boolean(props.mobileReverse)} label={t('columns.mobileReverse')} onChange={(mobileReverse) => onChange({ mobileReverse })} />
+      <span className="nk-ed-label">{t('columns.align')}</span>
+      <Choice label={t('columns.align')} value={props.align === 'center' ? 'center' : 'top'} onChange={(align) => onChange({ align })} options={[
+        ['top', t('columns.alignTop')],
+        ['center', t('columns.alignCenter')],
+      ]} />
+      {columns.map((column, ci) => (
+        <ColumnBlocks key={ci} t={t} number={ci + 1} blocks={Array.isArray(column.blocks) ? column.blocks : []} onChange={(blocks) => setColumn(ci, blocks)} />
+      ))}
+    </>
+  );
+}
+
+function ColumnBlocks({ t, number, blocks, onChange }) {
+  const set = (index, partial) => onChange(blocks.map((block, i) => (i === index ? { ...block, ...partial } : block)));
+  const move = (index, direction) => {
+    const next = blocks.slice();
+    next.splice(index + direction, 0, next.splice(index, 1)[0]);
+    onChange(next);
+  };
+  return (
+    <div className="nk-col-edit">
+      <h4>{t('columns.column').replace('{n}', String(number))}</h4>
+      {blocks.length === 0 ? <p className="nk-muted">{t('columns.empty')}</p> : null}
+      {blocks.map((block, index) => (
+        <div className="nk-block-edit" key={index}>
+          <div className="nk-block-edit-head">
+            <strong>{t('columns.block.' + block.type)}</strong>
+            <span className="nk-row-tools">
+              <IconButton icon="up" label={t('checkout.moveUp')} disabled={index === 0} onClick={() => move(index, -1)} />
+              <IconButton icon="down" label={t('checkout.moveDown')} disabled={index === blocks.length - 1} onClick={() => move(index, 1)} />
+              <IconButton icon="trash" label={t('columns.remove')} onClick={() => onChange(blocks.filter((_, i) => i !== index))} />
+            </span>
+          </div>
+          {block.type === 'text' ? <RichTextField t={t} value={block.body || ''} onChange={(body) => set(index, { body })} /> : null}
+          {block.type === 'image' ? (
+            <>
+              <ImageField t={t} label={t('columns.block.image')} value={block.url} onChange={(url) => set(index, { url })} />
+              <TextField label={t('columns.alt')} help={t('columns.altHelp')} value={block.alt || ''} maxLength={120} onChange={(alt) => set(index, { alt })} />
+            </>
+          ) : null}
+          {block.type === 'button' ? (
+            <>
+              <TextField label={t('columns.buttonLabel')} value={block.label || ''} maxLength={40} onChange={(label) => set(index, { label })} />
+              <TextField label={t('columns.buttonLink')} help={t('columns.buttonLinkHelp')} value={block.link || '#nk-order'} maxLength={300} onChange={(link) => set(index, { link })} />
+            </>
+          ) : null}
+          {block.type === 'html' ? (
+            <Field label={t('prop.html')} help={t('help.htmlSafe')}>
+              <textarea className="nk-code" rows="6" spellCheck="false" dir="ltr" value={block.html || ''} maxLength={HTML_LIMIT} onChange={(event) => set(index, { html: event.target.value })} />
+            </Field>
+          ) : null}
+          {block.type === 'shortcode' ? (
+            <TextField label={t('columns.shortcode')} help={t('columns.shortcodeHelp')} placeholder={'[contact-form-7 id="12"]'} value={block.code || ''} maxLength={1000} onChange={(code) => set(index, { code })} />
+          ) : null}
+        </div>
+      ))}
+      {blocks.length < COLUMN_BLOCKS ? (
+        <label className="nk-field nk-add-block">
+          <span>{t('columns.add')}</span>
+          <select value="" onChange={(event) => { if (event.target.value) onChange(blocks.concat(blankBlock(event.target.value))); }}>
+            <option value="">{t('columns.addPick')}</option>
+            {COLUMN_BLOCK_TYPES.map((type) => <option key={type} value={type}>{t('columns.block.' + type)}</option>)}
+          </select>
+        </label>
+      ) : null}
+    </div>
+  );
+}
+
 function RichTextField({ t, value, onChange }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -1830,6 +1961,10 @@ function SectionFields({ t, section, onChange, onOpen, offer }) {
           <TextField label={t('prop.title')} value={props.title} onChange={(title) => onChange({ title })} />
           <RichTextField t={t} value={props.body || ''} onChange={(body) => onChange({ body })} />
         </>
+      ) : null}
+      {type === 'columns' ? <ColumnsFields t={t} props={props} onChange={onChange} /> : null}
+      {type === 'shortcode' ? (
+        <TextField label={t('columns.shortcode')} help={t('columns.shortcodeHelp')} placeholder={'[contact-form-7 id="12"]'} value={props.code || ''} maxLength={1000} onChange={(code) => onChange({ code })} />
       ) : null}
       {type === 'bundles' ? (
         <>

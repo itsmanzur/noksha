@@ -52,6 +52,8 @@ export const SECTION_ICONS = {
   shared: 'link',
   table: 'columns',
   text: 'list',
+  columns: 'columns',
+  shortcode: 'code',
 };
 
 export function Icon({ name, size = 18 }) {
@@ -76,6 +78,13 @@ export function summaryOf(section, t) {
     ? String(props.html || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
     : String(props.title || props.eyebrow || props.text || props.label || props.number || props.name || '').trim();
   if (!text) {
+    // A row of columns without a heading is named by its layout; a shortcode by its code.
+    if (section.type === 'columns') {
+      return t('columns.layout.' + (props.layout || '1-1'));
+    }
+    if (section.type === 'shortcode' && props.code) {
+      return String(props.code).slice(0, 44);
+    }
     return section.type === 'whatsapp' ? t('editor.waSiteNumber') : t('editor.untitled');
   }
   return text.length > 44 ? text.slice(0, 42) + '…' : text;

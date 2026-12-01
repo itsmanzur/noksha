@@ -1824,6 +1824,47 @@ if (Noksha\Catalog\WcProduct::active()) {
     wp_delete_post($pp_page, true);
     wp_delete_post($pp_wc, true);
 
+    // ---- Columns and shortcodes ----
+    $col_clean = Noksha\Pages\Sanitizer::section(['id' => 's_cols0001', 'type' => 'columns', 'props' => [
+        'layout' => '1-1-1',
+        'columns' => [
+            ['blocks' => [
+                ['type' => 'text', 'body' => '<p>Hi <script>x()</script><strong>there</strong></p>'],
+                ['type' => 'button', 'label' => 'Bad', 'link' => 'javascript:alert(1)'],
+                ['type' => 'button', 'label' => 'Reviews', 'link' => '#reviews'],
+                ['type' => 'nonsense'],
+            ]],
+            ['blocks' => array_fill(0, 9, ['type' => 'shortcode', 'code' => '<b>[nk_smoke_col]</b>'])],
+            ['blocks' => [['type' => 'html', 'html' => '<div onclick="x()">ok</div><script>y()</script>'], ['type' => 'shortcode', 'code' => 'hello']]],
+            ['blocks' => [['type' => 'text', 'body' => 'fourth']]],
+        ],
+    ]]);
+    $col_c = $col_clean['props']['columns'];
+    check(count($col_c) === 3 && Noksha\Pages\Sanitizer::section(['type' => 'columns', 'props' => ['layout' => '9-9']])['props']['layout'] === '1-1', 'three columns for a three-column layout; an unknown layout becomes two');
+    check(count($col_c[0]['blocks']) === 3 && !str_contains($col_c[0]['blocks'][0]['body'], 'script') && $col_c[0]['blocks'][1]['link'] === '#nk-order' && $col_c[0]['blocks'][2]['link'] === '#reviews', 'unknown blocks and scripts are dropped; a javascript: link goes to the order form instead');
+    check(count($col_c[1]['blocks']) === 6 && $col_c[1]['blocks'][0]['code'] === '[nk_smoke_col]', 'at most six blocks a column; a shortcode keeps only its text');
+    check(!str_contains($col_c[2]['blocks'][0]['html'], 'onclick') && !str_contains($col_c[2]['blocks'][0]['html'], 'script') && $col_c[2]['blocks'][1]['code'] === '', 'HTML is cleaned as in an HTML section; text that is not a shortcode is dropped');
+
+    add_shortcode('nk_smoke_col', static fn() => '<em class="nk-smoke-short">shortcode ran</em>');
+    $col_page = Pages::create('blank', 'en', 'Smoke columns');
+    $col_sections = Pages::payload($col_page)['sections'];
+    $col_sections[] = ['id' => 's_cols0002', 'type' => 'columns', 'props' => [
+        'title' => 'Side by side', 'layout' => '2-1', 'mobileReverse' => true, 'align' => 'center',
+        'columns' => [
+            ['blocks' => [['type' => 'text', 'body' => '<p>Left text</p>'], ['type' => 'button', 'label' => 'Order', 'link' => '#nk-order']]],
+            ['blocks' => [['type' => 'shortcode', 'code' => '[nk_smoke_col]'], ['type' => 'image', 'url' => 'https://example.com/a.jpg', 'alt' => 'A jar']]],
+        ],
+    ]];
+    $col_sections[] = ['id' => 's_short001', 'type' => 'shortcode', 'props' => ['code' => '[noksha_track_order lang="en"]']];
+    Pages::update($col_page, ['status' => 'publish', 'sections' => $col_sections]);
+    Pages::forget_cached($col_page);
+    $col_html = Renderer::article_for_post($col_page);
+    check(str_contains($col_html, 'nk-columns nk-cols-reverse nk-cols-center') && str_contains($col_html, 'nk-cols nk-cols-2_1') && substr_count($col_html, 'class="nk-col"') === 2, 'the row draws its columns with the chosen widths, order and alignment');
+    check(str_contains($col_html, '<em class="nk-smoke-short">shortcode ran</em>') && str_contains($col_html, 'href="#nk-order">Order</a>') && str_contains($col_html, 'alt="A jar"'), 'a shortcode in a column runs; the button and the picture are there');
+    check(str_contains($col_html, 'nk-shortcode-section') && str_contains($col_html, 'Track your order'), 'a Shortcode section runs a real shortcode (the tracking form)');
+    remove_shortcode('nk_smoke_col');
+    wp_delete_post($col_page, true);
+
     // ---- Home checklist and the admin language ----
     $board_before = get_option('noksha_onboarding', []);
     $board = Options::update_onboarding(['shared' => false]);

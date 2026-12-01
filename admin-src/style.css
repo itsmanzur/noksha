@@ -2838,3 +2838,73 @@ a.nk-btn-ghost {
   border-radius: 8px;
   background: var(--nk-brand-subtle, #ecfdf5);
 }
+
+/* Columns section in the editor */
+.nk-layout-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.nk-layout-pick button {
+  display: flex;
+  gap: 3px;
+  height: 34px;
+  padding: 5px;
+  border: 1px solid var(--noksha-color-border, #dcdcde);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+.nk-layout-pick button i {
+  flex-basis: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--noksha-color-muted, #646970) 35%, transparent);
+}
+.nk-layout-pick button.is-active {
+  border-color: var(--noksha-color-brand, #0f766e);
+  box-shadow: 0 0 0 1px var(--noksha-color-brand, #0f766e);
+}
+.nk-layout-pick button.is-active i {
+  background: var(--noksha-color-brand, #0f766e);
+}
+.nk-col-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px dashed var(--noksha-color-border, #dcdcde);
+  border-radius: 8px;
+}
+.nk-col-edit h4 {
+  margin: 0;
+}
+.nk-block-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--noksha-color-border, #dcdcde);
+  border-radius: 6px;
+  background: #fff;
+}
+.nk-block-edit-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.nk-thumb-columns {
+  flex-direction: row;
+  align-items: stretch;
+}
+.nk-thumb-columns i {
+  flex: 1;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--noksha-color-muted) 35%, transparent);
+}
+.nk-thumb-shortcode i {
+  height: 6px;
+  width: 60%;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--noksha-color-muted) 40%, transparent);
+}
