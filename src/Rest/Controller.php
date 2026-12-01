@@ -206,6 +206,14 @@ final class Controller {
             'methods' => 'POST',
             'callback' => [$this, 'coupon'],
         ] + $public);
+        register_rest_route('noksha/v1', '/reviews', [
+            'methods' => 'GET',
+            'callback' => [$this, 'list_reviews'],
+        ] + $admin);
+        register_rest_route('noksha/v1', '/reviews/(?P<id>\d+)', [
+            'methods' => 'POST',
+            'callback' => [$this, 'review_action'],
+        ] + $admin);
         register_rest_route('noksha/v1', '/upsell', [
             'methods' => 'POST',
             'callback' => [$this, 'upsell'],
@@ -1118,6 +1126,22 @@ final class Controller {
             'totalText' => $total,
             'message' => sprintf(\Noksha\I18n\Catalog::line($lang, 'upsell_added'), $total),
         ];
+    }
+
+    public function list_reviews(\WP_REST_Request $request): array {
+        $status = $request->get_param('status') === 'approved' ? 'approved' : 'waiting';
+        return [
+            'reviews' => \Noksha\Reviews\Reviews::all($status),
+            'askOn' => \Noksha\Reviews\Reviews::enabled(),
+        ];
+    }
+
+    public function review_action(\WP_REST_Request $request) {
+        $action = sanitize_key((string) $request->get_param('action'));
+        if (!in_array($action, ['approve', 'hold', 'delete', 'show'], true)) {
+            return new \WP_Error('noksha_bad_action', 'Unknown action.', ['status' => 400]);
+        }
+        return \Noksha\Reviews\Reviews::act((int) $request['id'], $action);
     }
 
     public function upsell_stats(\WP_REST_Request $request): array {

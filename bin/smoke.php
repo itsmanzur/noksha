@@ -1865,6 +1865,100 @@ if (Noksha\Catalog\WcProduct::active()) {
     remove_shortcode('nk_smoke_col');
     wp_delete_post($col_page, true);
 
+    // ---- Reviews after delivery ----
+    $rv = Noksha\Reviews\Reviews::class;
+    $rv_store_page = Pages::create('single', 'en', 'Smoke review store');
+    $rv_offer = Pages::payload($rv_store_page)['offer'];
+    $rv_offer['source'] = 'woocommerce';
+    $rv_offer['productId'] = $mp_a;
+    $rv_checkout = Pages::payload($rv_store_page)['checkout'];
+    $rv_checkout['payments'] = ['cod'];
+    Pages::update($rv_store_page, ['status' => 'publish', 'offer' => $rv_offer, 'checkout' => $rv_checkout]);
+    $rv_own_page = Pages::create('blank', 'en', 'Smoke review own');
+    Pages::update($rv_own_page, ['status' => 'publish', 'checkout' => $rv_checkout]);
+    $rv_place = static function (int $page) use ($checkout) {
+        $r = $checkout->place([
+            'nonce' => PublicNonce::create(), 'page_id' => $page, 'name' => 'Rina Akter', 'phone' => '0171293' . wp_rand(1000, 9999),
+            'division_id' => '6', 'district_id' => '47', 'upazila_id' => 'thana-dhanmondi', 'address' => 'Road 8',
+            'payment_method' => 'cod', 'session_id' => 'smokereview' . wp_rand(100, 999),
+        ]);
+        return is_array($r) ? Orders::find_by_number($r['orderNumber']) : null;
+    };
+    $rv_deliver = static function (array $order): array {
+        foreach (['confirmed', 'shipped', 'delivered'] as $step) {
+            Orders::update((int) $order['id'], ['status' => $step]);
+        }
+        return Orders::find((int) $order['id']);
+    };
+    $rv_order = $rv_place($rv_store_page);
+    check($rv::link($rv_order) === '' && str_contains($rv::page($rv_order, 'x'), 'once the parcel reaches you'), 'before delivery there is no link, and the page says to wait');
+    $rv_order = $rv_deliver($rv_order);
+    check($rv_order['delivered_at'] !== null && str_contains($rv::link($rv_order), 'nkrv=' . $rv_order['order_number'] . '.'), 'delivery is timed, and the order gets its review link');
+    check($rv::order_for($rv_order['order_number'] . '.0000000000') === null, 'a wrong key finds nothing');
+    $rv_page_html = $rv::page($rv_order, 'x');
+    check(str_contains($rv_page_html, 'name="nk_rating"') && str_contains($rv_page_html, 'value="Rina"') && str_contains($rv_page_html, 'enctype="multipart/form-data"'), 'the page asks for stars, words, a name (first name filled in) and a photo');
+    $rv_post = ['nk_token' => PublicNonce::create(), 'nk_rating' => 4, 'nk_text' => 'Arrived in two days. <b>Good</b>', 'nk_name' => 'Rina'];
+    check(is_wp_error($rv::submit($rv_order, ['nk_token' => 'bad'] + $rv_post)) && is_wp_error($rv::submit($rv_order, ['nk_rating' => 0] + $rv_post)), 'a bad token or no stars is refused');
+    $rv_id = $rv::submit($rv_order, $rv_post);
+    $rv_comment = is_int($rv_id) ? get_comment($rv_id) : null;
+    check($rv_comment && (int) $rv_comment->comment_post_ID === $mp_a && $rv_comment->comment_type === 'review' && (string) $rv_comment->comment_approved === '0', 'a store product\'s review is a WooCommerce product review, waiting for approval');
+    check($rv_comment && (int) get_comment_meta($rv_id, 'rating', true) === 4 && wc_review_is_from_verified_owner($rv_id) && !str_contains($rv_comment->comment_content, '<b>'), 'with its stars, from a verified buyer, without tags');
+    check(is_wp_error($rv::submit($rv_order, ['nk_token' => PublicNonce::create()] + $rv_post)) && str_contains($rv::page($rv_order, 'x'), 'We have your review'), 'one review per order; the link then says thanks');
+
+    $rv_own = $rv_deliver($rv_place($rv_own_page));
+    $rv_own_id = $rv::submit($rv_own, ['nk_token' => PublicNonce::create(), 'nk_rating' => 5, 'nk_text' => 'Lovely', 'nk_name' => '']);
+    check(is_int($rv_own_id) && (int) get_comment($rv_own_id)->comment_post_ID === $rv_own_page && get_comment($rv_own_id)->comment_author === 'Rina', 'a written product\'s review stays with the page, under the buyer\'s first name');
+    $rv_waiting = array_column($rv::all('waiting'), null, 'id');
+    check(isset($rv_waiting[$rv_id], $rv_waiting[$rv_own_id]) && $rv_waiting[$rv_id]['store'] === true && $rv_waiting[$rv_id]['orderNumber'] === $rv_order['order_number'], 'the Reviews screen lists both, with the order');
+    $rv_shown = $rv::act($rv_own_id, 'show');
+    Pages::forget_cached($rv_own_page);
+    $rv_sections = Pages::document($rv_own_page)['sections'];
+    $rv_types = array_column($rv_sections, 'type');
+    $rv_section = $rv_sections[array_search('reviews', $rv_types, true)] ?? null;
+    check(is_array($rv_shown) && $rv_shown['approved'] && $rv_shown['onPage'], '"Show on the page" approves it');
+    check($rv_section && $rv_section['props']['items'][0]['text'] === 'Lovely' && $rv_section['props']['items'][0]['verified'] === true && (array_search('order_form', $rv_types, true) === false || array_search('reviews', $rv_types, true) < array_search('order_form', $rv_types, true)), 'and adds it, marked verified, to a new Reviews section (above any order form)');
+    check(is_array($rv::act($rv_id, 'approve')) && (string) get_comment($rv_id)->comment_approved === '1' && is_array($rv::act($rv_id, 'hold')), 'approve and hide again');
+    check($rv::act($rv_id, 'delete') === [] && get_comment($rv_id) === null, 'delete removes it');
+
+    // The SMS a while after delivery. No SMS leaves this test.
+    $rv_sent = [];
+    add_filter('pre_http_request', $rv_catch = static function ($pre, $args, $url) use (&$rv_sent) {
+        if (str_contains((string) $url, 'bulksmsbd.net')) {
+            $rv_sent[] = $args['body'];
+            return ['headers' => [], 'body' => '{}', 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => []];
+        }
+        return $pre;
+    }, 10, 3);
+    add_filter('option_noksha_settings', $rv_on = static function ($value) {
+        $value['sms']['enabled'] = true;
+        $value['sms']['events']['review']['enabled'] = true;
+        $value['sms']['review_delay'] = 2;
+        return $value;
+    });
+    add_filter('option_noksha_secrets', $rv_key = static function ($value) {
+        $value['sms_api_key'] = 'smoke-key';
+        return $value;
+    });
+    $rv_due = $rv_deliver($rv_place($rv_own_page));
+    $rv_fresh = $rv_deliver($rv_place($rv_own_page));
+    global $wpdb;
+    $wpdb->update(Orders::table(), ['delivered_at' => wp_date('Y-m-d H:i:s', current_time('timestamp') - 3 * HOUR_IN_SECONDS)], ['id' => (int) $rv_due['id']]);
+    // Orders delivered by other tests on this site may be due too; only these two are looked at.
+    for ($rv_i = 0; $rv_i < 20 && Orders::find((int) $rv_due['id'])['review_asked_at'] === null; $rv_i++) {
+        $rv::run();
+    }
+    $rv_mine = array_values(array_filter($rv_sent, static fn($body) => str_contains($body['message'], 'nkrv=') && in_array($body['number'], [$rv_due['phone'], $rv_fresh['phone']], true)));
+    check(count($rv_mine) === 1 && $rv_mine[0]['number'] === $rv_due['phone'] && str_contains($rv_mine[0]['message'], 'nkrv=' . $rv_due['order_number']), 'the review SMS goes once the wait is over, with the link ' . wp_json_encode(array_column($rv_mine, 'number')));
+    check(Orders::find((int) $rv_fresh['id'])['review_asked_at'] === null, 'not before');
+    $rv::run();
+    check(count(array_filter($rv_sent, static fn($body) => $body['number'] === $rv_due['phone'] && str_contains($body['message'], 'nkrv='))) === 1, 'and never twice');
+    remove_filter('option_noksha_settings', $rv_on);
+    remove_filter('option_noksha_secrets', $rv_key);
+    remove_filter('pre_http_request', $rv_catch, 10);
+    wp_delete_comment($rv_own_id, true);
+    wp_delete_post($rv_store_page, true);
+    wp_delete_post($rv_own_page, true);
+
     // ---- Home checklist and the admin language ----
     $board_before = get_option('noksha_onboarding', []);
     $board = Options::update_onboarding(['shared' => false]);

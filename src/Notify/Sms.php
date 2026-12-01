@@ -11,10 +11,10 @@ use Noksha\Options;
 
 final class Sms {
     /** Order events that can send a customer message. */
-    public const EVENTS = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled', 'abandoned'];
+    public const EVENTS = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled', 'abandoned', 'review'];
 
     /** Off until the store turns them on. */
-    public const OFF_BY_DEFAULT = ['cancelled', 'abandoned'];
+    public const OFF_BY_DEFAULT = ['cancelled', 'abandoned', 'review'];
 
     public const COURIERS = ['steadfast' => 'Steadfast', 'pathao' => 'Pathao', 'redx' => 'RedX'];
 
@@ -59,6 +59,11 @@ final class Sms {
             'abandoned' => [
                 'en' => 'You did not finish your order for {product}. Order here: {page} — {store}',
                 'bn' => 'আপনার {product} অর্ডারটি শেষ হয়নি। এখানে অর্ডার করুন: {page} — {store}',
+            ],
+            // A while after delivery: one request for a review.
+            'review' => [
+                'en' => 'How was your order {order}? Tell us here: {review} — {store}',
+                'bn' => 'আপনার অর্ডার {order} কেমন লাগল? এখানে জানান: {review} — {store}',
             ],
         ];
     }
@@ -187,6 +192,7 @@ final class Sms {
             '{track_page}' => \Noksha\Front\TrackOrder::url($lang),
             '{product}' => (string) ($order['product_name'] ?? ''),
             '{page}' => (string) ($order['page_link'] ?? ''),
+            '{review}' => isset($order['order_number'], $order['status']) ? \Noksha\Reviews\Reviews::link($order) : '',
         ];
     }
 

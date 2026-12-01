@@ -4,6 +4,7 @@ import {
   FileText,
   ShoppingBag,
   Users,
+  Star,
   BarChart3,
   CreditCard,
   Palette,
@@ -27,6 +28,7 @@ import { Pages } from './screens/Pages';
 import { Editor } from './screens/Editor';
 import { Orders } from './screens/Orders';
 import { Leads } from './screens/Leads';
+import { Reviews } from './screens/Reviews';
 import { Analytics } from './screens/Analytics';
 import { Payments } from './screens/Payments';
 import { Brand } from './screens/Brand';
@@ -44,6 +46,7 @@ const NAV_GROUPS = [
       { id: 'pages', icon: FileText },
       { id: 'orders', icon: ShoppingBag, badge: 'needsCall' },
       { id: 'leads', icon: Users, badge: 'leadsToday' },
+      { id: 'reviews', icon: Star },
     ],
   },
   {
@@ -335,6 +338,7 @@ function ShellApp() {
   else if (section === 'pages') screen = <Pages t={t} go={go} locale={locale} />;
   else if (section === 'orders') screen = <Orders t={t} go={go} orderId={route.id} locale={locale} />;
   else if (section === 'leads') screen = <Leads t={t} locale={locale} />;
+  else if (section === 'reviews') screen = <Reviews t={t} locale={locale} go={go} />;
   else if (section === 'analytics') screen = <Analytics t={t} locale={locale} />;
   else if (section === 'payments') screen = <Payments t={t} onSandbox={setSandbox} locale={locale} />;
   else if (section === 'brand') screen = <Brand t={t} onPreview={setTokens} locale={locale} />;

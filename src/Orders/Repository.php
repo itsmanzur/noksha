@@ -131,6 +131,10 @@ final class Repository {
             }
             return false;
         }
+        // When the parcel arrived: the review request waits from here.
+        if ($new_status === 'delivered' && $old_status !== 'delivered') {
+            $fields['delivered_at'] = current_time('mysql');
+        }
         if ($new_status === 'no_answer') {
             $fields['call_attempts'] = (int) ($old['call_attempts'] ?? 0) + 1;
             $fields['last_call_at'] = current_time('mysql');

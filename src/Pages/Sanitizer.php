@@ -1042,6 +1042,8 @@ final class Sanitizer {
                 'text' => $text,
                 'rating' => max(1, min(5, $rating)),
                 'verified' => !empty($item['verified']),
+                // A buyer's photo, when the review came with one.
+                'imageUrl' => self::url($item['imageUrl'] ?? ''),
             ];
             if (count($clean) >= 8) {
                 break;

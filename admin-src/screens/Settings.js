@@ -14,7 +14,7 @@ import {
   Toggle,
 } from '../ui';
 
-const SMS_EVENTS = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled', 'abandoned'];
+const SMS_EVENTS = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled', 'abandoned', 'review'];
 
 const TABS = [
   { id: 'general', labelKey: 'settings.tabGeneral' },
@@ -317,7 +317,7 @@ export function Settings({ t, locale }) {
             <div key={event} style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--nk-border)' }}>
               <Toggle
                 label={t(`sms.event.${event}`)}
-                help={event === 'cancelled' ? t('sms.cancelledHelp') : (event === 'abandoned' ? t('sms.abandonedHelp') : undefined)}
+                help={event === 'cancelled' ? t('sms.cancelledHelp') : (event === 'abandoned' ? t('sms.abandonedHelp') : (event === 'review' ? t('sms.reviewHelp') : undefined))}
                 checked={Boolean(row.enabled)}
                 onChange={(v) => setRow({ enabled: v })}
               />
@@ -330,6 +330,17 @@ export function Settings({ t, locale }) {
                   <option value="30">{t('sms.delay30')}</option>
                   <option value="60">{t('sms.delay60')}</option>
                   <option value="180">{t('sms.delay180')}</option>
+                </Select>
+              ) : null}
+              {event === 'review' && row.enabled ? (
+                <Select
+                  label={t('sms.reminderDelay')}
+                  value={String(settings.sms?.review_delay || 24)}
+                  onChange={(e) => patch({ sms: { ...(settings.sms || {}), review_delay: Number(e.target.value) } })}
+                >
+                  <option value="2">{t('sms.review2')}</option>
+                  <option value="24">{t('sms.review24')}</option>
+                  <option value="72">{t('sms.review72')}</option>
                 </Select>
               ) : null}
               <Textarea

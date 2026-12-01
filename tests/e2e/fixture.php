@@ -276,8 +276,28 @@ $upsell_result = (new Noksha\Orders\Checkout())->place([
     'session_id' => 'e2eupsell01',
 ]);
 $upsell_order = is_array($upsell_result) ? Noksha\Orders\Repository::find_by_number($upsell_result['orderNumber']) : null;
+// The upsell order is delivered later on, for the review test.
 $upsell_url = $upsell_order ? add_query_arg(['nk_order' => $upsell_order['order_number'], 'nk_key' => Noksha\Pages\Renderer::order_key($upsell_order)], get_permalink($confirm_page_id)) : '';
 $confirm_url = $confirm_order ? Noksha\Front\BuyerConfirm::link($confirm_order) : '';
+
+// A delivered order and its review link (on the same written-product page).
+$review_result = (new Noksha\Orders\Checkout())->place([
+    'nonce' => Noksha\Support\PublicNonce::create(),
+    'page_id' => $confirm_page_id,
+    'name' => 'E2E Buyer',
+    'phone' => '01999000111',
+    'payment_method' => 'cod',
+    'qty' => 1,
+    'session_id' => 'e2ereview01',
+]);
+$review_url = '';
+if (is_array($review_result)) {
+    $review_order = Noksha\Orders\Repository::find_by_number($review_result['orderNumber']);
+    foreach (['confirmed', 'shipped', 'delivered'] as $step) {
+        Noksha\Orders\Repository::update((int) $review_order['id'], ['status' => $step]);
+    }
+    $review_url = Noksha\Reviews\Reviews::link(Noksha\Orders\Repository::find((int) $review_order['id']));
+}
 
 // An administrator to open the editor with.
 $login = 'nk_e2e';
@@ -323,6 +343,8 @@ file_put_contents($out, wp_json_encode([
     'advanceUrl' => get_permalink($advance_page_id),
     'confirmUrl' => $confirm_url,
     'upsellUrl' => $upsell_url,
+    'reviewUrl' => $review_url,
+    'confirmPageUrl' => get_permalink($confirm_page_id),
     'variations' => $variations,
     'addonId' => $addon_id,
     'user' => $login,

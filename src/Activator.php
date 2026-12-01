@@ -8,7 +8,7 @@
 namespace Noksha;
 
 final class Activator {
-    public const DB_VERSION = '15';
+    public const DB_VERSION = '16';
 
     /** @var array<string, int> Table suffix → minimum DB version that created it. */
     private const TABLE_SINCE = [
@@ -92,6 +92,7 @@ final class Activator {
     public static function deactivate(): void {
         flush_rewrite_rules(false);
         wp_clear_scheduled_hook(\Noksha\Leads\Reminders::HOOK);
+        wp_clear_scheduled_hook(\Noksha\Reviews\Reviews::HOOK);
     }
 
     public static function maybe_upgrade(): void {
@@ -171,7 +172,7 @@ final class Activator {
         if ($found !== $orders) {
             return false;
         }
-        foreach (['otp_verified', 'variant', 'cod_settled', 'call_attempts', 'cod_short', 'wc_order_id', 'discount', 'coupon', 'extra', 'advance', 'advance_method', 'upsell'] as $column) {
+        foreach (['otp_verified', 'variant', 'cod_settled', 'call_attempts', 'cod_short', 'wc_order_id', 'discount', 'coupon', 'extra', 'advance', 'advance_method', 'upsell', 'review_asked_at'] as $column) {
             if (!$wpdb->get_var("SHOW COLUMNS FROM {$orders} LIKE '{$column}'")) {
                 return false;
             }
@@ -230,6 +231,8 @@ final class Activator {
             'advance' => 'decimal(12,2) NOT NULL DEFAULT 0.00',
             'advance_method' => 'varchar(32) NOT NULL DEFAULT \'\'',
             'upsell' => 'varchar(16) NOT NULL DEFAULT \'\'',
+            'delivered_at' => 'datetime NULL',
+            'review_asked_at' => 'datetime NULL',
         ];
         foreach ($columns as $name => $definition) {
             $exists = $wpdb->get_var("SHOW COLUMNS FROM {$table} LIKE '{$name}'");
@@ -351,6 +354,8 @@ final class Activator {
             advance decimal(12,2) NOT NULL DEFAULT 0.00,
             advance_method varchar(32) NOT NULL DEFAULT '',
             upsell varchar(16) NOT NULL DEFAULT '',
+            delivered_at datetime NULL,
+            review_asked_at datetime NULL,
             extra longtext NULL,
             customer_note text NULL,
             session_id varchar(64) NOT NULL DEFAULT '',

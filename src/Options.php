@@ -56,7 +56,10 @@ final class Options {
                     'delivered' => ['enabled' => true, 'en' => '', 'bn' => ''],
                     'cancelled' => ['enabled' => false, 'en' => '', 'bn' => ''],
                     'abandoned' => ['enabled' => false, 'en' => '', 'bn' => ''],
+                    'review' => ['enabled' => false, 'en' => '', 'bn' => ''],
                 ],
+                // Hours after delivery before asking for a review.
+                'review_delay' => 24,
                 // Minutes after a visitor left before the reminder SMS.
                 'reminder_delay' => 60,
             ],
@@ -261,6 +264,9 @@ final class Options {
                     : 'risk',
                 'otp_ttl' => max(120, min(900, (int) ($sms['otp_ttl'] ?? $current['sms']['otp_ttl'] ?? 300))),
                 'confirm_link' => array_key_exists('confirm_link', $sms) ? !empty($sms['confirm_link']) : !empty($current['sms']['confirm_link']),
+                'review_delay' => in_array((int) ($sms['review_delay'] ?? $current['sms']['review_delay'] ?? 24), \Noksha\Reviews\Reviews::DELAYS, true)
+                    ? (int) ($sms['review_delay'] ?? $current['sms']['review_delay'] ?? 24)
+                    : 24,
                 'reminder_delay' => in_array((int) ($sms['reminder_delay'] ?? $current['sms']['reminder_delay'] ?? 60), \Noksha\Leads\Reminders::DELAYS, true)
                     ? (int) ($sms['reminder_delay'] ?? $current['sms']['reminder_delay'] ?? 60)
                     : 60,

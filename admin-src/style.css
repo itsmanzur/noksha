@@ -2908,3 +2908,51 @@ a.nk-btn-ghost {
   border-radius: 3px;
   background: color-mix(in srgb, var(--noksha-color-muted) 40%, transparent);
 }
+
+/* Reviews screen */
+.nk-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.nk-review-row {
+  display: flex;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--nk-border, #dcdcde);
+}
+.nk-review-list .nk-review-row img {
+  flex: 0 0 88px;
+  width: 88px;
+  height: 88px;
+  aspect-ratio: 1;
+  align-self: flex-start;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.nk-review-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.nk-review-body p {
+  margin: 0;
+}
+.nk-review-stars {
+  color: #f5a623;
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+.nk-review-stars span {
+  color: var(--nk-border, #dcdcde);
+}
+.nk-review-text {
+  overflow-wrap: anywhere;
+}
+.nk-review-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}

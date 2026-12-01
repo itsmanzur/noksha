@@ -39,5 +39,6 @@ final class Plugin {
         \Noksha\Front\BuyerConfirm::register();
         \Noksha\Front\TrackOrder::register();
         \Noksha\Leads\Reminders::register();
+        \Noksha\Reviews\Reviews::register();
     }
 }

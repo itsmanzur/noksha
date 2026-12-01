@@ -28,6 +28,48 @@ test.describe('the buyer confirms by the SMS link', () => {
   });
 });
 
+test.describe('reviews after delivery', () => {
+  test('the buyer reviews with a photo; the seller puts it on the page', async ({ page }, testInfo) => {
+    test.setTimeout(120000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    expect(fixture.reviewUrl, 'the fixture made a delivered order').toContain('nkrv=');
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(fixture.reviewUrl);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('How was');
+    await page.locator('label[for="nk-star-4"]').click();
+    await page.getByLabel('A few words (optional)').fill('E2E review: arrived fast and well packed.');
+    // A real photo: a tiny red PNG.
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQKADxdB/nMVzMlAAAAAElFTkSuQmCC', 'base64');
+    await page.getByLabel('A photo (optional)').setInputFiles({ name: 'jar.png', mimeType: 'image/png', buffer: png });
+    await page.screenshot({ path: testInfo.outputPath('review-form.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Send my review' }).click();
+    await expect(page.getByText('We have your review')).toBeVisible();
+
+    // The seller approves it and shows it on the page.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(fixture.loginUrl);
+    await page.fill('#user_login', fixture.user);
+    await page.fill('#user_pass', fixture.password);
+    await page.click('#wp-submit');
+    await page.waitForURL(/wp-admin/);
+    await page.goto(`${fixture.adminUrl}#/reviews`);
+    const row = page.locator('.nk-review-row', { hasText: 'E2E review: arrived fast' });
+    await expect(row).toBeVisible({ timeout: 20000 });
+    await expect(row.locator('img')).toHaveAttribute('src', /jar/);
+    await expect(row.locator('.nk-review-stars')).toHaveAttribute('aria-label', '4 of 5 stars');
+    await page.screenshot({ path: testInfo.outputPath('reviews-screen.png'), fullPage: true });
+    await row.getByRole('button', { name: 'Show on the page' }).click();
+    await expect(page.getByText("Added to the page's reviews.")).toBeVisible({ timeout: 20000 });
+    await page.goto(fixture.confirmPageUrl);
+    const card = page.locator('.nk-review-card', { hasText: 'E2E review: arrived fast' });
+    await expect(card).toBeVisible();
+    await expect(card.locator('.nk-verified')).toBeVisible();
+    await expect(card.locator('img')).toBeVisible();
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+});
+
 test.describe('offer after the order', () => {
   test('one tap adds the product to the same order', async ({ page }, testInfo) => {
     const errors = [];
