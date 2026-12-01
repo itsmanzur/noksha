@@ -275,6 +275,7 @@ final class Renderer {
             'multi' => Cart::is_multi($offer),
             // An advance by bKash or Nagad on cash on delivery, when the page takes one.
             'advance' => \Noksha\Orders\Advance::config(is_array($payload['checkout'] ?? null) ? $payload['checkout'] : [], $lang),
+            'prepaid' => \Noksha\Orders\Prepaid::clean(is_array($payload['checkout'] ?? null) ? ($payload['checkout']['prepaid'] ?? []) : []),
             'items' => self::script_items($offer, (int) ($payload['id'] ?? 0)),
             'areas' => Cart::areas($offer, $lang),
             'variant' => (string) ($payload['variant'] ?? 'a'),
@@ -967,6 +968,7 @@ final class Renderer {
             . '<div><dt>' . esc_html(Catalog::line($lang, 'shipping')) . '</dt><dd data-shipping>' . esc_html(self::money($shipping, $lang)) . '</dd></div>'
             . '<div class="nk-tier-row" data-tier-row hidden><dt>' . esc_html(Catalog::line($lang, 'tier_discount')) . '</dt><dd data-tier></dd></div>'
             . '<div class="nk-discount-row" data-discount-row hidden><dt>' . esc_html(Catalog::line($lang, 'discount')) . '</dt><dd data-discount></dd></div>'
+            . '<div class="nk-prepaid-row" data-prepaid-row hidden><dt>' . esc_html(Catalog::line($lang, 'prepaid_row')) . '</dt><dd data-prepaid></dd></div>'
             . '<div class="nk-total-row"><dt>' . esc_html(Catalog::line($lang, 'total')) . '</dt><dd data-total>' . esc_html(self::money($subtotal + $shipping, $lang)) . '</dd></div>'
             . '<div class="nk-advance-row" data-advance-row hidden><dt>' . esc_html(Catalog::line($lang, 'advance_now')) . '</dt><dd data-advance-now></dd></div>'
             . '<div class="nk-advance-row" data-advance-row hidden><dt>' . esc_html(Catalog::line($lang, 'advance_later')) . '</dt><dd data-advance-later></dd></div>'
@@ -1135,6 +1137,7 @@ final class Renderer {
     }
 
     private static function payment_methods(array $checkout, string $lang): string {
+        $save = \Noksha\Orders\Prepaid::label($checkout, $lang);
         $settings = Options::settings();
         $html = '';
         $first = true;
@@ -1170,6 +1173,7 @@ final class Renderer {
             }
             $html .= '<label class="nk-pay"><input type="radio" name="payment_method" value="' . esc_attr($method) . '"' . $checked . '>'
                 . '<span class="nk-pay-card"><strong>' . esc_html(Catalog::line($lang, 'pay_' . $method)) . '</strong>'
+                . ($save !== '' && in_array($method, \Noksha\Orders\Prepaid::METHODS, true) ? '<b class="nk-pay-save">' . esc_html($save) . '</b>' : '')
                 . ($number !== '' ? '<small>' . esc_html($number) . '</small>' : '')
                 . '<em>' . esc_html($help) . '</em></span></label>'
                 . $wallet;

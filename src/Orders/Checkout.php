@@ -16,6 +16,7 @@ use Noksha\I18n\Catalog;
 use Noksha\Leads\Repository as Leads;
 use Noksha\Notify\Otp;
 use Noksha\Orders\Advance;
+use Noksha\Orders\Prepaid;
 use Noksha\Notify\Sms;
 use Noksha\Pages\PostType;
 use Noksha\Pages\Renderer;
@@ -256,6 +257,16 @@ final class Checkout {
         }
         $subtotal = round($lines_total + $bump_price, 2);
         $total = round($subtotal - $tier + $shipping, 2);
+        // Paying everything now (bKash, Nagad, online) takes the page's discount off the products.
+        $prepaid = Prepaid::amount($doc['checkout'], $method, round($subtotal - $tier, 2));
+        if (isset($input['expected_prepaid']) && abs(round((float) $input['expected_prepaid'], 2) - $prepaid) > 0.009) {
+            return new \WP_Error('noksha_price_changed', Catalog::line($lang, 'price_changed'), [
+                'status' => 409,
+                'price' => $price,
+                'prepaid' => $prepaid,
+            ]);
+        }
+        $total = round($total - $prepaid, 2);
         $event_id = self::event_id((string) ($input['event_id'] ?? ''), $number = Repository::next_number());
         $attribution = self::attribution($input);
         $variant = self::variant((string) ($input['variant'] ?? ''));
@@ -362,7 +373,7 @@ final class Checkout {
             'currency' => 'BDT',
             'subtotal' => $subtotal,
             'shipping' => $shipping,
-            'discount' => $tier,
+            'discount' => round($tier + $prepaid, 2),
             'total' => $total,
             // The courier collects what is left after the advance.
             'collect_amount' => round($total - $advance, 2),
@@ -406,7 +417,8 @@ final class Checkout {
                 $method,
                 $coupon_code,
                 $tier,
-                $ship_rate
+                $ship_rate,
+                $prepaid
             );
             if (is_wp_error($created)) {
                 $wpdb->query('ROLLBACK');
@@ -418,7 +430,7 @@ final class Checkout {
             $total = (float) $created['total'];
             Repository::update($id, [
                 'wc_order_id' => $created['id'],
-                'discount' => round($created['discount'] + $tier, 2),
+                'discount' => round($created['discount'] + $tier + $prepaid, 2),
                 'coupon' => $coupon_code,
                 'total' => $total,
                 'collect_amount' => max(0.0, round($total - $advance, 2)),

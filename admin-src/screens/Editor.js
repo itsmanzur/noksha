@@ -2828,6 +2828,41 @@ function AdvanceFields({ t, checkout, settings, onChange, onSetup }) {
   );
 }
 
+/**
+ * A discount for paying the whole amount now (bKash, Nagad or online), taken off
+ * the products. The page shows "Save ..." beside those payment methods.
+ */
+function PrepaidFields({ t, checkout, onChange }) {
+  const rule = checkout.prepaid || { type: 'off', amount: 0 };
+  const on = rule.type && rule.type !== 'off';
+  const set = (partial) => onChange({ ...checkout, prepaid: { ...rule, ...partial } });
+  const prepaidOn = (checkout.payments || []).some((method) => ['manual_bkash', 'manual_nagad', 'sslcommerz'].includes(method));
+  return (
+    <div className="nk-group">
+      <h3>{t('prepaid.title')}</h3>
+      <p className="nk-help">{t('prepaid.help')}</p>
+      <Switch checked={on} label={t('prepaid.on')} onChange={(value) => set(value ? { type: 'fixed', amount: Number(rule.amount) || 50 } : { type: 'off' })} />
+      {on ? (
+        <>
+          <Choice label={t('prepaid.kind')} value={rule.type} onChange={(type) => set({ type, amount: type === 'percent' ? Math.min(50, Number(rule.amount) || 5) : Number(rule.amount) || 50 })} options={[
+            ['fixed', t('prepaid.fixed')],
+            ['percent', t('prepaid.percent')],
+          ]} />
+          {rule.type === 'percent' ? (
+            <label className="nk-field">
+              <span>{t('prepaid.percentLabel')}</span>
+              <input type="number" min="1" max="50" value={rule.amount} onChange={(event) => set({ amount: Math.max(0, Math.min(50, Number(event.target.value) || 0)) })} />
+            </label>
+          ) : (
+            <MoneyField label={t('prepaid.amount')} value={rule.amount} onChange={(amount) => set({ amount })} />
+          )}
+          {prepaidOn ? null : <p className="nk-pay-issue"><Icon name="alert" size={14} /> {t('prepaid.noMethod')}</p>}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
   const customs = Array.isArray(checkout.customFields) ? checkout.customFields : [];
   const order = Array.isArray(checkout.fieldOrder) && checkout.fieldOrder.length
@@ -2981,6 +3016,7 @@ function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
       </div>
 
       <AdvanceFields t={t} checkout={checkout} settings={settings} onChange={onChange} onSetup={onSetup} />
+      <PrepaidFields t={t} checkout={checkout} onChange={onChange} />
 
       <Switch
         checked={Boolean(checkout.coupon)}

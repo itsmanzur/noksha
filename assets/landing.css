@@ -2358,3 +2358,24 @@ span.nk-tier {
 .nk-upsell-msg {
   font-weight: 600;
 }
+
+/* Discount for paying now */
+.nk-pay-save {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--noksha-color-success) 15%, var(--noksha-color-card));
+  color: var(--noksha-color-success);
+  font-size: 0.85em;
+  font-weight: 700;
+}
+.nk-prepaid-row dd {
+  color: var(--noksha-color-success);
+}
+
+/* Anything the page script hides stays hidden, whatever display its own rule sets
+   (the advance box, the offer card and its buttons all use flex). */
+.nk-landing [hidden] {
+  display: none !important;
+}

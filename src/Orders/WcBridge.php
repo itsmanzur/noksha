@@ -112,7 +112,7 @@ final class WcBridge {
      * @param string                    $coupon WooCommerce coupon code, or ''.
      * @return array{id:int,discount:float,total:float}|\WP_Error
      */
-    public static function create(array $row, array $offer, int $qty, array $bumps, string $method, string $coupon = '', float $tier = 0.0, array $rate = []) {
+    public static function create(array $row, array $offer, int $qty, array $bumps, string $method, string $coupon = '', float $tier = 0.0, array $rate = [], float $prepaid = 0.0) {
         if (!WcProduct::active()) {
             return new \WP_Error('noksha_wc_inactive', 'WooCommerce is not active.');
         }
@@ -177,6 +177,14 @@ final class WcBridge {
                 $saving->set_total(-$tier);
                 $saving->set_tax_status('none');
                 $order->add_item($saving);
+            }
+            if ($prepaid > 0) {
+                $early = new \WC_Order_Item_Fee();
+                $early->set_name(__('Prepaid discount', 'noksha'));
+                $early->set_amount(-$prepaid);
+                $early->set_total(-$prepaid);
+                $early->set_tax_status('none');
+                $order->add_item($early);
             }
 
             $address = self::address($row);

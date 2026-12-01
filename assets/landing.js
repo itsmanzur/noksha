@@ -477,6 +477,19 @@
   var currentAdvance = 0;
   // Set when the server asks this buyer (a risky one) to pay first.
   var forcedAdvance = 0;
+  // The discount for paying everything now, as last shown (sent with the order to compare).
+  var currentPrepaid = 0;
+
+  // The same rule as the server (Prepaid::amount): bKash, Nagad or online, off the products.
+  function prepaidFor(products) {
+    var rule = cfg.prepaid;
+    var method = chosenMethod();
+    if (!rule || rule.type === 'off' || ['manual_bkash', 'manual_nagad', 'sslcommerz'].indexOf(method) === -1 || products <= 0) {
+      return 0;
+    }
+    var off = rule.type === 'percent' ? Math.round(products * Number(rule.amount)) / 100 : Number(rule.amount) || 0;
+    return Math.round(Math.min(off, products) * 100) / 100;
+  }
 
   function chosenMethod() {
     var checked = form.querySelector('input[name="payment_method"]:checked');
@@ -1243,6 +1256,15 @@
       discountRow.hidden = discount <= 0;
       discountEl.textContent = '−' + money(discount);
     }
+    var prepaid = prepaidFor(sub - tier);
+    currentPrepaid = prepaid;
+    var prepaidRow = landing.querySelector('[data-prepaid-row]');
+    var prepaidEl = landing.querySelector('[data-prepaid]');
+    if (prepaidRow && prepaidEl) {
+      prepaidRow.hidden = prepaid <= 0;
+      prepaidEl.textContent = '−' + money(prepaid);
+    }
+    discount += prepaid;
     if (totalEl) {
       totalEl.textContent = money(sub - tier - discount + shipping);
       totalEl.classList.add('nk-total-pop');
@@ -2048,6 +2070,7 @@
       advance_method: data.get('advance_method') || '',
       advance_trx: advanceTrx ? advanceTrx.value.trim() : '',
       expected_advance: currentAdvance,
+      expected_prepaid: currentPrepaid,
       expected_tier_discount: Math.min(tierDiscount(pieces), cfg.multi ? pickTotal(picked) : (Number(cfg.price) || 0) * pieces),
       expected_bumps_total: bumpPrice(),
       otp_code: data.get('otp_code') || '',

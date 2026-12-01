@@ -630,6 +630,8 @@ final class Sanitizer {
         $base['multiStep'] = !empty($checkout['multiStep']);
         // An advance (the delivery charge or a set amount) by bKash or Nagad before a COD order is accepted.
         $base['advance'] = \Noksha\Orders\Advance::clean($checkout['advance'] ?? []);
+        // A discount for paying everything now (bKash, Nagad or online).
+        $base['prepaid'] = \Noksha\Orders\Prepaid::clean($checkout['prepaid'] ?? []);
         $base['customFields'] = self::custom_fields($checkout['customFields'] ?? []);
         $base['fieldOrder'] = self::field_order($checkout['fieldOrder'] ?? [], $base['customFields']);
         return $base;

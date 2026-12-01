@@ -1770,6 +1770,60 @@ if (Noksha\Catalog\WcProduct::active()) {
     wp_delete_post($up_page, true);
     wp_delete_post($up_wc_page, true);
 
+    // ---- A discount for paying everything now ----
+    add_filter('option_noksha_settings', $pp_wallet = static function ($value) {
+        $value['gateways']['manual_bkash'] = ['enabled' => true, 'number' => '01700000001', 'instructions' => '', 'auto_verify' => false] + (array) ($value['gateways']['manual_bkash'] ?? []);
+        $value['sms']['otp_mode'] = 'off';
+        return $value;
+    });
+    $pp_page = Pages::create('single', 'en', 'Smoke prepaid');
+    $pp_checkout = Pages::payload($pp_page)['checkout'];
+    $pp_checkout['payments'] = ['cod', 'manual_bkash'];
+    $pp_checkout['prepaid'] = ['type' => 'fixed', 'amount' => 50];
+    Pages::update($pp_page, ['status' => 'publish', 'checkout' => $pp_checkout]);
+    Pages::forget_cached($pp_page);
+    $pp_price = (float) Pages::document($pp_page)['offer']['price'];
+    $pp_place = static function (int $page, array $more) use ($checkout) {
+        $r = $checkout->place($more + [
+            'nonce' => PublicNonce::create(), 'page_id' => $page, 'name' => 'Prepaid Buyer', 'phone' => '0171294' . wp_rand(1000, 9999),
+            'division_id' => '6', 'district_id' => '47', 'upazila_id' => 'thana-dhanmondi', 'address' => 'Road 6',
+            'payment_method' => 'cod', 'session_id' => 'smokeprepaid' . wp_rand(100, 999),
+        ]);
+        return is_wp_error($r) ? $r : Orders::find_by_number($r['orderNumber']);
+    };
+    $pp_trx = static fn(): string => 'PP' . strtoupper(wp_generate_password(8, false, false));
+    $pp_cod = $pp_place($pp_page, []);
+    $pp_bk = $pp_place($pp_page, ['payment_method' => 'manual_bkash', 'trx_id' => $pp_trx()]);
+    check(is_array($pp_cod) && is_array($pp_bk) && (float) $pp_cod['discount'] === 0.0 && (float) $pp_bk['discount'] === 50.0, 'cash on delivery pays the full price; bKash gets the 50 off');
+    check(abs((float) $pp_bk['total'] - ((float) $pp_cod['total'] - 50)) < 0.01, 'and its total is 50 lower');
+    $pp_stale = $pp_place($pp_page, ['payment_method' => 'manual_bkash', 'trx_id' => $pp_trx(), 'expected_prepaid' => 20]);
+    check(is_wp_error($pp_stale) && $pp_stale->get_error_code() === 'noksha_price_changed' && (float) $pp_stale->get_error_data()['prepaid'] === 50.0, 'a page that showed another discount asks to confirm the new total');
+    $pp_html = Renderer::article_for_post($pp_page);
+    check(str_contains($pp_html, 'value="manual_bkash"') && substr_count($pp_html, 'nk-pay-save') === 1 && str_contains($pp_html, 'Save ৳50') && str_contains($pp_html, 'data-prepaid-row hidden'), 'the page shows "Save ৳50" beside bKash only, and a hidden summary line');
+    $pp_checkout['prepaid'] = ['type' => 'percent', 'amount' => 10];
+    Pages::update($pp_page, ['checkout' => $pp_checkout]);
+    Pages::forget_cached($pp_page);
+    $pp_pct = $pp_place($pp_page, ['payment_method' => 'manual_bkash', 'trx_id' => $pp_trx()]);
+    check(is_array($pp_pct) && (float) $pp_pct['discount'] === round($pp_price * 0.1, 2), 'a percentage is taken off the products, not the delivery');
+    check(Noksha\Orders\Prepaid::label(['prepaid' => ['type' => 'percent', 'amount' => 10]], 'bn') === '10% ছাড়', 'the label reads "10% ছাড়" in Bangla');
+    check(Noksha\Orders\Prepaid::amount(['prepaid' => ['type' => 'fixed', 'amount' => 900]], 'sslcommerz', 480.0) === 480.0, 'a discount never goes below zero');
+    check(Noksha\Orders\Prepaid::clean(['type' => 'percent', 'amount' => 90])['amount'] === 50.0, 'a percentage is capped at 50');
+
+    // A store product: the WooCommerce order gets a "Prepaid discount" line and the totals agree.
+    $pp_wc = Pages::create('single', 'en', 'Smoke prepaid store');
+    $pp_wc_offer = Pages::payload($pp_wc)['offer'];
+    $pp_wc_offer['source'] = 'woocommerce';
+    $pp_wc_offer['productId'] = $mp_a;
+    $pp_checkout['prepaid'] = ['type' => 'fixed', 'amount' => 40];
+    Pages::update($pp_wc, ['status' => 'publish', 'offer' => $pp_wc_offer, 'checkout' => $pp_checkout]);
+    $pp_wc_row = $pp_place($pp_wc, ['payment_method' => 'manual_bkash', 'trx_id' => $pp_trx()]);
+    $pp_wc_order = is_array($pp_wc_row) ? wc_get_order((int) $pp_wc_row['wc_order_id']) : null;
+    $pp_fees = $pp_wc_order ? array_map(static fn($fee) => $fee->get_name() . '=' . $fee->get_total(), array_values($pp_wc_order->get_fees())) : [];
+    check($pp_wc_order && in_array('Prepaid discount=-40', $pp_fees, true) && (float) $pp_wc_order->get_total() === (float) $pp_wc_row['total'], 'the WooCommerce order has the discount line and the same total ' . wp_json_encode($pp_fees));
+    remove_filter('option_noksha_settings', $pp_wallet);
+    wp_delete_post($pp_page, true);
+    wp_delete_post($pp_wc, true);
+
     // ---- Home checklist and the admin language ----
     $board_before = get_option('noksha_onboarding', []);
     $board = Options::update_onboarding(['shared' => false]);

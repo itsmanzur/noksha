@@ -231,6 +231,9 @@ foreach (['division', 'district', 'upazila'] as $field) {
 }
 $advance_checkout['payments'] = ['cod'];
 $advance_checkout['advance'] = ['mode' => 'delivery', 'who' => 'all'];
+// bKash in full, with a discount for paying now.
+$advance_checkout['payments'] = ['cod', 'manual_bkash'];
+$advance_checkout['prepaid'] = ['type' => 'fixed', 'amount' => 30];
 Pages::update($advance_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-advance', 'checkout' => $advance_checkout]);
 
 // An order waiting for the buyer's confirmation, and its SMS link. Earlier runs may

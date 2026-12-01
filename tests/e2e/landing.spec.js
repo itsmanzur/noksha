@@ -43,12 +43,33 @@ test.describe('offer after the order', () => {
     await page.screenshot({ path: testInfo.outputPath('upsell.png') });
     await card.getByRole('button', { name: 'Yes, add it to my order' }).click();
     await expect(card.locator('[data-upsell-msg]')).toContainText('Added to your order');
+    await expect(card.locator('[data-upsell-actions]')).toBeHidden();
     expect(amount(await page.locator('[data-thanks-total]').textContent())).toBe(before + 150);
     // Opened again, the order has it and the offer is not shown twice.
     await page.reload();
     await expect(page.locator('[data-upsell]')).toHaveCount(0);
     await expect(page.locator('.nk-thanks-items')).toContainText('E2E Extra Jar');
     expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+});
+
+test.describe('discount for paying now', () => {
+  test('choosing bKash shows the discount; cash on delivery does not', async ({ page }) => {
+    await page.goto(fixture.advanceUrl);
+    const bkash = page.locator('.nk-pay', { hasText: 'bKash' });
+    await expect(bkash.locator('.nk-pay-save')).toContainText('30');
+    const row = page.locator('[data-prepaid-row]');
+    await expect(row).toBeHidden();
+    const codTotal = amount(await page.locator('[data-total]').textContent());
+    await bkash.click();
+    await expect(row).toBeVisible();
+    await expect(page.locator('[data-prepaid]')).toContainText('30');
+    expect(amount(await page.locator('[data-total]').textContent())).toBe(codTotal - 30);
+    // Paying in full needs no advance.
+    await expect(page.locator('[data-advance]')).toBeHidden();
+    await page.locator('.nk-pay', { hasText: 'Cash on delivery' }).click();
+    await expect(row).toBeHidden();
+    expect(amount(await page.locator('[data-total]').textContent())).toBe(codTotal);
   });
 });
 
