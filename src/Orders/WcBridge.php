@@ -33,8 +33,8 @@ final class WcBridge {
      * Turn WooCommerce's order emails off while Noksha moves an order, when the
      * store asked for that (Settings > General).
      */
-    private static function mute_emails(): void {
-        if (!empty(\Noksha\Options::settings()['woocommerce']['emails'])) {
+    private static function mute_emails(bool $always = false): void {
+        if (!$always && !empty(\Noksha\Options::settings()['woocommerce']['emails'])) {
             return;
         }
         foreach (self::EMAIL_IDS as $id) {
@@ -213,7 +213,9 @@ final class WcBridge {
                 }
                 $order->calculate_totals(false);
             }
-            $order->set_status(self::wc_status_for((string) ($row['status'] ?? 'pending')));
+            // Stays "pending payment" until the gateway has run; finalize() then sets the real
+            // status and transaction id, so nothing announces an order that may still fail.
+            $order->set_status('pending');
             $order->add_order_note(sprintf(
                 /* translators: %s: Noksha order number. */
                 __('Placed on a Noksha landing page. Order %s.', 'noksha'),
@@ -231,6 +233,59 @@ final class WcBridge {
             ];
         } catch (\Throwable $error) {
             return new \WP_Error('noksha_wc_order_failed', $error->getMessage());
+        } finally {
+            self::unmute_emails();
+            self::$syncing = false;
+        }
+    }
+
+    /**
+     * After the gateway succeeded and the Noksha order is saved: give the WooCommerce
+     * order its real status and the payment's transaction id.
+     *
+     * @param array<string, mixed> $row Final Noksha order row.
+     */
+    public static function finalize(array $row): void {
+        $wc_id = (int) ($row['wc_order_id'] ?? 0);
+        $order = $wc_id > 0 && WcProduct::active() ? wc_get_order($wc_id) : null;
+        if (!$order) {
+            return;
+        }
+        self::$syncing = true;
+        self::mute_emails();
+        try {
+            $trx = (string) ($row['trx_id'] ?? '');
+            if ($trx !== '' && $order->get_transaction_id() !== $trx) {
+                $order->set_transaction_id($trx);
+            }
+            $target = self::wc_status_for((string) ($row['status'] ?? 'pending'));
+            if ($order->get_status() !== $target) {
+                $order->set_status($target);
+            }
+            $order->save();
+        } finally {
+            self::unmute_emails();
+            self::$syncing = false;
+        }
+    }
+
+    /**
+     * The checkout failed after the WooCommerce order was made: cancel it (WooCommerce
+     * gives the held stock back). Does nothing if a rollback already removed it.
+     */
+    public static function discard(int $wc_id, string $reason): void {
+        $order = $wc_id > 0 && WcProduct::active() ? wc_get_order($wc_id) : null;
+        if (!$order || $order->get_status() === 'cancelled') {
+            return;
+        }
+        self::$syncing = true;
+        // The buyer never had this order, so no email about it, whatever the store setting.
+        self::mute_emails(true);
+        try {
+            $order->update_status('cancelled', 'Noksha: ' . $reason);
+            // Give the held stock back. Safe to call twice: it only restores items
+            // still marked as reduced.
+            wc_increase_stock_levels($order->get_id());
         } finally {
             self::unmute_emails();
             self::$syncing = false;
@@ -269,12 +324,17 @@ final class WcBridge {
              * @param string               $new   New Noksha status.
              */
             do_action('noksha_wc_before_push', $order, $row, $new);
+            $trx = (string) ($row['trx_id'] ?? '');
+            if ($trx !== '' && $order->get_transaction_id() !== $trx) {
+                $order->set_transaction_id($trx);
+            }
             $order->update_status($target, sprintf('Noksha: %s → %s. ', $old, $new));
             if ($new === 'paid' && !$order->get_date_paid()) {
                 $order->set_date_paid(time());
                 $order->save();
             }
-            if (in_array($new, ['returned', 'fake'], true)) {
+            // Stock comes back for every order that will not ship. Calling it again is safe.
+            if (in_array($new, ['returned', 'fake', 'cancelled'], true)) {
                 wc_increase_stock_levels($order->get_id());
             }
         } finally {
@@ -307,9 +367,20 @@ final class WcBridge {
         self::$syncing = true;
         try {
             // Completing in WooCommerce means the parcel arrived. Noksha only allows
-            // confirmed/paid → shipped → delivered, so take the shipped step first.
-            if ($target === 'delivered' && in_array((string) $row['status'], ['confirmed', 'paid'], true)) {
-                Repository::update($noksha_id, ['status' => 'shipped'], true, 'wc');
+            // … → confirmed → shipped → delivered, so walk the missing steps quietly
+            // (no SMS for each), then make the delivered change as usual.
+            if ($target === 'delivered') {
+                $steps = match ((string) $row['status']) {
+                    'pending', 'no_answer', 'awaiting_payment' => ['confirmed', 'shipped'],
+                    'confirmed', 'paid' => ['shipped'],
+                    default => [],
+                };
+                foreach ($steps as $step) {
+                    Repository::update($noksha_id, ['status' => $step], false, 'wc');
+                }
+                if ($steps !== []) {
+                    Repository::add_note($noksha_id, sprintf('Completed in WooCommerce: %s → %s → delivered', (string) $row['status'], implode(' → ', $steps)));
+                }
             }
             Repository::update($noksha_id, ['status' => $target], true, 'wc');
         } finally {

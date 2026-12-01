@@ -129,7 +129,9 @@ final class Renderer {
                 $add((array) ($section['props'] ?? []));
             }
         }
-        return ['css' => implode("\n", $css), 'js' => $js];
+        // Pieces are joined into one style tag, so escape "<" in the joined text: no box can
+        // close the tag or start markup together with another box. "\3C " is "<" in CSS.
+        return ['css' => str_replace('<', '\\3C ', implode("\n", $css)), 'js' => $js];
     }
 
     /**

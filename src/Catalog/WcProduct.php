@@ -213,6 +213,7 @@ final class WcProduct {
                 'regularPrice' => (float) $child->get_regular_price(),
                 'inStock' => $child->is_in_stock(),
                 'stock' => $stock,
+                'backorders' => $child->backorders_allowed(),
                 'imageUrl' => self::image_url($child) ?: self::image_url($parent),
             ];
         }
@@ -397,24 +398,32 @@ final class WcProduct {
         if (!self::active()) {
             return [];
         }
+        $limit = max(1, min(50, $limit));
+        $types = $simple_only ? ['simple'] : ['simple', 'variable'];
+        // A plain post query, filtered by the loaded product's type. wc_get_products()
+        // filters by the product_type term, so products saved without it (imports,
+        // sample-data tools) were missing here although WooCommerce lists them.
         $args = [
-            'status' => 'publish',
-            'type' => ['simple', 'variable'],
-            'limit' => max(1, min(50, $limit)),
+            'post_type' => 'product',
+            'post_status' => 'publish',
+            'posts_per_page' => $limit * 2,
             'orderby' => 'date',
             'order' => 'DESC',
-            'return' => 'objects',
+            'fields' => 'ids',
+            'no_found_rows' => true,
+            'suppress_filters' => true,
         ];
         $term = trim($term);
-        if ($simple_only) {
-            $args['type'] = ['simple'];
-        }
         if ($term !== '') {
             $args['s'] = $term;
         }
         $out = [];
-        foreach ((array) wc_get_products($args) as $product) {
-            if (!$product instanceof \WC_Product) {
+        foreach ((array) get_posts($args) as $post_id) {
+            if (count($out) >= $limit) {
+                break;
+            }
+            $product = wc_get_product((int) $post_id);
+            if (!$product instanceof \WC_Product || !in_array($product->get_type(), $types, true)) {
                 continue;
             }
             $out[] = [
@@ -422,7 +431,11 @@ final class WcProduct {
                 'name' => $product->get_name(),
                 'type' => $product->get_type(),
                 'price' => (float) $product->get_price(),
-                'priceHtml' => html_entity_decode(wp_strip_all_tags($product->get_price_html()), ENT_QUOTES, 'UTF-8'),
+                'regularPrice' => (float) $product->get_regular_price(),
+                // Without the screen-reader words ("Original price was: …") WooCommerce adds on sale prices.
+                'priceHtml' => trim(html_entity_decode(wp_strip_all_tags((string) preg_replace('#<span class="screen-reader-text">.*?</span>#s', '', $product->get_price_html())), ENT_QUOTES, 'UTF-8')),
+                // A page cannot sell a product without a price.
+                'sellable' => $product->is_purchasable() && (float) $product->get_price() > 0,
                 'sku' => $product->get_sku(),
                 'inStock' => $product->is_in_stock(),
                 'imageUrl' => self::image_url($product),

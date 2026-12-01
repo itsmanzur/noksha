@@ -80,7 +80,8 @@ final class Capi {
         $items = \Noksha\Orders\Repository::items((int) ($order['id'] ?? 0));
         if ($items !== []) {
             $custom['contents'] = ContentId::contents($items, (int) ($order['page_id'] ?? 0));
-            $custom['content_ids'] = [$custom['contents'][0]['id']];
+            // Every product in the order, like the browser Purchase event.
+            $custom['content_ids'] = array_values(array_unique(array_column($custom['contents'], 'id')));
             $custom['num_items'] = (int) ($order['qty'] ?? array_sum(array_map(static fn ($item) => (int) ($item['qty'] ?? 1), $items)));
         } elseif ($name !== '') {
             $custom['contents'] = [[

@@ -10,6 +10,51 @@ namespace Noksha\Pages;
 use Noksha\Catalog\WcProduct;
 
 final class Repository {
+    /**
+     * A slug no other Noksha page has, drafts included. WordPress only makes slugs
+     * unique on publish, and a newer draft with the same slug takes over the
+     * /offer/{slug}/ address: visitors get a 404 and signed-in admins see the draft.
+     */
+    public static function unique_slug(string $slug, int $id): string {
+        if ($slug === '') {
+            return '';
+        }
+        // "publish" makes WordPress check against every page of this type, whatever its status.
+        return wp_unique_post_slug($slug, $id, 'publish', PostType::TYPE, 0);
+    }
+
+    /**
+     * Repair pages that already share a slug: the published page (or the oldest)
+     * keeps it, the others get a new one.
+     *
+     * @return int Pages renamed.
+     */
+    public static function fix_duplicate_slugs(): int {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT ID, post_name, post_status FROM {$wpdb->posts}
+             WHERE post_type = %s AND post_status NOT IN ('trash', 'auto-draft') AND post_name <> ''
+             ORDER BY (post_status = 'publish') DESC, ID ASC",
+            PostType::TYPE
+        ));
+        $seen = [];
+        $fixed = 0;
+        foreach ((array) $rows as $row) {
+            $name = (string) $row->post_name;
+            if (!isset($seen[$name])) {
+                $seen[$name] = true;
+                continue;
+            }
+            $new = self::unique_slug($name, (int) $row->ID);
+            if ($new !== '' && $new !== $name) {
+                $wpdb->update($wpdb->posts, ['post_name' => $new], ['ID' => (int) $row->ID]);
+                clean_post_cache((int) $row->ID);
+                $fixed++;
+            }
+        }
+        return $fixed;
+    }
+
     public static function create(string $template, string $lang, string $title = ''): int|\WP_Error {
         $doc = Templates::make($template, $lang);
         if ($title !== '') {
@@ -19,7 +64,7 @@ final class Repository {
             'post_type' => PostType::TYPE,
             'post_status' => 'draft',
             'post_title' => $doc['title'],
-            'post_name' => sanitize_title($doc['title']),
+            'post_name' => self::unique_slug(sanitize_title($doc['title']), 0),
         ], true);
         if (is_wp_error($id)) {
             return $id;
@@ -33,14 +78,17 @@ final class Repository {
     /**
      * @param string $history 'auto' keeps the earlier state in the version history
      *                        (grouped while editing); 'none' skips it.
+     * @param bool   $stored  True when $input is a copy of data Noksha already saved (a page,
+     *                        a library item, a version), not what the user sent: its scripts
+     *                        were checked when first saved, so they are kept.
      */
-    public static function update(int $id, array $input, string $history = 'auto'): array|\WP_Error {
+    public static function update(int $id, array $input, string $history = 'auto', bool $stored = false): array|\WP_Error {
         $post = get_post($id);
         if (!$post || $post->post_type !== PostType::TYPE) {
             return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
         }
         $current = self::document($id);
-        $doc = Sanitizer::document($input, $current);
+        $doc = Sanitizer::document($input, $current, $stored);
         $title = sanitize_text_field((string) ($input['title'] ?? $post->post_title));
         if ($title === '') {
             $title = $post->post_title;
@@ -62,6 +110,7 @@ final class Repository {
         if ($slug === '') {
             $slug = sanitize_title($title);
         }
+        $slug = self::unique_slug($slug, $id);
         $result = wp_update_post([
             'ID' => $id,
             'post_title' => $title,
@@ -100,7 +149,7 @@ final class Repository {
             'seo' => $doc['seo'],
             'ab' => $doc['ab'],
             'code' => $doc['code'],
-        ]);
+        ], 'auto', true);
         if (is_wp_error($saved)) {
             wp_delete_post($new_id, true);
             return $saved;

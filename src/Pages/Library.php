@@ -175,7 +175,7 @@ final class Library {
             'checkout' => $item['data']['checkout'] ?? [],
             'offer' => $item['data']['offer'] ?? [],
             'tokens' => $item['data']['tokens'] ?? null,
-        ]);
+        ], 'auto', true);
         if (is_wp_error($saved)) {
             wp_delete_post($page_id, true);
             return $saved;

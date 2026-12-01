@@ -1036,6 +1036,7 @@ final class Controller {
                         'price' => (float) $row['price'],
                         'regularPrice' => (float) $row['regularPrice'],
                         'stock' => $row['stock'],
+                        'backorders' => !empty($row['backorders']),
                         'inStock' => !empty($row['inStock']),
                     ];
                 }, is_array($wc['variations'] ?? null) ? $wc['variations'] : []),

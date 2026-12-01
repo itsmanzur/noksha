@@ -409,6 +409,8 @@ final class Checkout {
                 Repository::add_note($id, 'Gateway exception: ' . noksha_clip($e->getMessage(), 300));
             } else {
                 $wpdb->query('ROLLBACK');
+                // Normally the rollback removed it; cancel it if WooCommerce kept it.
+                WcBridge::discard((int) ($order['wc_order_id'] ?? 0), 'checkout failed');
             }
             return $this->error('payment_failed', $lang, 500);
         }
@@ -436,6 +438,7 @@ final class Checkout {
         } else {
             if (!empty($result['error'])) {
                 $wpdb->query('ROLLBACK');
+                WcBridge::discard((int) ($order['wc_order_id'] ?? 0), 'checkout failed');
                 return $this->error((string) $result['error'], $lang, 422);
             }
             Repository::update($id, [
@@ -443,6 +446,10 @@ final class Checkout {
                 'trx_id' => $result['transaction_id'] ?? '',
             ]);
             $wpdb->query('COMMIT');
+        }
+        if ($is_wc) {
+            // The order is final now: give the WooCommerce order its status and transaction id.
+            WcBridge::finalize(Repository::find($id) ?: $order);
         }
         if (in_array($method, ['manual_bkash', 'manual_nagad'], true)) {
             WalletVerifier::maybe_auto_verify($id);

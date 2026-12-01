@@ -139,7 +139,7 @@ final class Versions {
         if (($doc['title'] ?? '') !== '') {
             $input['title'] = (string) $doc['title'];
         }
-        $result = Repository::update($page_id, $input, 'none');
+        $result = Repository::update($page_id, $input, 'none', true);
         if (!is_wp_error($result)) {
             \Noksha\Front\CachePurge::purge($page_id);
         }

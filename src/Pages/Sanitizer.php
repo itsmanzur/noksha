@@ -112,10 +112,13 @@ final class Sanitizer {
         ];
     }
 
-    /** CSS goes inside a style tag. CSS has no tags, so any tag, or a broken style end, is removed. */
+    /**
+     * CSS is kept as typed. It is made safe where it is printed: Renderer::custom_code()
+     * joins every piece and escapes "<", so no piece, alone or with another, can close the
+     * style tag. Print custom CSS only through custom_code().
+     */
     public static function css($value): string {
-        $css = noksha_clip(trim((string) $value), self::CODE_LIMIT);
-        return trim((string) preg_replace(['#<[^>]*>#', '#</?\s*style#i'], '', $css));
+        return noksha_clip(trim((string) $value), self::CODE_LIMIT);
     }
 
     private static function js($value): string {

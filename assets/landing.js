@@ -760,12 +760,14 @@
     }
     cfg.variationId = id;
     cfg.price = Number(chosen.price) || 0;
-    cfg.maxQty = chosen.stock == null ? 10 : Math.max(1, Math.min(10, Number(chosen.stock)));
+    // Backorders allowed: the stock count is no limit, the same as on the server.
+    var limit = chosen.backorders ? null : chosen.stock;
+    cfg.maxQty = limit == null ? 10 : Math.max(1, Math.min(10, Number(limit)));
     if (qty) {
       qty.max = String(cfg.maxQty);
     }
-    renderStockHint(chosen.stock);
-    setTokens(cfg.price, Number(chosen.regularPrice) || 0, chosen.stock);
+    renderStockHint(limit);
+    setTokens(cfg.price, Number(chosen.regularPrice) || 0, limit);
     landing.querySelectorAll('.nk-price-now').forEach(function (el) {
       el.textContent = money(cfg.price);
     });
@@ -1970,7 +1972,8 @@
       variant: cfg.variant || '',
       bumps: chosenBumps(),
       variation_id: variationSelect ? Number(variationSelect.value) || 0 : 0,
-      coupon: couponInput ? couponInput.value.trim() : '',
+      // The code that was checked and is shown in the totals, not whatever is in the box now.
+      coupon: couponApplied,
       custom: collectCustom(),
       expected_price: Number(cfg.price) || 0,
       expected_shipping: currentShipping(),

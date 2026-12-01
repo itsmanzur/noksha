@@ -8,7 +8,7 @@
 namespace Noksha;
 
 final class Activator {
-    public const DB_VERSION = '11';
+    public const DB_VERSION = '12';
 
     /** @var array<string, int> Table suffix → minimum DB version that created it. */
     private const TABLE_SINCE = [
@@ -60,6 +60,8 @@ final class Activator {
         self::migrate_order_columns();
         self::migrate_v8_wallet_collect();
         \Noksha\Fraud\Blacklist::migrate_from_option();
+        // v12: drafts could share a published page's slug and hide it (404).
+        \Noksha\Pages\Repository::fix_duplicate_slugs();
         self::finish_install();
         $type = new Pages\PostType();
         $type->register();
@@ -114,6 +116,8 @@ final class Activator {
         self::migrate_order_columns();
         self::migrate_v8_wallet_collect();
         \Noksha\Fraud\Blacklist::migrate_from_option();
+        // v12: drafts could share a published page's slug and hide it (404).
+        \Noksha\Pages\Repository::fix_duplicate_slugs();
         self::finish_install();
         if (get_option('noksha_onboarding') === false) {
             add_option('noksha_onboarding', [
@@ -168,6 +172,13 @@ final class Activator {
         }
         foreach (['otp_verified', 'variant', 'cod_settled', 'call_attempts', 'cod_short', 'wc_order_id', 'discount', 'coupon', 'extra'] as $column) {
             if (!$wpdb->get_var("SHOW COLUMNS FROM {$orders} LIKE '{$column}'")) {
+                return false;
+            }
+        }
+        // Repository::items() selects these; without them every order shows no items.
+        $items = $wpdb->prefix . 'noksha_order_items';
+        foreach (['product_id', 'variation_id'] as $column) {
+            if (!$wpdb->get_var("SHOW COLUMNS FROM {$items} LIKE '{$column}'")) {
                 return false;
             }
         }
