@@ -2252,3 +2252,53 @@ span.nk-tier {
   font-style: normal;
   font-weight: 600;
 }
+
+/* Advance on cash on delivery */
+.nk-advance {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 calc(var(--noksha-space, 16px) * 0.85);
+  padding: 14px;
+  border: 1px solid var(--noksha-color-brand);
+  border-radius: var(--noksha-radius);
+  background: color-mix(in srgb, var(--noksha-color-brand) 6%, var(--noksha-color-card));
+}
+.nk-advance p {
+  margin: 0;
+}
+.nk-advance-title {
+  font-weight: 700;
+  font-size: 1.05em;
+}
+.nk-advance-wallet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.nk-advance-wallet .nk-wallet-number {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.nk-form label.nk-advance-pick {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nk-form label.nk-advance-pick input {
+  width: 20px;
+  min-block-size: 20px;
+  block-size: 20px;
+  accent-color: var(--noksha-color-brand);
+}
+.nk-advance .nk-field {
+  margin-block-end: 0;
+}
+.nk-advance-row dd {
+  font-weight: 700;
+}

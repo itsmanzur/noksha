@@ -200,10 +200,17 @@ final class Repository {
         }, $rows) : [];
     }
 
-    public static function update_payment(int $order_id, array $fields): void {
+    /**
+     * @param string $gateway Only that gateway's row (an advance has its own); '' for all.
+     */
+    public static function update_payment(int $order_id, array $fields, string $gateway = ''): void {
         global $wpdb;
         $fields['updated_at'] = current_time('mysql');
-        $wpdb->update(self::payments_table(), $fields, ['order_id' => $order_id]);
+        $where = ['order_id' => $order_id];
+        if ($gateway !== '') {
+            $where['gateway'] = $gateway;
+        }
+        $wpdb->update(self::payments_table(), $fields, $where);
     }
 
     public static function find(int $id): ?array {
@@ -334,6 +341,8 @@ final class Repository {
             'trxId' => $row['trx_id'],
             'trxVerified' => (int) ($row['trx_verified'] ?? 0) === 1,
             'collectAmount' => (float) ($row['collect_amount'] ?? $row['total']),
+            'advance' => (float) ($row['advance'] ?? 0),
+            'advanceMethod' => (string) ($row['advance_method'] ?? ''),
             'courier' => (string) ($row['courier'] ?? ''),
             'trackingCode' => (string) ($row['tracking_code'] ?? ''),
             'callAttempts' => (int) ($row['call_attempts'] ?? 0),

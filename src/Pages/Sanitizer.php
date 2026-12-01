@@ -626,6 +626,8 @@ final class Sanitizer {
         $base['coupon'] = !empty($checkout['coupon']);
         // Two steps: the buyer's details first, then payment.
         $base['multiStep'] = !empty($checkout['multiStep']);
+        // An advance (the delivery charge or a set amount) by bKash or Nagad before a COD order is accepted.
+        $base['advance'] = \Noksha\Orders\Advance::clean($checkout['advance'] ?? []);
         $base['customFields'] = self::custom_fields($checkout['customFields'] ?? []);
         $base['fieldOrder'] = self::field_order($checkout['fieldOrder'] ?? [], $base['customFields']);
         return $base;

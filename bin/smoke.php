@@ -1387,7 +1387,9 @@ if (Noksha\Catalog\WcProduct::active()) {
     $cc_block = array_values(array_filter($cc['sections'], static fn($s) => $s['id'] === 's_cchtml1'))[0] ?? null;
     check(is_array($cc_block) && $cc_block['props']['js'] === $cc_script, 'a block keeps its JavaScript, backslashes included');
     check($cc['code']['js'] === 'window.ccPage = "a\\b";' && $cc['code']['css'] === 'body{--cc:1}', 'the page keeps its own CSS and JavaScript');
-    check(!str_contains($cc_block['props']['css'], '<') && str_contains($cc_block['props']['css'], '.cc-box{color:red}'), 'CSS cannot open or close tags');
+    // CSS is kept as typed; every "<" is escaped where it is printed (Renderer::custom_code).
+    $cc_printed = Renderer::custom_code($cc)['css'];
+    check(!str_contains($cc_printed, '<') && str_contains($cc_printed, '.cc-box{color:red}'), 'printed CSS cannot open or close tags');
     $cc_code = Renderer::custom_code($cc);
     check(count($cc_code['js']) === 2 && $cc_code['js'][0] === $cc['code']['js'] && !str_contains($cc_code['css'], 'cc-hidden'), 'page code first, then each shown block; hidden blocks add nothing');
     $cc_live = Renderer::document($cc, false);
@@ -1428,6 +1430,93 @@ if (Noksha\Catalog\WcProduct::active()) {
             wp_delete_post($cc_id, true);
         }
     }
+    wp_set_current_user($cc_user_before);
+
+    // ---- Advance on cash on delivery ----
+    // A bKash number to send the advance to, and no OTP in the way of the risky buyer.
+    $ad_wallet = static function ($value) {
+        $value['gateways']['manual_bkash'] = ['enabled' => true, 'number' => '01700000001', 'instructions' => '', 'auto_verify' => false] + (array) ($value['gateways']['manual_bkash'] ?? []);
+        $value['sms']['otp_mode'] = 'off';
+        return $value;
+    };
+    add_filter('option_noksha_settings', $ad_wallet);
+    wp_set_current_user($cc_admin);
+    $ad_page = Pages::create('single', 'en', 'Smoke advance');
+    $ad_doc = Pages::payload($ad_page);
+    $ad_checkout = $ad_doc['checkout'];
+    $ad_checkout['payments'] = ['cod', 'manual_bkash'];
+    $ad_checkout['advance'] = ['mode' => 'delivery', 'who' => 'outside'];
+    Pages::update($ad_page, ['status' => 'publish', 'checkout' => $ad_checkout]);
+    Pages::forget_cached($ad_page);
+    $ad_offer = Pages::document($ad_page)['offer'];
+    $ad_out = (float) $ad_offer['shippingOutside'];
+    $ad_n = 0;
+    $ad_try = static function (array $more) use ($checkout, $ad_page, &$ad_n) {
+        $ad_n++;
+        return $checkout->place($more + [
+            'nonce' => PublicNonce::create(), 'page_id' => $ad_page, 'name' => 'Advance Buyer',
+            'phone' => '0171299' . str_pad((string) (wp_rand(1000, 9999)), 4, '0', STR_PAD_LEFT),
+            'division_id' => '6', 'district_id' => '47', 'upazila_id' => 'thana-dhanmondi',
+            'address' => 'Road 5', 'payment_method' => 'cod', 'session_id' => 'smokeadvance' . $ad_n,
+        ]);
+    };
+    $ad_sylhet = ['division_id' => $sylhet['division_id'], 'district_id' => $sylhet['district_id'], 'upazila_id' => ''];
+    $ad_html = Renderer::article_for_post($ad_page);
+    check(str_contains($ad_html, 'data-advance hidden') && str_contains($ad_html, '01700000001'), 'the order form has the advance box with the wallet number');
+    check((Renderer::script_config(Pages::payload($ad_page), false)['advance']['who'] ?? '') === 'outside', 'the page script knows the advance rule');
+
+    $ad_dhaka = $ad_try([]);
+    $ad_dhaka_row = is_array($ad_dhaka) ? Orders::find_by_number($ad_dhaka['orderNumber']) : null;
+    check($ad_dhaka_row && (float) $ad_dhaka_row['advance'] === 0.0 && $ad_dhaka_row['status'] === 'pending', 'inside Dhaka: no advance, a normal COD order');
+    $ad_ask = $ad_try($ad_sylhet);
+    check($code($ad_ask) === 'noksha_advance_required' && (float) $ad_ask->get_error_data()['advance'] === $ad_out, 'outside Dhaka without a transaction id: the advance (the delivery charge) is asked');
+    check($code($ad_try($ad_sylhet + ['advance_trx' => 'ADV' . wp_generate_password(8, false, false), 'expected_advance' => 1])) === 'noksha_advance_required', 'a page that showed another amount asks again');
+    $ad_trx = 'ADV' . strtoupper(wp_generate_password(8, false, false));
+    $ad_paid = $ad_try($ad_sylhet + ['advance_trx' => $ad_trx, 'expected_advance' => $ad_out]);
+    $ad_row = is_array($ad_paid) ? Orders::find_by_number($ad_paid['orderNumber']) : null;
+    check($ad_row && $ad_row['status'] === 'awaiting_payment' && (float) $ad_row['advance'] === $ad_out && $ad_row['advance_method'] === 'manual_bkash' && $ad_row['trx_id'] === $ad_trx, 'with the advance: the order waits for it, with its wallet and transaction id ' . $code($ad_paid));
+    check($ad_row && abs((float) $ad_row['collect_amount'] - ((float) $ad_row['total'] - $ad_out)) < 0.01 && $ad_row['payment_method'] === 'cod', 'the courier collects the total minus the advance');
+    check($code($ad_try($ad_sylhet + ['advance_trx' => $ad_trx, 'expected_advance' => $ad_out])) === 'noksha_trx_required', 'a transaction id cannot be used twice');
+    check($code($ad_try($ad_sylhet + ['payment_method' => 'manual_bkash', 'trx_id' => 'FULL' . strtoupper(wp_generate_password(8, false, false))])) === '', 'paying everything by bKash needs no advance');
+    if ($ad_row) {
+        $ad_req = new WP_REST_Request('POST', '/noksha/v1/orders/' . $ad_row['id'] . '/confirm-trx');
+        $ad_res = rest_do_request($ad_req);
+        $ad_after = Orders::find((int) $ad_row['id']);
+        check($ad_res->get_status() === 200 && $ad_after['status'] === 'confirmed' && (int) $ad_after['trx_verified'] === 1 && (float) $ad_after['collect_amount'] === (float) $ad_row['collect_amount'], '"advance received" confirms the order and keeps what the courier collects');
+        global $wpdb;
+        $ad_pays = $wpdb->get_results($wpdb->prepare("SELECT gateway, amount, status FROM {$wpdb->prefix}noksha_payments WHERE order_id = %d ORDER BY id", $ad_row['id']), ARRAY_A);
+        check(count($ad_pays) === 2 && $ad_pays[1]['gateway'] === 'manual_bkash' && $ad_pays[1]['status'] === 'paid' && $ad_pays[0]['status'] !== 'paid', 'the advance has its own payment row; the cash part is still due');
+        check(Noksha\Payments\WalletVerifier::method_of($ad_row) === 'manual_bkash', 'the API check looks at the advance wallet');
+    }
+
+    $ad_checkout['advance'] = ['mode' => 'fixed', 'amount' => 150, 'who' => 'all'];
+    Pages::update($ad_page, ['checkout' => $ad_checkout]);
+    Pages::forget_cached($ad_page);
+    $ad_fixed = $ad_try([]);
+    check($code($ad_fixed) === 'noksha_advance_required' && (float) $ad_fixed->get_error_data()['advance'] === 150.0, 'a set amount, from everyone, also inside Dhaka');
+
+    $ad_checkout['advance'] = ['mode' => 'delivery', 'who' => 'risky'];
+    Pages::update($ad_page, ['checkout' => $ad_checkout]);
+    Pages::forget_cached($ad_page);
+    $ad_phone = '0171298' . wp_rand(1000, 9999);
+    $ad_first = $ad_try(['phone' => $ad_phone]);
+    $ad_second = $ad_try(['phone' => $ad_phone]);
+    $ad_third = $ad_try(['phone' => $ad_phone]);
+    check(is_array($ad_first) && is_array($ad_second) && $code($ad_third) === 'noksha_advance_required', 'risky buyers only: a phone ordering a third time in a week is asked for the advance');
+
+    remove_filter('option_noksha_settings', $ad_wallet);
+    add_filter('option_noksha_settings', $ad_no_wallet = static function ($value) {
+        $value['gateways']['manual_bkash']['number'] = '';
+        $value['gateways']['manual_nagad']['number'] = '';
+        return $value;
+    });
+    $ad_checkout['advance'] = ['mode' => 'delivery', 'who' => 'all'];
+    Pages::update($ad_page, ['checkout' => $ad_checkout]);
+    Pages::forget_cached($ad_page);
+    check(is_array($ad_try($ad_sylhet)), 'without a wallet number no advance is asked');
+    check(in_array('advance_no_wallet', array_column(Noksha\Pages\Checkup::run(Pages::document($ad_page)), 'code'), true), 'and the look-over before publishing says so');
+    remove_filter('option_noksha_settings', $ad_no_wallet);
+    wp_delete_post($ad_page, true);
     wp_set_current_user($cc_user_before);
 
     // ---- Home checklist and the admin language ----

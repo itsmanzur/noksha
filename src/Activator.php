@@ -8,7 +8,7 @@
 namespace Noksha;
 
 final class Activator {
-    public const DB_VERSION = '12';
+    public const DB_VERSION = '13';
 
     /** @var array<string, int> Table suffix → minimum DB version that created it. */
     private const TABLE_SINCE = [
@@ -170,7 +170,7 @@ final class Activator {
         if ($found !== $orders) {
             return false;
         }
-        foreach (['otp_verified', 'variant', 'cod_settled', 'call_attempts', 'cod_short', 'wc_order_id', 'discount', 'coupon', 'extra'] as $column) {
+        foreach (['otp_verified', 'variant', 'cod_settled', 'call_attempts', 'cod_short', 'wc_order_id', 'discount', 'coupon', 'extra', 'advance', 'advance_method'] as $column) {
             if (!$wpdb->get_var("SHOW COLUMNS FROM {$orders} LIKE '{$column}'")) {
                 return false;
             }
@@ -223,6 +223,8 @@ final class Activator {
             'discount' => 'decimal(12,2) NOT NULL DEFAULT 0.00',
             'extra' => 'longtext NULL',
             'coupon' => 'varchar(64) NOT NULL DEFAULT \'\'',
+            'advance' => 'decimal(12,2) NOT NULL DEFAULT 0.00',
+            'advance_method' => 'varchar(32) NOT NULL DEFAULT \'\'',
         ];
         foreach ($columns as $name => $definition) {
             $exists = $wpdb->get_var("SHOW COLUMNS FROM {$table} LIKE '{$name}'");
@@ -230,7 +232,8 @@ final class Activator {
                 $wpdb->query("ALTER TABLE {$table} ADD COLUMN {$name} {$definition}");
             }
         }
-        $wpdb->query("UPDATE {$table} SET collect_amount = total WHERE collect_amount = 0 AND total > 0");
+        // An order whose advance covered everything keeps collecting nothing.
+        $wpdb->query("UPDATE {$table} SET collect_amount = total WHERE collect_amount = 0 AND total > 0 AND advance = 0");
         $wpdb->query("UPDATE {$table} SET cod_settled = 0 WHERE cod_settled IS NULL");
 
         $items = $wpdb->prefix . 'noksha_order_items';
@@ -330,6 +333,8 @@ final class Activator {
             wc_order_id bigint(20) unsigned NOT NULL DEFAULT 0,
             discount decimal(12,2) NOT NULL DEFAULT 0.00,
             coupon varchar(64) NOT NULL DEFAULT '',
+            advance decimal(12,2) NOT NULL DEFAULT 0.00,
+            advance_method varchar(32) NOT NULL DEFAULT '',
             extra longtext NULL,
             customer_note text NULL,
             session_id varchar(64) NOT NULL DEFAULT '',

@@ -262,6 +262,19 @@ final class WcBridge {
             if ($order->get_status() !== $target) {
                 $order->set_status($target);
             }
+            $advance = (float) ($row['advance'] ?? 0);
+            if ($advance > 0 && $order->get_meta('_noksha_advance') === '') {
+                $order->update_meta_data('_noksha_advance', $advance);
+                $order->update_meta_data('_noksha_advance_method', (string) ($row['advance_method'] ?? ''));
+                $order->add_order_note(sprintf(
+                    /* translators: 1: amount, 2: wallet name, 3: transaction id, 4: amount the courier collects. */
+                    __('Advance %1$s by %2$s, transaction %3$s. The courier collects %4$s.', 'noksha'),
+                    wc_price($advance),
+                    self::method_title((string) ($row['advance_method'] ?? '')),
+                    $trx,
+                    wc_price((float) ($row['collect_amount'] ?? 0))
+                ));
+            }
             $order->save();
         } finally {
             self::unmute_emails();

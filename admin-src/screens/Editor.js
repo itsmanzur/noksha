@@ -2710,6 +2710,49 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
   );
 }
 
+/**
+ * An advance on cash on delivery: the delivery charge or a set amount, sent by
+ * bKash or Nagad before the order is accepted. The courier collects the rest.
+ */
+function AdvanceFields({ t, checkout, settings, onChange, onSetup }) {
+  const advance = checkout.advance || { mode: 'off', amount: 0, who: 'all' };
+  const on = advance.mode && advance.mode !== 'off';
+  const set = (partial) => onChange({ ...checkout, advance: { ...advance, ...partial } });
+  const gateways = (settings && settings.gateways) || {};
+  // A wallet buyers can send to: turned on, with a number (as on the page).
+  const ready = ['manual_bkash', 'manual_nagad'].some((id) => gateways[id] && gateways[id].enabled && String(gateways[id].number || '').trim());
+  return (
+    <div className="nk-group">
+      <h3>{t('advance.title')}</h3>
+      <p className="nk-help">{t('advance.help')}</p>
+      <Switch checked={on} label={t('advance.on')} onChange={(value) => set({ mode: value ? 'delivery' : 'off' })} />
+      {on ? (
+        <>
+          <span className="nk-ed-label">{t('advance.how')}</span>
+          <Choice label={t('advance.how')} value={advance.mode} onChange={(mode) => set({ mode })} options={[
+            ['delivery', t('advance.delivery')],
+            ['fixed', t('advance.fixed')],
+          ]} />
+          {advance.mode === 'fixed' ? <MoneyField label={t('advance.amount')} value={advance.amount} onChange={(amount) => set({ amount })} /> : null}
+          <span className="nk-ed-label">{t('advance.who')}</span>
+          <Choice label={t('advance.who')} value={advance.who || 'all'} onChange={(who) => set({ who })} options={[
+            ['all', t('advance.whoAll')],
+            ['outside', t('advance.whoOutside')],
+            ['risky', t('advance.whoRisky')],
+          ]} />
+          <p className="nk-help">{t('advance.whoHelp.' + (advance.who || 'all'))}</p>
+          {ready ? null : (
+            <p className="nk-pay-issue">
+              <Icon name="alert" size={14} /> {t('advance.noWallet')}{' '}
+              <button type="button" className="nk-text-btn" onClick={onSetup}>{t('checkout.setup')}</button>
+            </p>
+          )}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
   const customs = Array.isArray(checkout.customFields) ? checkout.customFields : [];
   const order = Array.isArray(checkout.fieldOrder) && checkout.fieldOrder.length
@@ -2861,6 +2904,8 @@ function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
           })}
         </div>
       </div>
+
+      <AdvanceFields t={t} checkout={checkout} settings={settings} onChange={onChange} onSetup={onSetup} />
 
       <Switch
         checked={Boolean(checkout.coupon)}

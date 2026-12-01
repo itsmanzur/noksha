@@ -287,9 +287,11 @@ test.describe('editor: WooCommerce product', () => {
     await expect(page.getByText('What are you selling?')).toBeVisible({ timeout: 20000 });
     await page.getByText('I will write it').click();
     await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByRole('alert')).toContainText('Write the product name');
+    // Each empty field says what it needs.
+    await expect(page.getByText('Write the product name.')).toBeVisible();
     await page.getByLabel('Product name').fill('E2E Easy Honey');
-    await page.getByLabel('Price (৳)', { exact: true }).fill('650');
+    // Required fields show " *" after their name.
+    await page.getByLabel(/^Price \(৳\)/).fill('650');
     await page.screenshot({ path: testInfo.outputPath('easy-1.png'), fullPage: true });
     await page.getByRole('button', { name: 'Continue' }).click();
 

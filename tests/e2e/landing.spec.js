@@ -6,6 +6,32 @@ const fixture = JSON.parse(fs.readFileSync(process.env.NK_E2E_FIXTURE, 'utf8'));
 // "৳1,350" -> 1350
 const amount = (text) => Number(String(text).replace(/[^\d.]/g, '')) || 0;
 
+test.describe('advance on cash on delivery', () => {
+  test('the buyer sends the delivery charge first, and pays the rest on delivery', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(fixture.advanceUrl);
+    const box = page.locator('[data-advance]');
+    await expect(box).toBeVisible();
+    const shipping = amount(await page.locator('[data-shipping]').textContent());
+    const total = amount(await page.locator('[data-total]').textContent());
+    await expect(box.locator('[data-advance-title]')).toContainText(String(shipping));
+    await expect(page.locator('[data-advance-now]')).toContainText(String(shipping));
+    expect(amount(await page.locator('[data-advance-later]').textContent())).toBe(total - shipping);
+
+    await page.locator('input[name="name"]').fill('E2E Buyer');
+    await page.locator('input[name="phone"]').fill('01999000111');
+    await page.locator('textarea[name="address"]').fill('House 1, Road 2');
+    await page.locator('.nk-submit').click();
+    await expect(page.locator('.nk-form-error').first()).toContainText(/Transaction ID/);
+    await page.locator('input[name="advance_trx"]').fill('E2EADV' + Date.now().toString(36).toUpperCase());
+    await page.screenshot({ path: testInfo.outputPath('advance.png'), fullPage: true });
+    await page.locator('.nk-submit').click();
+    await page.waitForURL(/nk_order=/, { timeout: 30000 });
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+});
+
 test.describe('landing page with several products', () => {
   test('tick products, set quantities, pick the area and order', async ({ page }, testInfo) => {
     const errors = [];

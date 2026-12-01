@@ -273,6 +273,8 @@ final class Renderer {
             'maxQty' => WcProduct::max_qty($offer) !== null ? max(1, min(10, (int) WcProduct::max_qty($offer))) : 10,
             'bumps' => is_array($offer['bumps'] ?? null) ? $offer['bumps'] : [],
             'multi' => Cart::is_multi($offer),
+            // An advance by bKash or Nagad on cash on delivery, when the page takes one.
+            'advance' => \Noksha\Orders\Advance::config(is_array($payload['checkout'] ?? null) ? $payload['checkout'] : [], $lang),
             'items' => self::script_items($offer, (int) ($payload['id'] ?? 0)),
             'areas' => Cart::areas($offer, $lang),
             'variant' => (string) ($payload['variant'] ?? 'a'),
@@ -304,6 +306,7 @@ final class Renderer {
                 'otpResend' => Catalog::line($lang, 'otp_resend'),
                 'bumpAdd' => Catalog::line($lang, 'bump_add'),
                 'chooseProduct' => Catalog::line($lang, 'choose_product'),
+                'advanceTitle' => Catalog::line($lang, 'advance_title'),
                 'soldOut' => Catalog::line($lang, 'sold_out'),
                 'couponApplied' => Catalog::line($lang, 'coupon_applied'),
                 'stockLeft' => Catalog::line($lang, 'stock_left'),
@@ -869,6 +872,7 @@ final class Renderer {
             . '<label>' . esc_html(Catalog::line($lang, 'trx'))
             . '<input name="trx_id" inputmode="text" autocomplete="off" maxlength="40"></label>'
             . '</div>'
+            . self::advance_box($checkout, $lang)
             . '<div class="nk-hp" aria-hidden="true"><label>Website<input name="company_website" tabindex="-1" autocomplete="off"></label></div>';
         $submit = '<button class="nk-btn nk-submit" type="submit"' . ($sold_out && !$preview ? ' disabled' : '') . '><span class="nk-btn-label">' . esc_html($button) . '</span><span class="nk-btn-spinner" aria-hidden="true"></span></button>';
         if (!empty($checkout['multiStep'])) {
@@ -964,6 +968,8 @@ final class Renderer {
             . '<div class="nk-tier-row" data-tier-row hidden><dt>' . esc_html(Catalog::line($lang, 'tier_discount')) . '</dt><dd data-tier></dd></div>'
             . '<div class="nk-discount-row" data-discount-row hidden><dt>' . esc_html(Catalog::line($lang, 'discount')) . '</dt><dd data-discount></dd></div>'
             . '<div class="nk-total-row"><dt>' . esc_html(Catalog::line($lang, 'total')) . '</dt><dd data-total>' . esc_html(self::money($subtotal + $shipping, $lang)) . '</dd></div>'
+            . '<div class="nk-advance-row" data-advance-row hidden><dt>' . esc_html(Catalog::line($lang, 'advance_now')) . '</dt><dd data-advance-now></dd></div>'
+            . '<div class="nk-advance-row" data-advance-row hidden><dt>' . esc_html(Catalog::line($lang, 'advance_later')) . '</dt><dd data-advance-later></dd></div>'
             . '</dl>'
             . ($checkout['deliveryNote'] !== '' ? '<p class="nk-note">' . esc_html($checkout['deliveryNote']) . '</p>' : '')
             . ($badges !== '' ? '<ul class="nk-trust">' . $badges . '</ul>' : '')
@@ -972,6 +978,36 @@ final class Renderer {
         return '<section class="nk-section nk-order nk-order-' . esc_attr($position) . '" id="nk-order">'
             . ($multi ? self::picker($offer, $lang) : '')
             . '<div class="nk-order-layout">' . $form . $summary . '</div></section>';
+    }
+
+    /**
+     * Where the buyer sends the advance: the wallet number to copy and a box for the
+     * transaction id. Hidden until the page script finds that an advance applies.
+     */
+    private static function advance_box(array $checkout, string $lang): string {
+        $config = \Noksha\Orders\Advance::config($checkout, $lang);
+        if ($config === null) {
+            return '';
+        }
+        $several = count($config['wallets']) > 1;
+        $rows = '';
+        foreach ($config['wallets'] as $i => $wallet) {
+            $name = esc_html($wallet['label']);
+            $rows .= '<div class="nk-advance-wallet">'
+                . ($several
+                    ? '<label class="nk-advance-pick"><input type="radio" name="advance_method" value="' . esc_attr($wallet['id']) . '"' . ($i === 0 ? ' checked' : '') . '><span>' . $name . '</span></label>'
+                    : '<input type="hidden" name="advance_method" value="' . esc_attr($wallet['id']) . '"><strong>' . $name . '</strong>')
+                . '<span class="nk-wallet-number">' . esc_html($wallet['number']) . '</span>'
+                . '<button type="button" class="nk-btn-ghost" data-copy="' . esc_attr($wallet['number']) . '">' . esc_html(Catalog::line($lang, 'copy')) . '</button>'
+                . '</div>';
+        }
+        return '<div class="nk-advance" data-advance hidden>'
+            . '<p class="nk-advance-title" data-advance-title></p>'
+            . '<p class="nk-muted">' . esc_html(Catalog::line($lang, 'advance_help')) . '</p>'
+            . $rows
+            . '<label class="nk-field" data-field="advance_trx"><span class="nk-field-label">' . esc_html(Catalog::line($lang, 'advance_trx')) . '</span>'
+            . '<input name="advance_trx" autocomplete="off" maxlength="40" inputmode="text"></label>'
+            . '</div>';
     }
 
     /**

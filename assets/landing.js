@@ -335,6 +335,7 @@
     invalid_address: 'address',
     invalid_geo: 'division_id',
     trx_required: 'trx_id',
+    advance_required: 'advance_trx',
     invalid_payment: 'payment_method',
     otp_required: 'otp_code'
   };
@@ -468,6 +469,67 @@
   // The add-on boxes are in the order summary, beside the form, not inside it.
   var bumpInputs = Array.prototype.slice.call(landing.querySelectorAll('[name="bump"]'));
   var bumpInput = bumpInputs[0] || null;
+
+  /* ---- Advance on cash on delivery: sent now by bKash or Nagad ---- */
+
+  var advanceBox = form.querySelector('[data-advance]');
+  var advanceTrx = form.querySelector('[name="advance_trx"]');
+  var currentAdvance = 0;
+  // Set when the server asks this buyer (a risky one) to pay first.
+  var forcedAdvance = 0;
+
+  function chosenMethod() {
+    var checked = form.querySelector('input[name="payment_method"]:checked');
+    return checked ? checked.value : '';
+  }
+
+  // The same rule as the server (Advance::amount); for risky buyers the server decides.
+  function advanceFor(total, shipping) {
+    var rule = cfg.advance;
+    if (!rule || !advanceBox || chosenMethod() !== 'cod') {
+      return 0;
+    }
+    var applies = rule.who === 'all';
+    if (rule.who === 'outside') {
+      var area = form.querySelector('[name="shipping_zone"]:checked');
+      var districtId = district ? String(district.value || '') : '';
+      applies = area ? area.value !== 'inside_dhaka' : districtId !== String(rule.dhaka);
+    }
+    var amount = applies ? (rule.mode === 'delivery' ? shipping : Number(rule.amount) || 0) : 0;
+    if (forcedAdvance > 0) {
+      amount = forcedAdvance;
+    }
+    return Math.round(Math.max(0, Math.min(amount, total)) * 100) / 100;
+  }
+
+  function showAdvance(total, shipping) {
+    var advance = advanceFor(total, shipping);
+    currentAdvance = advance;
+    var taka = function (amount) {
+      return amount > 0 ? money(amount) : '৳0';
+    };
+    if (advanceBox) {
+      advanceBox.hidden = advance <= 0;
+      var title = advanceBox.querySelector('[data-advance-title]');
+      if (title) {
+        title.textContent = String(strings.advanceTitle || '%s').replace('%s', taka(advance));
+      }
+    }
+    if (advanceTrx) {
+      advanceTrx.required = advance > 0;
+    }
+    landing.querySelectorAll('[data-advance-row]').forEach(function (row) {
+      row.hidden = advance <= 0;
+    });
+    var nowEl = landing.querySelector('[data-advance-now]');
+    var laterEl = landing.querySelector('[data-advance-later]');
+    if (nowEl) {
+      nowEl.textContent = taka(advance);
+    }
+    if (laterEl) {
+      laterEl.textContent = taka(Math.max(0, total - advance));
+    }
+  }
 
   function chosenBumps() {
     return bumpInputs.filter(function (input) { return input.checked; }).map(function (input) {
@@ -1186,6 +1248,7 @@
       totalEl.classList.add('nk-total-pop');
       window.setTimeout(function () { totalEl.classList.remove('nk-total-pop'); }, 320);
     }
+    showAdvance(sub - tier - discount + shipping, shipping);
   }
 
   /* ---- Geo combobox ---- */
@@ -1584,6 +1647,8 @@
       var key = panel.getAttribute('data-wallet') || panel.getAttribute('data-payment') || '';
       panel.hidden = !isManual || (key !== '' && key !== method);
     });
+    // The advance is only for cash on delivery.
+    updateTotals();
   }
 
   form.querySelectorAll('input[name="payment_method"]').forEach(function (input) {
@@ -1980,6 +2045,9 @@
       items: cfg.multi ? orderItems() : [],
       expected_items_total: cfg.multi ? pickTotal(picked) : 0,
       shipping_zone: data.get('shipping_zone') || '',
+      advance_method: data.get('advance_method') || '',
+      advance_trx: advanceTrx ? advanceTrx.value.trim() : '',
+      expected_advance: currentAdvance,
       expected_tier_discount: Math.min(tierDiscount(pieces), cfg.multi ? pickTotal(picked) : (Number(cfg.price) || 0) * pieces),
       expected_bumps_total: bumpPrice(),
       otp_code: data.get('otp_code') || '',
@@ -2024,6 +2092,11 @@
         if (!(data.get('otp_code') || '')) {
           sendOtp();
         }
+      }
+      if (code === 'noksha_advance_required' && payload.data) {
+        // The server asks this buyer to send an advance first (or a different amount).
+        forcedAdvance = Number(payload.data.advance) || 0;
+        updateTotals();
       }
       if (code === 'noksha_price_changed' && payload.data) {
         // The page was out of date. Show the new total so the buyer can confirm it.

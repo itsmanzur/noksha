@@ -27,7 +27,11 @@ foreach ((array) $rows as $row) {
     $wpdb->delete($wpdb->prefix . 'noksha_orders', ['id' => (int) $row['id']]);
 }
 
-foreach (['pageId', 'shipPageId', 'manyPageId', 'manyEditId'] as $key) {
+// The wallet number the fixture may have set.
+if (array_key_exists('settingsBefore', $state)) {
+    update_option('noksha_settings', $state['settingsBefore'], false);
+}
+foreach (['pageId', 'shipPageId', 'manyPageId', 'manyEditId', 'advancePageId'] as $key) {
     if (!empty($state[$key])) {
         wp_delete_post((int) $state[$key], true);
     }

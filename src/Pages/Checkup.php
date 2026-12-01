@@ -78,6 +78,10 @@ final class Checkup {
             }
         }
 
+        if (($doc['checkout']['advance']['mode'] ?? 'off') !== 'off' && \Noksha\Orders\Advance::wallets() === []) {
+            $add('advance_no_wallet', 'warn', ['screen' => 'payments']);
+        }
+
         if (WcProduct::is_wc_offer($offer) && \Noksha\Shipping\WcRates::source($offer) !== 'noksha') {
             // The store's own delivery zones decide; nothing to check here.
         } else {

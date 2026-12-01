@@ -15,6 +15,7 @@ use Noksha\Fraud\Blacklist;
 use Noksha\I18n\Catalog;
 use Noksha\Leads\Repository as Leads;
 use Noksha\Notify\Otp;
+use Noksha\Orders\Advance;
 use Noksha\Notify\Sms;
 use Noksha\Pages\PostType;
 use Noksha\Pages\Renderer;
@@ -234,6 +235,7 @@ final class Checkout {
         }
         // The delivery area the buyer picked, when the page asks them to.
         $areas = Cart::areas($doc['offer'], $lang);
+        $picked = '';
         if ($areas !== []) {
             $picked = sanitize_key((string) ($input['shipping_zone'] ?? ''));
             $area = array_column($areas, null, 'id')[$picked] ?? null;
@@ -276,6 +278,34 @@ final class Checkout {
             $otp_verified = 1;
         }
         $session = $this->session((string) ($input['session_id'] ?? ''));
+
+        // An advance on cash on delivery: sent by bKash or Nagad now, the rest to the courier.
+        $advance = $method === 'cod'
+            ? Advance::amount($doc['checkout'], $shipping, $total, (string) $geo['district_id'], $picked, $risk)
+            : 0.0;
+        $advance_method = '';
+        $advance_trx = '';
+        if ($advance > 0) {
+            $wallets = Advance::wallets();
+            $advance_method = sanitize_key((string) ($input['advance_method'] ?? ''));
+            if (!in_array($advance_method, $wallets, true)) {
+                $advance_method = $wallets[0];
+            }
+            $advance_trx = strtoupper((string) preg_replace('/\s+/', '', (string) ($input['advance_trx'] ?? '')));
+            $shown = isset($input['expected_advance']) ? round((float) $input['expected_advance'], 2) : 0.0;
+            // Not shown yet (a risky buyer), shown with another amount, or no transaction id:
+            // send the amount back for the buyer to pay first.
+            if (!preg_match('/^[A-Z0-9]{6,40}$/', $advance_trx) || abs($shown - $advance) > 0.009) {
+                return new \WP_Error('noksha_advance_required', sprintf(Catalog::line($lang, 'advance_required'), Renderer::money($advance, $lang)), [
+                    'status' => 402,
+                    'advance' => $advance,
+                    'field' => 'advance_trx',
+                ]);
+            }
+            if (Repository::trx_exists($advance_trx)) {
+                return new \WP_Error('noksha_trx_required', Catalog::line($lang, 'trx_required'), ['status' => 400, 'field' => 'advance_trx']);
+            }
+        }
 
         // Validate wallet TrxID before insert so bad attempts do not create junk rows.
         $trx_pre = '';
@@ -334,11 +364,14 @@ final class Checkout {
             'shipping' => $shipping,
             'discount' => $tier,
             'total' => $total,
-            'collect_amount' => $total,
+            // The courier collects what is left after the advance.
+            'collect_amount' => round($total - $advance, 2),
+            'advance' => $advance,
+            'advance_method' => $advance_method,
             'cod_settled' => 0,
             'qty' => $qty,
             'risk' => $risk,
-            'trx_id' => '',
+            'trx_id' => $advance_trx,
             'trx_verified' => 0,
             'otp_verified' => $otp_verified,
             'variant' => $variant,
@@ -388,7 +421,7 @@ final class Checkout {
                 'discount' => round($created['discount'] + $tier, 2),
                 'coupon' => $coupon_code,
                 'total' => $total,
-                'collect_amount' => $total,
+                'collect_amount' => max(0.0, round($total - $advance, 2)),
             ], false);
             $order = Repository::find($id) ?: $order;
             $order['product_name'] = $product_name;
@@ -414,6 +447,11 @@ final class Checkout {
             }
             return $this->error('payment_failed', $lang, 500);
         }
+        // Cash on delivery with an advance waits for the advance.
+        if ($advance > 0 && empty($result['error'])) {
+            $result['status'] = 'awaiting_payment';
+            $result['transaction_id'] = $advance_trx;
+        }
 
         Repository::add_payment([
             'order_id' => $id,
@@ -424,6 +462,16 @@ final class Checkout {
             'gateway_ref' => isset($result['gateway_ref']) ? noksha_clip((string) $result['gateway_ref'], 191) : '',
             'raw_response' => isset($result['raw_response']) ? noksha_clip((string) $result['raw_response'], 20000) : '',
         ]);
+
+        if ($advance > 0) {
+            Repository::add_payment([
+                'order_id' => $id,
+                'gateway' => $advance_method,
+                'amount' => $advance,
+                'status' => 'pending',
+                'transaction_id' => $advance_trx,
+            ]);
+        }
 
         if ($network_gateway) {
             if (!empty($result['error'])) {
@@ -451,7 +499,7 @@ final class Checkout {
             // The order is final now: give the WooCommerce order its status and transaction id.
             WcBridge::finalize(Repository::find($id) ?: $order);
         }
-        if (in_array($method, ['manual_bkash', 'manual_nagad'], true)) {
+        if ($advance > 0 || in_array($method, ['manual_bkash', 'manual_nagad'], true)) {
             WalletVerifier::maybe_auto_verify($id);
         }
         Tracker::record($page_id, 'order_placed', $session, $variant);

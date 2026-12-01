@@ -289,7 +289,9 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 
 	const isWallet = WALLET_METHODS.includes(detail.method);
 	const hasTrx = Boolean(detail.trxId);
-	const walletPending = isWallet && hasTrx && !detail.trxVerified;
+	// A cash-on-delivery order with an advance waits on the advance's TrxID.
+	const hasAdvance = Number(detail.advance) > 0;
+	const walletPending = (isWallet || hasAdvance) && hasTrx && !detail.trxVerified;
 	const canShip =
 		(shipping?.available || []).length > 0
 		&& !['shipped', 'delivered', 'cancelled'].includes(detail.status);
@@ -364,7 +366,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 							{t('orders.verifyTrx')}
 						</Button>
 						<Button variant="secondary" loading={busy} onClick={confirmTrx}>
-							{t('orders.confirmTrx')}
+							{t(hasAdvance ? 'orders.confirmAdvance' : 'orders.confirmTrx')}
 						</Button>
 						<Button variant="ghost" loading={busy} onClick={rejectTrx}>
 							{t('orders.rejectTrx')}
@@ -515,6 +517,15 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 				<p style={{ marginTop: 0 }}>
 					<Badge>{t('pay.' + detail.method)}</Badge>
 				</p>
+				{hasAdvance ? (
+					<p className="nk-muted">
+						{t('orders.advance')
+							.replace('{amount}', formatMoney(Number(detail.advance), locale))
+							.replace('{method}', t('pay.' + detail.advanceMethod))}
+						{' · '}
+						{t('orders.advanceCollect').replace('{amount}', formatMoney(Number(detail.collectAmount), locale))}
+					</p>
+				) : null}
 				{detail.trxId ? (
 					<CopyField
 						label={t('orders.trx')}

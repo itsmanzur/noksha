@@ -39,7 +39,8 @@ final class WalletVerifier {
         if (!$order) {
             return ['ok' => false, 'message' => 'Order not found.'];
         }
-        $method = (string) ($order['payment_method'] ?? '');
+        $advance = (float) ($order['advance'] ?? 0);
+        $method = self::method_of($order);
         if (!in_array($method, ['manual_bkash', 'manual_nagad'], true)) {
             return ['ok' => false, 'message' => 'Not a wallet order.'];
         }
@@ -54,7 +55,7 @@ final class WalletVerifier {
             return ['ok' => false, 'message' => 'Wallet API is not configured.'];
         }
 
-        $amount = (float) ($order['total'] ?? 0);
+        $amount = $advance > 0 ? $advance : (float) ($order['total'] ?? 0);
         $result = $method === 'manual_bkash'
             ? self::bkash_search($trx, $amount)
             : self::nagad_search($trx, $amount);
@@ -74,16 +75,15 @@ final class WalletVerifier {
             ];
         }
 
-        Orders::update($order_id, [
-            'status' => 'paid',
-            'trx_verified' => 1,
-            'collect_amount' => 0,
-        ], true, 'wallet');
+        // An advance confirms the order; the courier still collects the rest.
+        Orders::update($order_id, $advance > 0
+            ? ['status' => 'confirmed', 'trx_verified' => 1]
+            : ['status' => 'paid', 'trx_verified' => 1, 'collect_amount' => 0], true, 'wallet');
         Orders::update_payment($order_id, [
             'status' => 'paid',
             'transaction_id' => $trx,
             'raw_response' => isset($result['raw']) ? noksha_clip((string) $result['raw'], 20000) : '',
-        ]);
+        ], $advance > 0 ? $method : '');
         return ['ok' => true, 'verified' => true, 'source' => 'api', 'raw' => $result['raw'] ?? ''];
     }
 
@@ -99,11 +99,17 @@ final class WalletVerifier {
         if (!$order) {
             return;
         }
-        $method = (string) ($order['payment_method'] ?? '');
-        if (!self::ready($method)) {
+        if (!self::ready(self::method_of($order))) {
             return;
         }
         self::schedule_attempt($order_id, 1);
+    }
+
+    /** The wallet the order's transaction id belongs to: the advance's, else the order's own. */
+    public static function method_of(array $order): string {
+        return (float) ($order['advance'] ?? 0) > 0
+            ? (string) ($order['advance_method'] ?? '')
+            : (string) ($order['payment_method'] ?? '');
     }
 
     public static function register_hooks(): void {

@@ -216,6 +216,23 @@ Pages::update($many_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-many'
 // A copy for the editor test to change and save.
 $many_edit_id = Pages::duplicate($many_page_id, 'E2E many for editing');
 
+// A page that asks everyone for the delivery charge as an advance, by bKash.
+$settings_before = get_option('noksha_settings', []);
+$wallet_settings = is_array($settings_before) ? $settings_before : [];
+if (trim((string) ($wallet_settings['gateways']['manual_bkash']['number'] ?? '')) === '' || empty($wallet_settings['gateways']['manual_bkash']['enabled'])) {
+    $wallet_settings['gateways']['manual_bkash'] = array_merge((array) ($wallet_settings['gateways']['manual_bkash'] ?? []), ['enabled' => true, 'number' => '01700000002']);
+    update_option('noksha_settings', $wallet_settings, false);
+}
+$advance_page_id = Pages::create('single', 'en', 'E2E advance');
+$advance_doc = Pages::payload($advance_page_id);
+$advance_checkout = $advance_doc['checkout'];
+foreach (['division', 'district', 'upazila'] as $field) {
+    $advance_checkout['fields'][$field] = ['enabled' => false, 'required' => false];
+}
+$advance_checkout['payments'] = ['cod'];
+$advance_checkout['advance'] = ['mode' => 'delivery', 'who' => 'all'];
+Pages::update($advance_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-advance', 'checkout' => $advance_checkout]);
+
 // An administrator to open the editor with.
 $login = 'nk_e2e';
 $password = wp_generate_password(24, false);
@@ -239,6 +256,8 @@ update_option('noksha_e2e_state', [
     'shipPageId' => $ship_page_id,
     'manyPageId' => $many_page_id,
     'manyEditId' => $many_edit_id,
+    'advancePageId' => $advance_page_id,
+    'settingsBefore' => $settings_before,
     'attachmentIds' => $images,
 ], false);
 
@@ -254,6 +273,7 @@ file_put_contents($out, wp_json_encode([
     'manyPageId' => $many_page_id,
     'manyUrl' => get_permalink($many_page_id),
     'manyEditId' => $many_edit_id,
+    'advanceUrl' => get_permalink($advance_page_id),
     'variations' => $variations,
     'addonId' => $addon_id,
     'user' => $login,

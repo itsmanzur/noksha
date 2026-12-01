@@ -679,6 +679,16 @@ final class Controller {
         if (!$order) {
             return new \WP_Error('noksha_not_found', 'Order not found.', ['status' => 404]);
         }
+        $advance = (float) ($order['advance'] ?? 0);
+        if ($advance > 0 && $order['trx_id'] !== '') {
+            // The advance arrived: the order is confirmed, the courier collects the rest.
+            if (!Orders::can_transition((string) $order['status'], 'confirmed')) {
+                return new \WP_Error('noksha_bad_transition', 'This order cannot be confirmed from its current status.', ['status' => 409]);
+            }
+            Orders::update((int) $order['id'], ['status' => 'confirmed', 'trx_verified' => 1]);
+            Orders::update_payment((int) $order['id'], ['status' => 'paid', 'transaction_id' => $order['trx_id']], (string) $order['advance_method']);
+            return Orders::detail(Orders::find((int) $order['id']));
+        }
         if (!in_array($order['payment_method'], ['manual_bkash', 'manual_nagad'], true) || $order['trx_id'] === '') {
             return new \WP_Error('noksha_trx_required', 'This order has no TrxID to confirm.', ['status' => 400]);
         }
@@ -712,7 +722,8 @@ final class Controller {
         if (!$order) {
             return new \WP_Error('noksha_not_found', 'Order not found.', ['status' => 404]);
         }
-        if (!in_array($order['payment_method'], ['manual_bkash', 'manual_nagad'], true) || $order['trx_id'] === '') {
+        $advance = (float) ($order['advance'] ?? 0) > 0;
+        if ((!$advance && !in_array($order['payment_method'], ['manual_bkash', 'manual_nagad'], true)) || $order['trx_id'] === '') {
             return new \WP_Error('noksha_trx_required', 'This order has no TrxID to reject.', ['status' => 400]);
         }
         if (!Orders::can_transition((string) $order['status'], 'cancelled')) {
@@ -724,7 +735,7 @@ final class Controller {
         ]);
         Orders::update_payment((int) $order['id'], [
             'status' => 'failed',
-        ]);
+        ], $advance ? (string) $order['advance_method'] : '');
         return Orders::detail(Orders::find((int) $order['id']));
     }
 
