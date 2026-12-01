@@ -369,6 +369,8 @@ final class Options {
         ];
         $settings['shipping'] = \Noksha\Shipping\Manager::public_status();
         $settings['onboarding'] = self::onboarding();
+        // Where buyers follow their orders.
+        $settings['trackUrl'] = \Noksha\Front\TrackOrder::url();
         $settings['can_settings'] = Caps::can_settings();
         $settings['locked_by_constant'] = self::locked_secrets();
         $settings['has_secrets'] = [];

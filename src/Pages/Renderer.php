@@ -1225,6 +1225,7 @@ final class Renderer {
             . esc_html(self::money((float) $order['total'], $lang)) . '</p>'
             . ($awaiting ? '<p class="nk-banner">' . esc_html(Catalog::line($lang, 'wallet_help')) . '</p>' : '')
             . '<p class="nk-thanks-call">' . esc_html(Catalog::line($lang, 'thank_you_call')) . '</p>'
+            . '<p class="nk-thanks-track"><a href="' . esc_url(\Noksha\Front\TrackOrder::url($lang)) . '">' . esc_html(Catalog::line($lang, 'track_title')) . '</a></p>'
             . $wa_btn
             . '</div>';
     }

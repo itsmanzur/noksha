@@ -4,6 +4,7 @@ import { useToast } from '../providers';
 import {
   Button,
   Card,
+  CopyField,
   Input,
   RadioCards,
   SecretField,
@@ -188,6 +189,10 @@ export function Settings({ t, locale }) {
           onChange={(e) => patch({ store_name: e.target.value })}
           placeholder={typeof window !== 'undefined' ? (window.nokshaBoot?.storeName || '') : ''}
         />
+        <div>
+          <CopyField label={t('settings.trackUrl')} value={settings.trackUrl || ''} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} />
+          <p className="nk-muted" style={{ margin: '4px 0 0' }}>{t('settings.trackUrlHelp')}</p>
+        </div>
         <Toggle
           label={t('settings.wcEmails')}
           help={t('settings.wcEmailsHelp')}

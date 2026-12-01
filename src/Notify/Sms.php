@@ -13,7 +13,7 @@ final class Sms {
     /** Order events that can send a customer message. */
     public const EVENTS = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled'];
 
-    private const COURIERS = ['steadfast' => 'Steadfast', 'pathao' => 'Pathao', 'redx' => 'RedX'];
+    public const COURIERS = ['steadfast' => 'Steadfast', 'pathao' => 'Pathao', 'redx' => 'RedX'];
 
     public static function store_name(): string {
         $settings = Options::settings();
@@ -176,6 +176,7 @@ final class Sms {
             '{link}' => $link,
             '{tracking}' => $tracking,
             '{confirm}' => self::confirm_text($order, $lang),
+            '{track_page}' => \Noksha\Front\TrackOrder::url($lang),
         ];
     }
 
@@ -188,7 +189,8 @@ final class Sms {
         return ($lang === 'bn' ? ' নিশ্চিত বা বাতিল করুন: ' : ' Confirm or cancel: ') . $link;
     }
 
-    private static function track_link(string $courier, string $track, string $phone): string {
+    /** The courier's own public tracking page for a parcel, or '' when it has none. */
+    public static function track_link(string $courier, string $track, string $phone): string {
         if ($track === '') {
             return '';
         }

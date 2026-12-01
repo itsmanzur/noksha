@@ -111,7 +111,6 @@ final class BuyerConfirm {
         $lang = ($order['language'] ?? (\Noksha\Options::settings()['default_language'] ?? 'en')) === 'bn' ? 'bn' : 'en';
         $say = static fn(string $key): string => esc_html(Catalog::line($lang, $key));
         $money = static fn(float $amount): string => esc_html(Renderer::money($amount, $lang));
-        $store = esc_html(\Noksha\Notify\Sms::store_name());
 
         if ($order === null) {
             $body = '<p>' . $say('confirm_bad') . '</p>';
@@ -151,7 +150,13 @@ final class BuyerConfirm {
             $body = '<h1>' . esc_html(sprintf(Catalog::line($lang, 'confirm_title'), (string) $order['order_number'])) . '</h1>' . $summary . $state;
         }
 
-        return '<!doctype html><html lang="' . $lang . '"><head><meta charset="utf-8">'
+        return self::document($lang, $body);
+    }
+
+    /** A small page of its own in the store's colours: this page and the tracking page. */
+    public static function document(string $lang, string $body): string {
+        $store = esc_html(\Noksha\Notify\Sms::store_name());
+        return '<!doctype html><html lang="' . ($lang === 'bn' ? 'bn' : 'en') . '"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
             . '<title>' . $store . '</title>'
             . '<link rel="stylesheet" href="' . esc_url(NOKSHA_URL . 'assets/fonts.css') . '">'

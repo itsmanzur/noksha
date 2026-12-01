@@ -1569,6 +1569,41 @@ if (Noksha\Catalog\WcProduct::active()) {
     remove_filter('option_noksha_settings', $bc_on);
     wp_delete_post($bc_page, true);
 
+    // ---- The buyer's order tracking page ----
+    $tr_page = Pages::create('single', 'en', 'Smoke tracking');
+    $tr_checkout = Pages::payload($tr_page)['checkout'];
+    $tr_checkout['payments'] = ['cod'];
+    Pages::update($tr_page, ['status' => 'publish', 'checkout' => $tr_checkout]);
+    $tr_phone = '0171296' . wp_rand(1000, 9999);
+    $tr_place = $checkout->place([
+        'nonce' => PublicNonce::create(), 'page_id' => $tr_page, 'name' => 'Track Buyer', 'phone' => $tr_phone,
+        'division_id' => '6', 'district_id' => '47', 'upazila_id' => 'thana-dhanmondi', 'address' => 'Road 9',
+        'payment_method' => 'cod', 'session_id' => 'smoketrack01',
+    ]);
+    $tr_row = is_array($tr_place) ? Orders::find_by_number($tr_place['orderNumber']) : null;
+    $tr_find = Noksha\Front\TrackOrder::class;
+    check($tr_row && $tr_find::find($tr_phone, $tr_row['order_number'])['id'] === $tr_row['id'], 'the page finds an order by phone and order number');
+    check($tr_find::find('+88' . $tr_phone, strtolower(substr($tr_row['order_number'], 3)))['id'] === $tr_row['id'], 'a +88 phone and a number without "NK-", in small letters, work too');
+    check($tr_find::find('01799999999', $tr_row['order_number']) === null && $tr_find::find($tr_phone, '') === null, 'another phone, or no number, finds nothing');
+    $tr_html = $tr_find::body('/x', 'en', ['nk_track_phone' => $tr_phone, 'nk_track_number' => $tr_row['order_number']]);
+    check(str_contains($tr_html, '<li class="is-now" aria-current="step">Order placed</li>') && str_contains($tr_html, 'Confirm or cancel this order') && str_contains($tr_html, 'Track Buyer') === false, 'a waiting order: first step, a confirm link, and no name or address on show');
+    check(str_contains($tr_find::body('/x', 'en', ['nk_track_phone' => $tr_phone, 'nk_track_number' => 'NK-000000-ZZZZ']), 'No order matches'), 'a wrong number says so');
+    check(str_contains($tr_find::body('/x', 'en', []), 'name="nk_track_phone"') && !str_contains($tr_find::body('/x', 'en', []), 'nk-t-result'), 'with nothing asked yet, only the form');
+    Orders::update((int) $tr_row['id'], ['status' => 'confirmed']);
+    Orders::update((int) $tr_row['id'], ['status' => 'shipped', 'courier' => 'redx', 'tracking_code' => 'RX12345']);
+    $tr_ship = $tr_find::order(Orders::find((int) $tr_row['id']), 'en');
+    check(str_contains($tr_ship, '<li class="is-done">Confirmed</li>') && str_contains($tr_ship, 'aria-current="step">With the courier') && str_contains($tr_ship, 'RedX') && str_contains($tr_ship, 'redx.com.bd/track-global-parcel/?trackingId=RX12345'), 'a shipped order shows its step, courier, code and the courier\'s tracking link');
+    Orders::update((int) $tr_row['id'], ['status' => 'cancelled']);
+    check(str_contains($tr_find::order(Orders::find((int) $tr_row['id']), 'bn'), 'এই অর্ডারটি বাতিল হয়েছে'), 'a cancelled order gets a note instead of steps, in Bangla too');
+    check(shortcode_exists('noksha_track_order') && str_contains(do_shortcode('[noksha_track_order lang="bn"]'), 'আপনার অর্ডার ট্র্যাক করুন'), 'the shortcode shows the form');
+    add_filter('option_noksha_settings', $tr_text = static function ($value) {
+        $value['sms']['events']['delivered']['en'] = 'Delivered. Track: {track_page}';
+        return $value;
+    });
+    check(str_contains((string) Noksha\Notify\Sms::message('delivered', $tr_row), '?nktrack=1&lang=en'), '{track_page} puts the tracking address in an SMS');
+    remove_filter('option_noksha_settings', $tr_text);
+    wp_delete_post($tr_page, true);
+
     // ---- Home checklist and the admin language ----
     $board_before = get_option('noksha_onboarding', []);
     $board = Options::update_onboarding(['shared' => false]);

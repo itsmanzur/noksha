@@ -1,0 +1,212 @@
+<?php
+/**
+ * A page where buyers follow their order: phone number and order number in,
+ * the order's steps, items and courier tracking out.
+ *
+ * It works at /?nktrack=1 without making a page, and as the shortcode
+ * [noksha_track_order] inside any page. Both numbers are needed, so nobody can
+ * list someone's orders by phone alone, and tries are limited per address.
+ * Looking up changes nothing.
+ *
+ * @package Noksha
+ */
+
+namespace Noksha\Front;
+
+use Noksha\I18n\Catalog;
+use Noksha\Notify\Sms;
+use Noksha\Orders\Repository as Orders;
+use Noksha\Pages\Renderer;
+use Noksha\Region\Phone;
+use Noksha\Support\RateLimit;
+
+final class TrackOrder {
+    public const PARAM = 'nktrack';
+    public const SHORTCODE = 'noksha_track_order';
+
+    /** Where each status sits on the step line; others get a note instead. */
+    private const STEP = [
+        'pending' => 0,
+        'no_answer' => 0,
+        'awaiting_payment' => 0,
+        'confirmed' => 1,
+        'paid' => 1,
+        'shipped' => 2,
+        'delivered' => 3,
+    ];
+
+    public static function register(): void {
+        add_action('template_redirect', [self::class, 'handle'], 0);
+        add_shortcode(self::SHORTCODE, [self::class, 'shortcode']);
+    }
+
+    public static function url(string $lang = ''): string {
+        $args = [self::PARAM => '1'];
+        if ($lang === 'bn' || $lang === 'en') {
+            $args['lang'] = $lang;
+        }
+        return add_query_arg($args, home_url('/'));
+    }
+
+    /** The order with this number, when the phone is the one it was placed with. */
+    public static function find(string $phone, string $number): ?array {
+        $phone = Phone::normalize($phone);
+        $number = strtoupper((string) preg_replace('/\s+/', '', $number));
+        if ($phone === '' || $number === '') {
+            return null;
+        }
+        // The SMS shows "NK-…"; a buyer may leave the prefix out.
+        if (!str_starts_with($number, 'NK-')) {
+            $number = 'NK-' . $number;
+        }
+        $order = Orders::find_by_number($number);
+        return $order && hash_equals((string) $order['phone'], $phone) ? $order : null;
+    }
+
+    public static function handle(): void {
+        if (!isset($_GET[self::PARAM])) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            return;
+        }
+        if (!defined('DONOTCACHEPAGE')) {
+            define('DONOTCACHEPAGE', true);
+        }
+        nocache_headers();
+        header('Content-Type: text/html; charset=utf-8');
+        $lang = self::lang();
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- body() escapes everything it prints.
+        echo BuyerConfirm::document($lang, '<style>' . self::STYLE . '</style>' . self::body(self::url($lang), $lang));
+        exit;
+    }
+
+    /** The same form and result inside a page of the site's theme. */
+    public static function shortcode($atts = []): string {
+        $atts = shortcode_atts(['lang' => ''], is_array($atts) ? $atts : [], self::SHORTCODE);
+        $lang = in_array($atts['lang'], ['bn', 'en'], true) ? $atts['lang'] : self::lang();
+        return '<style>' . self::STYLE . '</style>' . self::body((string) get_permalink(), $lang);
+    }
+
+    private static function lang(): string {
+        $asked = isset($_GET['lang']) ? sanitize_key(wp_unslash($_GET['lang'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        if ($asked === 'bn' || $asked === 'en') {
+            return $asked;
+        }
+        return (\Noksha\Options::settings()['default_language'] ?? 'en') === 'bn' ? 'bn' : 'en';
+    }
+
+    /**
+     * The form, and below it the order or why none was found.
+     * Read-only, so a plain form post needs no token; tries are rate limited.
+     */
+    public static function body(string $action, string $lang, ?array $post = null): string {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- a lookup that changes nothing.
+        $post ??= isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' ? wp_unslash($_POST) : [];
+        $phone = sanitize_text_field((string) ($post['nk_track_phone'] ?? ''));
+        $number = sanitize_text_field((string) ($post['nk_track_number'] ?? ''));
+        $say = static fn(string $key): string => esc_html(Catalog::line($lang, $key));
+
+        $result = '';
+        if ($phone !== '' || $number !== '') {
+            if (RateLimit::hit('track', 20)) {
+                $result = '<p class="nk-t-note" role="alert">' . $say('track_busy') . '</p>';
+            } else {
+                $order = self::find($phone, $number);
+                $result = $order === null
+                    ? '<p class="nk-t-note" role="alert">' . $say('track_not_found') . '</p>'
+                    : self::order($order, $lang);
+            }
+        }
+
+        return '<div class="nk-track">'
+            . '<h1>' . $say('track_title') . '</h1>'
+            . '<p class="nk-t-muted">' . $say('track_help') . '</p>'
+            . '<form method="post" action="' . esc_url($action) . '" class="nk-t-form">'
+            . '<label for="nk-t-phone">' . $say('track_phone') . '</label>'
+            . '<input id="nk-t-phone" name="nk_track_phone" type="tel" inputmode="tel" autocomplete="tel" required value="' . esc_attr($phone) . '">'
+            . '<label for="nk-t-number">' . $say('track_number') . '</label>'
+            . '<input id="nk-t-number" name="nk_track_number" autocomplete="off" placeholder="NK-" required value="' . esc_attr($number) . '">'
+            . '<button type="submit">' . $say('track_button') . '</button>'
+            . '</form>'
+            . $result
+            . '</div>';
+    }
+
+    /** One order: where it is, what is in it, and the courier's tracking. */
+    public static function order(array $order, string $lang): string {
+        $say = static fn(string $key): string => esc_html(Catalog::line($lang, $key));
+        $money = static fn(float $amount): string => esc_html(Renderer::money($amount, $lang));
+        $status = (string) $order['status'];
+
+        if (isset(self::STEP[$status])) {
+            $at = self::STEP[$status];
+            $steps = '';
+            foreach (['track_step_placed', 'track_step_confirmed', 'track_step_shipped', 'track_step_delivered'] as $i => $key) {
+                $class = $i < $at ? 'is-done' : ($i === $at ? 'is-now' : '');
+                $steps .= '<li class="' . $class . '"' . ($i === $at ? ' aria-current="step"' : '') . '>' . $say($key) . '</li>';
+            }
+            $where = '<ol class="nk-t-steps">' . $steps . '</ol>';
+            if ($status === 'awaiting_payment') {
+                $where .= '<p class="nk-t-note">' . $say('confirm_waiting') . '</p>';
+            }
+        } else {
+            $where = '<p class="nk-t-note">' . $say($status === 'returned' ? 'track_returned' : 'confirm_cancelled') . '</p>';
+        }
+
+        $lines = '';
+        foreach (Orders::items((int) $order['id']) as $item) {
+            $lines .= '<li><span>' . esc_html((string) $item['name']) . ' × ' . esc_html((string) $item['qty']) . '</span>'
+                . '<strong>' . $money((float) $item['price'] * (int) $item['qty']) . '</strong></li>';
+        }
+        $collect = (float) ($order['collect_amount'] ?? $order['total']);
+        $code = (string) ($order['tracking_code'] ?? '');
+        $courier = (string) ($order['courier'] ?? '');
+        $courier_html = '';
+        if ($code !== '') {
+            $link = Sms::track_link($courier, $code, (string) $order['phone']);
+            $courier_html = '<dl class="nk-t-dl">'
+                . '<div><dt>' . $say('track_courier') . '</dt><dd>' . esc_html(Sms::COURIERS[$courier] ?? $courier) . '</dd></div>'
+                . '<div><dt>' . $say('track_code') . '</dt><dd>' . esc_html($code) . '</dd></div>'
+                . '</dl>'
+                . ($link !== '' ? '<p><a href="' . esc_url($link) . '" target="_blank" rel="noopener">' . $say('track_courier_link') . '</a></p>' : '');
+        }
+        $confirm = BuyerConfirm::link($order);
+
+        return '<section class="nk-t-result" aria-live="polite">'
+            . '<h2>' . esc_html((string) $order['order_number']) . '</h2>'
+            . '<p class="nk-t-muted">' . esc_html(sprintf(Catalog::line($lang, 'track_placed_on'), mysql2date((string) get_option('date_format'), (string) $order['created_at']))) . '</p>'
+            . $where
+            . ($confirm !== '' ? '<p><a class="nk-t-button" href="' . esc_url($confirm) . '">' . $say('track_confirm') . '</a></p>' : '')
+            . $courier_html
+            . '<ul class="nk-t-lines">' . $lines . '</ul>'
+            . '<dl class="nk-t-dl">'
+            . '<div><dt>' . $say('total') . '</dt><dd>' . $money((float) $order['total']) . '</dd></div>'
+            . ($collect > 0 && !in_array($status, ['delivered', 'cancelled', 'fake', 'returned'], true)
+                ? '<div><dt>' . $say('advance_later') . '</dt><dd>' . $money($collect) . '</dd></div>' : '')
+            . '</dl>'
+            . '</section>';
+    }
+
+    /** Scoped to .nk-track, so the shortcode does not restyle the theme around it. */
+    private const STYLE = '.nk-track{display:flex;flex-direction:column;gap:14px;max-width:480px}'
+        . '.nk-track h1{margin:0;font-size:1.35rem;line-height:1.3}.nk-track h2{margin:0;font-size:1.15rem}'
+        . '.nk-track p{margin:0}.nk-t-muted{opacity:.75}'
+        . '.nk-t-form{display:flex;flex-direction:column;gap:6px}'
+        . '.nk-t-form label{font-weight:600;margin-top:6px}'
+        . '.nk-t-form input{min-height:48px;padding:8px 12px;border:1px solid var(--noksha-color-border,#cfd6d0);border-radius:var(--noksha-radius,10px);font:inherit;background:#fff;color:#1c2420}'
+        . '.nk-t-form button,.nk-t-button{display:inline-flex;align-items:center;justify-content:center;min-height:50px;margin-top:10px;padding:0 18px;border:0;border-radius:var(--noksha-radius,10px);'
+        . 'background:var(--noksha-color-brand,#0f6b52);color:var(--noksha-color-brand-foreground,#fff);font:inherit;font-weight:700;text-decoration:none;cursor:pointer}'
+        . '.nk-t-note{padding:12px 14px;border-radius:var(--noksha-radius,10px);background:rgba(180,120,0,.1)}'
+        . '.nk-t-result{display:flex;flex-direction:column;gap:12px;padding-top:8px;border-top:1px solid var(--noksha-color-border,#dde3dd)}'
+        . '.nk-t-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0}'
+        . '.nk-t-steps li{position:relative;padding:6px 0 14px 30px;opacity:.55}'
+        . '.nk-t-steps li::before{content:"";position:absolute;left:4px;top:10px;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}'
+        . '.nk-t-steps li::after{content:"";position:absolute;left:10px;top:26px;bottom:-2px;width:2px;background:currentColor;opacity:.4}'
+        . '.nk-t-steps li:last-child::after{display:none}'
+        . '.nk-t-steps li.is-done,.nk-t-steps li.is-now{opacity:1}'
+        . '.nk-t-steps li.is-done::before{background:var(--noksha-color-brand,#0f6b52);border-color:var(--noksha-color-brand,#0f6b52)}'
+        . '.nk-t-steps li.is-now{font-weight:700}'
+        . '.nk-t-steps li.is-now::before{border-color:var(--noksha-color-brand,#0f6b52);box-shadow:0 0 0 4px rgba(15,107,82,.18)}'
+        . '.nk-t-lines{margin:0;padding:0;list-style:none}'
+        . '.nk-t-lines li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--noksha-color-border,#dde3dd)}'
+        . '.nk-t-dl{margin:0;display:flex;flex-direction:column;gap:6px}.nk-t-dl div{display:flex;justify-content:space-between;gap:12px}'
+        . '.nk-t-dl dt{opacity:.75}.nk-t-dl dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}';
+}

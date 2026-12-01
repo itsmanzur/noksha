@@ -37,5 +37,6 @@ final class Plugin {
         (new Controller())->register();
         (new Assets())->register();
         \Noksha\Front\BuyerConfirm::register();
+        \Noksha\Front\TrackOrder::register();
     }
 }

@@ -28,6 +28,28 @@ test.describe('the buyer confirms by the SMS link', () => {
   });
 });
 
+test.describe('order tracking page', () => {
+  test('the buyer finds the order by phone and order number', async ({ page }, testInfo) => {
+    const number = decodeURIComponent(fixture.confirmUrl.split('nkc=')[1]).split('.')[0];
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/?nktrack=1&lang=en');
+    await expect(page.getByRole('heading', { name: 'Track your order' })).toBeVisible();
+
+    await page.getByLabel('Phone number').fill('01999000111');
+    await page.getByLabel('Order number').fill('NK-000000-ZZZZ');
+    await page.getByRole('button', { name: 'Show my order' }).click();
+    await expect(page.getByRole('alert')).toContainText('No order matches');
+
+    // The SMS link test before this one confirmed the order.
+    await page.getByLabel('Order number').fill(number.replace('NK-', '').toLowerCase());
+    await page.getByRole('button', { name: 'Show my order' }).click();
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(number);
+    await expect(page.locator('[aria-current="step"]')).toHaveText('Confirmed');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await page.screenshot({ path: testInfo.outputPath('tracking.png'), fullPage: true });
+  });
+});
+
 test.describe('advance on cash on delivery', () => {
   test('the buyer sends the delivery charge first, and pays the rest on delivery', async ({ page }, testInfo) => {
     const errors = [];
