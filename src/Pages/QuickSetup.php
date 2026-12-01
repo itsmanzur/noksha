@@ -189,7 +189,8 @@ final class QuickSetup {
         $out = [];
         foreach (array_slice(array_unique(array_filter(array_map('intval', $ids))), 0, Cart::MAX_ITEMS) as $id) {
             $product = wc_get_product($id);
-            if ($product && $product->get_status() === 'publish' && in_array($product->get_type(), ['simple', 'variable'], true)) {
+            if ($product && $product->get_status() === 'publish' && in_array($product->get_type(), ['simple', 'variable'], true)
+                && $product->is_purchasable() && (float) $product->get_price() > 0) {
                 $out[] = $product;
             }
         }

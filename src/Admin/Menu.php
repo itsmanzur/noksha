@@ -86,7 +86,7 @@ final class Menu {
                 'noksha-admin-app',
                 NOKSHA_URL . 'build/admin.css',
                 $style_deps,
-                $asset['version']
+                $asset['version'] . '.' . (int) filemtime(NOKSHA_DIR . 'build/admin.css')
             );
             wp_style_add_data('noksha-admin-app', 'rtl', 'replace');
             $style_deps[] = 'noksha-admin-app';
@@ -96,7 +96,9 @@ final class Menu {
                 'noksha-admin',
                 NOKSHA_URL . 'build/style-admin.css',
                 $style_deps,
-                $asset['version']
+                // The asset version is the script's hash; add the stylesheet's own time so a
+                // CSS-only change is not served from the browser cache.
+                $asset['version'] . '.' . (int) filemtime(NOKSHA_DIR . 'build/style-admin.css')
             );
             wp_style_add_data('noksha-admin', 'rtl', 'replace');
         }
@@ -111,6 +113,7 @@ final class Menu {
             'noksha-admin',
             'window.nokshaBoot = ' . wp_json_encode([
                 'root' => esc_url_raw(rest_url('noksha/v1/')),
+                'adminUrl' => esc_url_raw(admin_url()),
                 'nonce' => wp_create_nonce('wp_rest'),
                 'locale' => $locale,
                 'theme' => Prefs::theme(),

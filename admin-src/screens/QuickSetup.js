@@ -1,28 +1,47 @@
 import { useEffect, useState } from '@wordpress/element';
+import { Check, ExternalLink, ImagePlus, PenLine, Search, Store, Trash2, X } from 'lucide-react';
 import { api } from '../api';
+import { formatMoney, formatNumber } from '../format';
 import { useToast } from '../providers';
 import { Button, Input, RadioCards, Stepper, Textarea } from '../ui';
-import { templateOptions } from './TemplateThumb';
+import { LOOKS, templateOptions } from './TemplateThumb';
 
 const DESIGNS = ['single', 'fashion', 'food', 'health', 'home', 'beauty', 'gadget'];
 const MAX_PRODUCTS = 20;
+const DELIVERY_PRESETS = [
+  { inside: '60', outside: '120' },
+  { inside: '70', outside: '130' },
+  { inside: '80', outside: '150' },
+  { inside: '0', outside: '0' },
+];
+
+function adminLink(path) {
+  const base = (window.nokshaBoot && window.nokshaBoot.adminUrl) || '';
+  return base ? base + path : '';
+}
 
 /**
  * Easy setup: three plain questions, then a draft page. For someone who has
  * never built a page; everything can still be changed in the editor.
+ *
+ * The first question is where the product comes from: the WooCommerce store
+ * (name, price and photo are read from there) or written here by hand. A small
+ * preview beside the questions shows the page as the answers come in.
  */
 export function QuickSetup({ t, go, locale }) {
   const { success, toast } = useToast();
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  // null while loading, then whether the shop has WooCommerce.
-  const [hasStore, setHasStore] = useState(null);
+  const [errors, setErrors] = useState({});
+  const [banner, setBanner] = useState('');
+  // null while loading; then { active, count } for the WooCommerce store.
+  const [store, setStore] = useState(null);
   const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
   const [products, setProducts] = useState([]);
   const [picked, setPicked] = useState([]);
   const [form, setForm] = useState({
-    source: 'custom',
+    source: '',
     name: '',
     price: '',
     compareAt: '',
@@ -36,38 +55,59 @@ export function QuickSetup({ t, go, locale }) {
     title: '',
   });
   const set = (partial) => {
-    setError('');
+    setBanner('');
+    setErrors((current) => {
+      const next = { ...current };
+      Object.keys(partial).forEach((key) => { delete next[key]; });
+      return next;
+    });
     setForm((current) => ({ ...current, ...partial }));
   };
 
   useEffect(() => {
     api('wc-products?q=')
       .then((data) => {
-        const active = data.active !== false && (data.products || []).length > 0;
-        setHasStore(active);
-        if (active) set({ source: 'woocommerce' });
+        const active = data.active !== false;
+        const list = data.products || [];
+        setStore({ active, count: list.length });
+        setProducts(list);
+        // A shop with products starts on its products; otherwise writing by hand.
+        setForm((current) => ({ ...current, source: active && list.length ? 'woocommerce' : 'custom' }));
       })
-      .catch(() => setHasStore(false));
+      .catch(() => {
+        setStore({ active: false, count: 0 });
+        setForm((current) => ({ ...current, source: 'custom' }));
+      });
   }, []);
-
-  useEffect(() => {
-    if (!hasStore) return undefined;
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      api('wc-products?q=' + encodeURIComponent(query))
-        .then((data) => { if (!cancelled) setProducts(data.products || []); })
-        .catch(() => { if (!cancelled) setProducts([]); });
-    }, query ? 250 : 0);
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [hasStore, query]);
 
   const fromStore = form.source === 'woocommerce';
 
+  useEffect(() => {
+    if (!store || !store.active || !fromStore) return undefined;
+    let cancelled = false;
+    setSearching(true);
+    const timer = window.setTimeout(() => {
+      api('wc-products?q=' + encodeURIComponent(query))
+        .then((data) => { if (!cancelled) setProducts(data.products || []); })
+        .catch(() => { if (!cancelled) setProducts([]); })
+        .finally(() => { if (!cancelled) setSearching(false); });
+    }, query ? 250 : 0);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [store, fromStore, query]);
+
+  // The name box gets the cursor when the seller chooses to write by hand.
+  useEffect(() => {
+    const box = step === 0 && form.source === 'custom' ? document.getElementById('nk-quick-name') : null;
+    if (box) box.focus();
+  }, [form.source, step]);
+
   function toggle(product) {
-    setError('');
+    if (!product.sellable) return;
+    setBanner('');
+    setErrors({});
     setPicked((current) => (current.some((item) => item.id === product.id)
       ? current.filter((item) => item.id !== product.id)
-      : current.concat({ id: product.id, name: product.name }).slice(0, MAX_PRODUCTS)));
+      : current.concat(product).slice(0, MAX_PRODUCTS)));
   }
 
   function chooseImage() {
@@ -77,168 +117,397 @@ export function QuickSetup({ t, go, locale }) {
     frame.open();
   }
 
-  // What is still missing on this step, in words; '' when it can go on.
-  function missing() {
-    if (step !== 0) return '';
-    if (fromStore) return picked.length ? '' : t('quick.needProduct');
-    if (!form.name.trim()) return t('quick.needName');
-    return Number(form.price) > 0 ? '' : t('quick.needPrice');
+  // What is wrong on this step, by field; empty when it can go on.
+  function problems() {
+    if (step === 0) {
+      if (fromStore) return picked.length ? {} : { products: t('quick.needProduct') };
+      const out = {};
+      if (!form.name.trim()) out.name = t('quick.needName');
+      if (!(Number(form.price) > 0)) out.price = t('quick.needPrice');
+      if (Number(form.compareAt) > 0 && Number(form.compareAt) <= Number(form.price)) out.compareAt = t('quick.compareLow');
+      return out;
+    }
+    if (step === 1) {
+      const out = {};
+      if (form.inside === '' || Number(form.inside) < 0) out.inside = t('quick.needCharge');
+      if (form.outside === '' || Number(form.outside) < 0) out.outside = t('quick.needCharge');
+      return out;
+    }
+    return {};
   }
 
-  function next() {
-    const problem = missing();
-    if (problem) {
-      setError(problem);
+  function next(event) {
+    if (event) event.preventDefault();
+    const found = problems();
+    if (Object.keys(found).length) {
+      setErrors(found);
       return;
     }
-    setError('');
-    setStep(step + 1);
-    window.scrollTo(0, 0);
+    setErrors({});
+    if (step < 2) {
+      setStep(step + 1);
+      window.scrollTo(0, 0);
+    } else {
+      create();
+    }
   }
 
   function create() {
     setBusy(true);
-    setError('');
+    setBanner('');
     api('pages/quick', { method: 'POST', body: { ...form, productIds: fromStore ? picked.map((item) => item.id) : [] } })
       .then((page) => {
         success(t('quick.made'));
         go('pages/' + page.id);
       })
       .catch((err) => {
-        setError(err.message || t('common.error'));
+        setBanner(err.message || t('common.error'));
         toast({ message: err.message || t('common.error') });
         setBusy(false);
       });
   }
 
   const steps = ['quick.stepProduct', 'quick.stepDelivery', 'quick.stepLook'].map((key) => ({ id: key, label: t(key) }));
+  const off = (() => {
+    const price = Number(form.price);
+    const was = Number(form.compareAt);
+    return price > 0 && was > price ? Math.round(((was - price) / was) * 100) : 0;
+  })();
 
   return (
-    <div className="nk-welcome nk-quick">
-      <div className="nk-welcome-card">
-        <h1 style={{ margin: 0 }}>{t('quick.title')}</h1>
-        <Stepper steps={steps} current={step} />
+    <div className="nk-quick">
+      <div className="nk-quick-layout">
+        <form className="nk-welcome-card nk-quick-main" onSubmit={next} noValidate>
+          <h1 style={{ margin: 0 }}>{t('quick.title')}</h1>
+          <Stepper steps={steps} current={step} />
 
-        {step === 0 && hasStore === null ? <p className="nk-muted">{t('common.loading')}</p> : null}
-        {step === 0 && hasStore !== null ? (
-          <div className="nk-detail-stack">
-            <h2 className="nk-quick-question">{t('quick.what')}</h2>
-            {hasStore ? (
+          {step === 0 && store === null ? <p className="nk-muted" role="status">{t('common.loading')}</p> : null}
+          {step === 0 && store !== null ? (
+            <div className="nk-detail-stack">
+              <h2 className="nk-quick-question">{t('quick.what')}</h2>
               <RadioCards
                 legend={t('quick.where')}
+                className="nk-quick-source"
                 value={form.source}
-                onChange={(source) => set({ source })}
+                onChange={(source) => { set({ source }); setErrors({}); }}
                 options={[
-                  { value: 'woocommerce', label: t('quick.fromStore'), description: t('quick.fromStoreHelp') },
-                  { value: 'custom', label: t('quick.byHand'), description: t('quick.byHandHelp') },
+                  {
+                    value: 'woocommerce',
+                    icon: <Store size={22} />,
+                    label: t('quick.fromStore'),
+                    description: !store.active ? t('quick.noWoo') : t('quick.fromStoreHelp'),
+                    disabled: !store.active,
+                  },
+                  { value: 'custom', icon: <PenLine size={22} />, label: t('quick.byHand'), description: t('quick.byHandHelp') },
                 ]}
               />
-            ) : null}
-            {fromStore ? (
-              <>
-                <p className="nk-muted">{t('quick.pickHelp')}</p>
-                <Input label={t('offer.wcSearch')} value={query} placeholder={t('offer.wcSearchPlaceholder')} onChange={(e) => setQuery(e.target.value)} />
-                <ul className="nk-quick-products">
-                  {products.map((product) => {
-                    const on = picked.some((item) => item.id === product.id);
-                    return (
-                      <li key={product.id}>
-                        <label className={on ? 'is-picked' : ''}>
-                          <input type="checkbox" checked={on} onChange={() => toggle(product)} />
-                          {product.imageUrl ? <img src={product.imageUrl} alt="" width="40" height="40" /> : <span className="nk-quick-noimg" />}
-                          <span>
-                            <strong>{product.name}</strong>
-                            <small className="nk-muted">{product.priceHtml}{product.inStock ? '' : ' · ' + t('offer.wcOut')}</small>
-                          </span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {products.length === 0 ? <p className="nk-muted">{t('offer.wcNone')}</p> : null}
-                {picked.length ? (
-                  <p role="status">
-                    <strong>{t('quick.picked').replace('{n}', String(picked.length))}</strong> {picked.map((item) => item.name).join(', ')}
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <>
-                <Input label={t('quick.name')} value={form.name} placeholder={t('quick.namePlaceholder')} maxLength={120} onChange={(e) => set({ name: e.target.value })} />
-                <div className="nk-quick-two">
-                  <Input label={t('quick.price')} type="number" min="0" value={form.price} onChange={(e) => set({ price: e.target.value })} />
-                  <Input label={t('quick.compare')} type="number" min="0" value={form.compareAt} onChange={(e) => set({ compareAt: e.target.value })} />
-                </div>
-                <div className="nk-quick-photo">
-                  {form.imageUrl ? <img src={form.imageUrl} alt="" width="96" height="96" /> : null}
-                  <Button variant="secondary" onClick={chooseImage}>{form.imageUrl ? t('image.change') : t('quick.photo')}</Button>
-                </div>
-                <Textarea label={t('quick.description')} rows={3} value={form.description} maxLength={800} onChange={(e) => set({ description: e.target.value })} />
-              </>
-            )}
-          </div>
-        ) : null}
 
-        {step === 1 ? (
-          <div className="nk-detail-stack">
-            <h2 className="nk-quick-question">{t('quick.delivery')}</h2>
-            <p className="nk-muted">{t('quick.deliveryHelp')}</p>
-            <div className="nk-quick-two">
-              <Input label={t('quick.inside')} type="number" min="0" value={form.inside} onChange={(e) => set({ inside: e.target.value })} />
-              <Input label={t('quick.outside')} type="number" min="0" value={form.outside} onChange={(e) => set({ outside: e.target.value })} />
+              {fromStore ? (
+                <StorePicker
+                  t={t}
+                  locale={locale}
+                  query={query}
+                  setQuery={setQuery}
+                  searching={searching}
+                  products={products}
+                  picked={picked}
+                  toggle={toggle}
+                  storeEmpty={store.count === 0 && query === ''}
+                  error={errors.products}
+                />
+              ) : null}
+
+              {form.source === 'custom' ? (
+                <>
+                  <Input
+                    id="nk-quick-name"
+                    label={t('quick.name')}
+                    value={form.name}
+                    placeholder={t('quick.namePlaceholder')}
+                    maxLength={120}
+                    required
+                    error={errors.name}
+                    onChange={(e) => set({ name: e.target.value })}
+                  />
+                  <div className="nk-quick-two">
+                    <Input label={t('quick.price')} type="number" min="0" inputMode="decimal" required value={form.price} error={errors.price} onChange={(e) => set({ price: e.target.value })} />
+                    <Input
+                      label={t('quick.compare')}
+                      type="number"
+                      min="0"
+                      inputMode="decimal"
+                      value={form.compareAt}
+                      error={errors.compareAt}
+                      help={off ? t('quick.offHelp').replace('{n}', formatNumber(off, locale)) : t('quick.compareHelp')}
+                      onChange={(e) => set({ compareAt: e.target.value })}
+                    />
+                  </div>
+                  <div className="nk-quick-photo">
+                    <span className="nk-ui-label">{t('quick.photoLabel')}</span>
+                    {form.imageUrl ? (
+                      <div className="nk-quick-photo-row">
+                        <img src={form.imageUrl} alt="" width="96" height="96" />
+                        <Button variant="secondary" onClick={chooseImage}>{t('image.change')}</Button>
+                        <Button variant="ghost" onClick={() => set({ imageUrl: '' })}><Trash2 size={16} aria-hidden /> {t('quick.photoRemove')}</Button>
+                      </div>
+                    ) : (
+                      <button type="button" className="nk-quick-drop" onClick={chooseImage}>
+                        <ImagePlus size={28} aria-hidden />
+                        <strong>{t('quick.photo')}</strong>
+                        <small>{t('quick.photoHelp')}</small>
+                      </button>
+                    )}
+                  </div>
+                  <Textarea
+                    label={t('quick.description')}
+                    rows={3}
+                    value={form.description}
+                    maxLength={800}
+                    help={formatNumber(form.description.length, locale) + '/' + formatNumber(800, locale)}
+                    onChange={(e) => set({ description: e.target.value })}
+                  />
+                </>
+              ) : null}
             </div>
-            <RadioCards
-              legend={t('quick.formKind')}
-              value={form.shortForm ? 'short' : 'full'}
-              onChange={(kind) => set({ shortForm: kind === 'short' })}
-              options={[
-                { value: 'short', label: t('quick.formShort'), description: t('quick.formShortHelp') },
-                { value: 'full', label: t('quick.formFull'), description: t('quick.formFullHelp') },
-              ]}
-            />
-            <p className="nk-muted">{t('quick.payment')}</p>
-          </div>
-        ) : null}
+          ) : null}
 
-        {step === 2 ? (
-          <div className="nk-detail-stack">
-            <h2 className="nk-quick-question">{t('quick.look')}</h2>
-            <RadioCards
-              legend={t('quick.design')}
-              className="nk-template-picker"
-              value={form.design}
-              onChange={(design) => set({ design })}
-              options={templateOptions(t).filter((option) => DESIGNS.includes(option.value)).map((option) => ({
-                ...option,
-                label: t('quick.color.' + option.value),
-                description: '',
-              }))}
-            />
-            <RadioCards
-              legend={t('quick.language')}
-              value={form.language}
-              onChange={(language) => set({ language })}
-              options={[{ value: 'bn', label: 'বাংলা' }, { value: 'en', label: 'English' }]}
-            />
-            <Input label={t('quick.pageName')} value={form.title} placeholder={fromStore ? (picked.length === 1 ? picked[0].name : t('quick.pageNameMany')) : form.name} maxLength={120} onChange={(e) => set({ title: e.target.value })} />
-            <p className="nk-muted">{t('quick.next')}</p>
-          </div>
-        ) : null}
+          {step === 1 ? (
+            <div className="nk-detail-stack">
+              <h2 className="nk-quick-question">{t('quick.delivery')}</h2>
+              <div className="nk-quick-presets" role="group" aria-label={t('quick.presets')}>
+                {DELIVERY_PRESETS.map((preset) => {
+                  const on = preset.inside === String(form.inside) && preset.outside === String(form.outside);
+                  const label = preset.inside === '0' && preset.outside === '0'
+                    ? t('quick.free')
+                    : `${formatMoney(preset.inside, locale)} / ${formatMoney(preset.outside, locale)}`;
+                  return (
+                    <button key={label} type="button" className={'nk-quick-chip' + (on ? ' is-on' : '')} aria-pressed={on} onClick={() => set({ inside: preset.inside, outside: preset.outside })}>
+                      {on ? <Check size={14} aria-hidden /> : null}{label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="nk-muted">{t('quick.deliveryHelp')}</p>
+              <div className="nk-quick-two">
+                <Input label={t('quick.inside')} type="number" min="0" inputMode="numeric" value={form.inside} error={errors.inside} onChange={(e) => set({ inside: e.target.value })} />
+                <Input label={t('quick.outside')} type="number" min="0" inputMode="numeric" value={form.outside} error={errors.outside} onChange={(e) => set({ outside: e.target.value })} />
+              </div>
+              <RadioCards
+                legend={t('quick.formKind')}
+                value={form.shortForm ? 'short' : 'full'}
+                onChange={(kind) => set({ shortForm: kind === 'short' })}
+                options={[
+                  { value: 'short', label: t('quick.formShort'), description: t('quick.formShortHelp') },
+                  { value: 'full', label: t('quick.formFull'), description: t('quick.formFullHelp') },
+                ]}
+              />
+              <p className="nk-muted">{t('quick.payment')}</p>
+            </div>
+          ) : null}
 
-        {error ? <p className="nk-banner" role="alert">{error}</p> : null}
+          {step === 2 ? (
+            <div className="nk-detail-stack">
+              <h2 className="nk-quick-question">{t('quick.look')}</h2>
+              <RadioCards
+                legend={t('quick.design')}
+                className="nk-template-picker"
+                value={form.design}
+                onChange={(design) => set({ design })}
+                options={templateOptions(t).filter((option) => DESIGNS.includes(option.value)).map((option) => ({
+                  ...option,
+                  label: t('quick.color.' + option.value),
+                  description: '',
+                }))}
+              />
+              <RadioCards
+                legend={t('quick.language')}
+                value={form.language}
+                onChange={(language) => set({ language })}
+                options={[{ value: 'bn', label: 'বাংলা' }, { value: 'en', label: 'English' }]}
+              />
+              <Input
+                label={t('quick.pageName')}
+                value={form.title}
+                placeholder={fromStore ? (picked.length === 1 ? picked[0].name : t('quick.pageNameMany')) : form.name}
+                help={t('quick.pageNameHelp')}
+                maxLength={120}
+                onChange={(e) => set({ title: e.target.value })}
+              />
+              <p className="nk-muted">{t('quick.next')}</p>
+            </div>
+          ) : null}
 
-        <div className="nk-screen-actions" style={{ justifyContent: 'space-between' }}>
-          <Button variant="ghost" onClick={() => go('pages')} disabled={busy}>{t('common.cancel')}</Button>
-          <div className="nk-screen-actions">
-            {step > 0 ? <Button variant="secondary" onClick={() => { setError(''); setStep(step - 1); }} disabled={busy}>{t('welcome.back')}</Button> : null}
-            {step < 2 ? (
-              <Button onClick={next} disabled={hasStore === null}>{t('welcome.next')}</Button>
-            ) : (
-              <Button onClick={create} loading={busy}>{t('quick.create')}</Button>
-            )}
+          {banner ? <p className="nk-banner" role="alert">{banner}</p> : null}
+
+          <div className="nk-screen-actions" style={{ justifyContent: 'space-between' }}>
+            <Button variant="ghost" onClick={() => go('pages')} disabled={busy}>{t('common.cancel')}</Button>
+            <div className="nk-screen-actions">
+              {step > 0 ? <Button variant="secondary" onClick={() => { setErrors({}); setStep(step - 1); }} disabled={busy}>{t('welcome.back')}</Button> : null}
+              {step < 2 ? (
+                <Button type="submit" disabled={store === null}>{t('welcome.next')}</Button>
+              ) : (
+                <Button type="submit" loading={busy}>{t('quick.create')}</Button>
+              )}
+            </div>
           </div>
-        </div>
+        </form>
+
+        <Preview t={t} form={form} picked={fromStore ? picked : null} off={off} />
       </div>
     </div>
+  );
+}
+
+/** Search and tick store products; ticked ones show as chips that can be removed. */
+function StorePicker({ t, locale, query, setQuery, searching, products, picked, toggle, storeEmpty, error }) {
+  if (storeEmpty) {
+    const add = adminLink('post-new.php?post_type=product');
+    return (
+      <div className="nk-quick-empty">
+        <strong>{t('quick.storeEmpty')}</strong>
+        <p className="nk-muted">{t('quick.storeEmptyHelp')}</p>
+        {add ? <a className="nk-ui-btn is-secondary is-md" href={add} target="_blank" rel="noreferrer">{t('quick.addInWoo')} <ExternalLink size={14} aria-hidden /></a> : null}
+      </div>
+    );
+  }
+  const one = picked.length === 1 ? picked[0] : null;
+  const edit = one ? adminLink('post.php?post=' + one.id + '&action=edit') : '';
+  return (
+    <div className="nk-detail-stack">
+      <div className="nk-quick-search">
+        <Search size={18} aria-hidden />
+        <input
+          type="search"
+          className="nk-ui-input"
+          value={query}
+          placeholder={t('offer.wcSearchPlaceholder')}
+          aria-label={t('offer.wcSearch')}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      <p className="nk-muted" style={{ margin: 0 }}>{t('quick.pickHelp')}</p>
+
+      {picked.length ? (
+        <div className="nk-quick-chips" aria-live="polite">
+          <span className="nk-muted">{t('quick.picked').replace('{n}', formatNumber(picked.length, locale))}</span>
+          {picked.map((item) => (
+            <button key={item.id} type="button" className="nk-quick-chip is-on" onClick={() => toggle(item)} aria-label={t('quick.unpick').replace('{name}', item.name)}>
+              {item.name} <X size={14} aria-hidden />
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <ul className={'nk-quick-grid' + (searching ? ' is-busy' : '')} aria-busy={searching}>
+        {products.map((product) => {
+          const on = picked.some((item) => item.id === product.id);
+          return (
+            <li key={product.id}>
+              <button
+                type="button"
+                className={'nk-quick-product' + (on ? ' is-picked' : '') + (product.sellable ? '' : ' is-disabled')}
+                aria-pressed={on}
+                disabled={!product.sellable}
+                onClick={() => toggle(product)}
+              >
+                <span className="nk-quick-product-img">
+                  {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : null}
+                  <span className="nk-quick-tick" aria-hidden>{on ? <Check size={14} /> : null}</span>
+                </span>
+                <strong>{product.name}</strong>
+                <span className="nk-quick-product-price">
+                  {product.price > 0 ? formatMoney(product.price, locale) : t('quick.noPrice')}
+                  {product.regularPrice > product.price ? <s>{formatMoney(product.regularPrice, locale)}</s> : null}
+                </span>
+                <span className="nk-quick-product-tags">
+                  {product.inStock ? null : <span className="nk-quick-tag is-warn">{t('offer.wcOut')}</span>}
+                  {product.type === 'variable' ? <span className="nk-quick-tag">{t('quick.hasOptions')}</span> : null}
+                  {product.pages > 0 ? <span className="nk-quick-tag">{t('quick.onPages').replace('{n}', formatNumber(product.pages, locale))}</span> : null}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {!searching && products.length === 0 ? <p className="nk-muted">{t('offer.wcNone')}</p> : null}
+      {error ? <p className="nk-ui-field-error" role="alert">{error}</p> : null}
+
+      {one ? (
+        <p className="nk-quick-note">
+          {t('quick.fromWooNote')}{' '}
+          {edit ? <a href={edit} target="_blank" rel="noreferrer">{t('quick.editInWoo')} <ExternalLink size={12} aria-hidden /></a> : null}
+        </p>
+      ) : null}
+      {picked.length > 1 ? <p className="nk-quick-note">{t('quick.manyNote')}</p> : null}
+    </div>
+  );
+}
+
+/** A small picture of the page, in its colour and language, as the answers come in. */
+function Preview({ t, form, picked, off }) {
+  const look = LOOKS[form.design] || LOOKS.single;
+  const lang = form.language;
+  const bn = lang === 'bn';
+  const words = {
+    sample: bn ? 'আপনার পণ্যের নাম' : 'Your product name',
+    many: bn ? 'আমাদের পণ্য' : 'Our products',
+    order: bn ? 'এখনই অর্ডার' : 'Order now',
+    cod: bn ? 'পার্সেল হাতে পেয়ে টাকা দিন' : 'Pay when the parcel arrives',
+    inside: bn ? 'ঢাকার ভেতরে' : 'Inside Dhaka',
+    outside: bn ? 'ঢাকার বাইরে' : 'Outside Dhaka',
+    free: bn ? 'ফ্রি' : 'free',
+    off: bn ? '{n}% ছাড়' : '{n}% off',
+  };
+  const money = (amount) => (Number(amount) > 0 ? formatMoney(Number(amount), lang) : words.free);
+
+  let title = form.title.trim();
+  let image = form.imageUrl;
+  let price = Number(form.price) || 0;
+  let was = Number(form.compareAt) || 0;
+  let discount = off;
+  if (picked) {
+    const first = picked[0];
+    title = title || (picked.length > 1 ? words.many : (first ? first.name : ''));
+    image = first ? first.imageUrl : '';
+    price = first ? Number(first.price) || 0 : 0;
+    was = first && first.regularPrice > first.price ? Number(first.regularPrice) : 0;
+    discount = was > price && price > 0 ? Math.round(((was - price) / was) * 100) : 0;
+  } else {
+    title = title || form.name.trim();
+  }
+
+  return (
+    <aside className="nk-quick-preview" aria-label={t('quick.preview')}>
+      <p className="nk-quick-preview-label">{t('quick.preview')}</p>
+      <div className="nk-quick-phone" style={{ '--qp-brand': look.brand, '--qp-canvas': look.canvas }} lang={lang}>
+        <div className="nk-quick-hero">
+          <span className="nk-quick-hero-title">{title || words.sample}</span>
+          <span className="nk-quick-hero-sub">{words.cod}</span>
+          <span className="nk-quick-hero-btn">{words.order}</span>
+        </div>
+        <div className="nk-quick-card">
+          <div className="nk-quick-card-img">{image ? <img src={image} alt="" /> : <ImagePlus size={28} aria-hidden />}</div>
+          {picked && picked.length > 1 ? (
+            <ul className="nk-quick-card-list">
+              {picked.slice(0, 4).map((item) => (
+                <li key={item.id}><span>{item.name}</span><strong>{formatMoney(Number(item.price) || 0, lang)}</strong></li>
+              ))}
+            </ul>
+          ) : (
+            <div className="nk-quick-card-price">
+              <strong>{price > 0 ? formatMoney(price, lang) : '৳—'}</strong>
+              {was > price && price > 0 ? <s>{formatMoney(was, lang)}</s> : null}
+              {discount ? <span className="nk-quick-off">{words.off.replace('{n}', formatNumber(discount, lang))}</span> : null}
+            </div>
+          )}
+          <div className="nk-quick-card-ship">
+            <span>{words.inside}: {money(form.inside)}</span>
+            <span>{words.outside}: {money(form.outside)}</span>
+          </div>
+          <span className="nk-quick-hero-btn is-wide">{words.order}</span>
+        </div>
+      </div>
+      <p className="nk-muted nk-quick-preview-help">{t('quick.previewHelp')}</p>
+    </aside>
   );
 }

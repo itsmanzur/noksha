@@ -15,7 +15,7 @@ export const TEMPLATES = [
   { value: 'blank', labelKey: 'pages.blank', descKey: 'pages.singleBody' },
 ];
 
-const LOOKS = {
+export const LOOKS = {
   single: { brand: '#0F766E', canvas: '#F4FAF9', blocks: ['hero', 'benefits', 'product', 'reviews'] },
   lead: { brand: '#0F766E', canvas: '#F4FAF9', blocks: ['hero', 'benefits', 'reviews', 'faq'] },
   festival: { brand: '#B91C1C', canvas: '#FFF6F4', blocks: ['hero', 'countdown', 'benefits', 'product', 'reviews'] },
