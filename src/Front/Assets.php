@@ -19,6 +19,10 @@ final class Assets {
         add_action('template_redirect', [$this, 'nocache_thankyou'], 0);
         add_action('wp_enqueue_scripts', [$this, 'enqueue']);
         add_action('wp_print_styles', [$this, 'dequeue_theme'], 100);
+        // A fast page: only Noksha's own files (see lean()).
+        add_action('template_redirect', [$this, 'lean_head'], 20);
+        add_action('wp_enqueue_scripts', [$this, 'lean_scripts'], PHP_INT_MAX);
+        add_action('wp_print_footer_scripts', [$this, 'lean_scripts'], 1);
         add_action('wp_head', [$this, 'seo'], 5);
         add_action('wp_head', [$this, 'pixels'], 20);
         add_filter('pre_get_document_title', [$this, 'document_title']);
@@ -134,6 +138,98 @@ final class Assets {
         }
     }
 
+    /** @var array<int, bool> Per page, for this request. */
+    private static array $lean = [];
+
+    /**
+     * Whether this landing page loads only Noksha's files. Other plugins' and the
+     * theme's scripts (jQuery, cart scripts, sliders...) cost a slow phone seconds
+     * and the page does not use them. A page with a Shortcode section keeps them,
+     * since another plugin's shortcode may need its scripts.
+     */
+    public static function lean(int $id = 0): bool {
+        $id = $id ?: (int) get_queried_object_id();
+        if (isset(self::$lean[$id])) {
+            return self::$lean[$id];
+        }
+        $lean = false;
+        if ($id > 0 && get_post_type($id) === PostType::TYPE && (Options::settings()['lean_pages'] ?? true)) {
+            $payload = Repository::payload($id);
+            if (!is_wp_error($payload)) {
+                $sections = [];
+                foreach ((array) ($payload['sections'] ?? []) as $section) {
+                    // A shared section is stored elsewhere: look inside it too.
+                    $sections[] = is_array($section) && ($section['type'] ?? '') === 'shared'
+                        ? (\Noksha\Pages\Library::shared_section((string) ($section['props']['ref'] ?? '')) ?? [])
+                        : $section;
+                }
+                $lean = !str_contains((string) wp_json_encode($sections), '"type":"shortcode"');
+            }
+        }
+        /**
+         * Filters whether a landing page loads only Noksha's own scripts.
+         *
+         * @param bool $lean True for a fast page.
+         * @param int  $id   The landing page.
+         */
+        return self::$lean[$id] = (bool) apply_filters('noksha_lean_page', $lean, $id);
+    }
+
+    public function lean_head(): void {
+        if (!is_singular(PostType::TYPE) || !self::lean()) {
+            return;
+        }
+        remove_action('wp_head', 'print_emoji_detection_script', 7);
+        remove_action('wp_print_styles', 'print_emoji_styles');
+        // Font preloads that themes print into the head: the page uses its own fonts.
+        add_action('wp_head', static function (): void {
+            ob_start();
+        }, PHP_INT_MIN);
+        add_action('wp_head', static function (): void {
+            $head = (string) ob_get_clean();
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the head as WordPress printed it, minus other fonts' preloads.
+            echo self::strip_font_preloads($head);
+        }, PHP_INT_MAX);
+    }
+
+    public static function strip_font_preloads(string $html): string {
+        return (string) preg_replace_callback('/<link\b[^>]*>\s*/i', static function (array $match): string {
+            $tag = $match[0];
+            if (!preg_match('/\brel\s*=\s*["\']?preload/i', $tag) || !preg_match('/\bas\s*=\s*["\']?font/i', $tag)) {
+                return $tag;
+            }
+            return str_contains($tag, NOKSHA_URL) ? $tag : '';
+        }, $html);
+    }
+
+    /** Leaves only Noksha's scripts (and the admin bar's) in the queue. */
+    public function lean_scripts(): void {
+        if (!is_singular(PostType::TYPE) || !self::lean()) {
+            return;
+        }
+        global $wp_scripts;
+        if (!$wp_scripts instanceof \WP_Scripts) {
+            return;
+        }
+        $keep = ['noksha-landing', 'admin-bar'];
+        $payload = Repository::payload((int) get_queried_object_id());
+        // The seller's own scripts may use jQuery.
+        if (!is_wp_error($payload) && Renderer::custom_code($payload)['js'] !== []) {
+            $keep[] = 'jquery';
+        }
+        /**
+         * Filters the scripts a fast landing page keeps.
+         *
+         * @param string[] $keep Script handles.
+         */
+        $keep = (array) apply_filters('noksha_lean_keep_scripts', $keep);
+        foreach ((array) $wp_scripts->queue as $handle) {
+            if (!in_array($handle, $keep, true)) {
+                wp_dequeue_script($handle);
+            }
+        }
+    }
+
     public function document_title(string $title): string {
         if (!is_singular(PostType::TYPE)) {
             return $title;
@@ -185,17 +281,24 @@ final class Assets {
         }
         $pixels = Options::settings()['pixels'];
         $meta = preg_replace('/\D+/', '', (string) ($pixels['meta'] ?? '')) ?? '';
-        if ($meta !== '') {
-            echo "<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','" . esc_js($meta) . "');fbq('track','PageView');</script>\n";
-        }
         $ga = (string) ($pixels['ga4'] ?? '');
-        if (preg_match('/^G-[A-Z0-9]+$/', $ga)) {
-            echo '<script async src="https://www.googletagmanager.com/gtag/js?id=' . esc_attr($ga) . '"></script>';
-            echo "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','" . esc_js($ga) . "');</script>\n";
-        }
+        $ga = preg_match('/^G-[A-Z0-9]+$/', $ga) ? $ga : '';
         $tiktok = preg_replace('/[^A-Za-z0-9]/', '', (string) ($pixels['tiktok'] ?? '')) ?? '';
+        if ($meta === '' && $ga === '' && $tiktok === '') {
+            return;
+        }
+        // The pixels' own libraries (about 250 KB) load once the page and its order
+        // form are ready, so a slow phone spends its bandwidth on the page first.
+        // Until then the calls wait in each pixel's queue; nothing is lost.
+        echo "<script>window.nkPixelLoad=function(src){var go=function(){var s=document.createElement('script');s.async=!0;s.src=src;document.head.appendChild(s)};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go):go()};</script>\n";
+        if ($meta !== '') {
+            echo "<script>!function(f){if(f.fbq)return;var n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];nkPixelLoad('https://connect.facebook.net/en_US/fbevents.js')}(window);fbq('init','" . esc_js($meta) . "');fbq('track','PageView');</script>\n";
+        }
+        if ($ga !== '') {
+            echo "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','" . esc_js($ga) . "');nkPixelLoad('https://www.googletagmanager.com/gtag/js?id=" . esc_js($ga) . "');</script>\n";
+        }
         if ($tiktok !== '') {
-            echo "<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=['page','track','identify','instances','debug','on','off','once','ready','alias','group','enableCookie','disableCookie'];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){var n=d.createElement('script');n.async=!0;n.src='https://analytics.tiktok.com/i18n/pixel/events.js';var a=d.getElementsByTagName('script')[0];a.parentNode.insertBefore(n,a);ttq._i=ttq._i||{};ttq._i[e]=[];ttq._t=ttq._t||{};ttq._t[e]=+new Date};}(window,document,'ttq');ttq.load('" . esc_js($tiktok) . "');ttq.page();</script>\n";
+            echo "<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=['page','track','identify','instances','debug','on','off','once','ready','alias','group','enableCookie','disableCookie'];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){nkPixelLoad('https://analytics.tiktok.com/i18n/pixel/events.js');ttq._i=ttq._i||{};ttq._i[e]=[];ttq._t=ttq._t||{};ttq._t[e]=+new Date};}(window,document,'ttq');ttq.load('" . esc_js($tiktok) . "');ttq.page();</script>\n";
         }
     }
 }

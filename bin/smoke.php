@@ -1865,6 +1865,43 @@ if (Noksha\Catalog\WcProduct::active()) {
     remove_shortcode('nk_smoke_col');
     wp_delete_post($col_page, true);
 
+    // ---- Fast landing pages ----
+    $fp = Noksha\Front\Assets::class;
+    $fp_plain = Pages::create('blank', 'en', 'Smoke fast');
+    $fp_short = Pages::create('blank', 'en', 'Smoke fast shortcode');
+    $fp_sections = Pages::document($fp_short)['sections'];
+    $fp_sections[] = ['id' => 's_fastsc', 'type' => 'shortcode', 'hidden' => false, 'style' => [], 'props' => ['code' => '[gallery]']];
+    Pages::update($fp_short, ['sections' => $fp_sections]);
+    Pages::forget_cached($fp_short);
+    $fp_cols = Pages::create('blank', 'en', 'Smoke fast columns');
+    $fp_cols_sections = Pages::document($fp_cols)['sections'];
+    $fp_cols_sections[] = ['id' => 's_fastcol', 'type' => 'columns', 'hidden' => false, 'style' => [], 'props' => ['layout' => '1-1', 'columns' => [['blocks' => [['type' => 'shortcode', 'code' => '[gallery]']]], ['blocks' => [['type' => 'text', 'body' => 'Hi']]]]]];
+    Pages::update($fp_cols, ['sections' => $fp_cols_sections]);
+    Pages::forget_cached($fp_cols);
+    $fp_off = Pages::create('blank', 'en', 'Smoke fast off');
+    check(Options::settings()['lean_pages'] === true && $fp::lean($fp_plain), 'landing pages are fast by default');
+    check(!$fp::lean($fp_short) && !$fp::lean($fp_cols), 'a page with a shortcode (also inside columns) keeps every script ' . wp_json_encode(array_column(Pages::document($fp_cols)['sections'], 'type')));
+    add_filter('option_noksha_settings', $fp_setting = static function ($value) {
+        $value['lean_pages'] = false;
+        return $value;
+    });
+    check(!$fp::lean($fp_off), 'and every page does with the setting off');
+    remove_filter('option_noksha_settings', $fp_setting);
+    $fp_head = '<link rel="preload" href="http://x.test/wp-content/themes/t/fonts/a.woff2" as="font" type="font/woff2" crossorigin>' . "\n"
+        . "<link rel='preload' as='font' href='" . NOKSHA_URL . "assets/fonts/b.woff2'>\n"
+        . '<link rel="preload" as="image" href="http://x.test/hero.jpg">' . "\n"
+        . '<link rel="stylesheet" href="http://x.test/a.css">';
+    $fp_clean = $fp::strip_font_preloads($fp_head);
+    check(!str_contains($fp_clean, 'themes/t/fonts') && str_contains($fp_clean, 'fonts/b.woff2') && str_contains($fp_clean, 'hero.jpg') && str_contains($fp_clean, 'a.css'), 'the theme\'s font preload goes; Noksha\'s fonts, the hero image and styles stay');
+    $fp_before = Options::settings()['lean_pages'];
+    $fp_saved = Options::update_settings(['lean_pages' => false]);
+    $fp_kept = Options::update_settings(['store_name' => Options::settings()['store_name']]);
+    Options::update_settings(['lean_pages' => $fp_before]);
+    check($fp_saved['lean_pages'] === false && $fp_kept['lean_pages'] === false, 'the setting saves, and other saves keep it');
+    foreach ([$fp_plain, $fp_short, $fp_cols, $fp_off] as $fp_page) {
+        wp_delete_post($fp_page, true);
+    }
+
     // ---- Purchase only for real buyers ----
     $pe = Noksha\Analytics\Capi::class;
     $pe_mode = 'order';

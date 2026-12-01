@@ -20,6 +20,8 @@ final class Options {
             'default_language' => str_starts_with((string) get_locale(), 'bn') ? 'bn' : 'en',
             'store_name' => '',
             'sandbox' => true,
+            // Landing pages load only Noksha's files (faster on slow phones).
+            'lean_pages' => true,
             'pixels' => [
                 'meta' => '',
                 'ga4' => '',
@@ -242,6 +244,7 @@ final class Options {
             'default_language' => $language,
             'store_name' => $store_name,
             'sandbox' => array_key_exists('sandbox', $input) ? !empty($input['sandbox']) : !empty($current['sandbox']),
+            'lean_pages' => array_key_exists('lean_pages', $input) ? !empty($input['lean_pages']) : ($current['lean_pages'] ?? true) !== false,
             'pixels' => [
                 'meta' => preg_replace('/\D+/', '', (string) ($pixels['meta'] ?? '')) ?? '',
                 'ga4' => self::ga4((string) ($pixels['ga4'] ?? '')),

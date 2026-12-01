@@ -28,6 +28,27 @@ test.describe('the buyer confirms by the SMS link', () => {
   });
 });
 
+test.describe('fast landing page', () => {
+  test('only Noksha\'s scripts load; the pixels come after the page', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(fixture.confirmPageUrl);
+    await expect(page.locator('.nk-landing')).toBeVisible();
+    const scripts = await page.locator('script[src]').evaluateAll((nodes) => nodes.map((node) => node.src));
+    expect(scripts.filter((src) => /jquery|woocommerce\/assets|wp-emoji/.test(src)), 'no theme or plugin scripts').toEqual([]);
+    expect(scripts.some((src) => src.includes('noksha/assets/landing.js'))).toBe(true);
+    // The pixel calls still go out once its library is in.
+    const pixels = await page.evaluate(() => ({ fbq: typeof window.fbq, gtag: typeof window.gtag }));
+    if (pixels.fbq === 'function') {
+      await expect.poll(() => page.locator('script[src*="fbevents.js"]').count()).toBe(1);
+    }
+    if (pixels.gtag === 'function') {
+      await expect.poll(() => page.locator('script[src*="googletagmanager.com/gtag/js"]').count()).toBe(1);
+    }
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+});
+
 test.describe('reviews after delivery', () => {
   test('the buyer reviews with a photo; the seller puts it on the page', async ({ page }, testInfo) => {
     test.setTimeout(120000);

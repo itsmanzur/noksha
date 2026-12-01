@@ -390,6 +390,12 @@ export function Settings({ t, locale }) {
     panel = (
       <Card title={t('settings.tabAdvanced')}>
         <p className="nk-muted">{t('settings.advancedHelp')}</p>
+        <Toggle
+          label={t('settings.leanPages')}
+          help={t('settings.leanPagesHelp')}
+          checked={settings.lean_pages !== false}
+          onChange={(v) => patch({ lean_pages: v })}
+        />
         <div className="nk-screen-actions">
           <Button variant="secondary" onClick={() => { window.location.hash = '#/payments'; }}>{t('nav.payments')}</Button>
           <Button variant="secondary" onClick={() => { window.location.hash = '#/brand'; }}>{t('nav.brand')}</Button>
