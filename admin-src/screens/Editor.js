@@ -1150,6 +1150,7 @@ function EditorInspector({
           <p className="nk-muted">{t('offer.helpIntro')}</p>
           <OfferFields
             t={t}
+            pageId={page.id}
             offer={page.offer}
             onChange={(offer) => onPatch({ offer })}
             afterProduct={<WcSuggestions t={t} page={page} onPatchSection={onPatchSection} />}
@@ -2597,7 +2598,78 @@ function DeliveryFields({ t, offer, onChange }) {
   );
 }
 
-function OfferFields({ t, offer, onChange, afterProduct }) {
+/**
+ * The offer after the order: one product on the thank-you message that the buyer
+ * adds to the same order with a tap. A store product only when the page sells one.
+ */
+function UpsellFields({ t, offer, isWc, pageId, onChange }) {
+  const up = { enabled: false, source: 'custom', productId: 0, name: '', price: 0, compareAt: 0, imageUrl: '', title: '', text: '', minutes: 30, ...(offer.upsell || {}) };
+  const set = (partial) => onChange({ ...offer, upsell: { ...up, ...partial } });
+  const fromStore = isWc && up.source === 'woocommerce';
+  const [stats, setStats] = useState(null);
+  useEffect(() => {
+    if (pageId) {
+      api('pages/' + pageId + '/upsell-stats').then(setStats).catch(() => setStats(null));
+    }
+  }, [pageId]);
+  return (
+    <>
+      <p className="nk-muted">{t('upsell.help')}</p>
+      <Switch checked={Boolean(up.enabled)} label={t('upsell.on')} onChange={(enabled) => set({ enabled })} />
+      {up.enabled ? (
+        <>
+          <TextField label={t('upsell.headline')} placeholder={t('upsell.headlinePlaceholder')} value={up.title} maxLength={120} onChange={(title) => set({ title })} />
+          <TextField label={t('upsell.text')} value={up.text} multiline maxLength={300} onChange={(text) => set({ text })} />
+          {isWc ? (
+            <fieldset className="nk-source">
+              <legend>{t('offer.source')}</legend>
+              <label>
+                <input type="radio" name="nk-upsell-source" checked={!fromStore} onChange={() => set({ source: 'custom', productId: 0 })} />
+                {' '}{t('offer.sourceCustom')}
+              </label>
+              <label>
+                <input type="radio" name="nk-upsell-source" checked={fromStore} onChange={() => set({ source: 'woocommerce' })} />
+                {' '}{t('offer.sourceWc')}
+              </label>
+            </fieldset>
+          ) : null}
+          {fromStore ? (
+            <div className="nk-wc-picker">
+              {up.productId > 0 ? (
+                <div className="nk-wc-selected">
+                  {up.imageUrl ? <img src={up.imageUrl} alt="" width="56" height="56" /> : null}
+                  <strong>{up.name || '#' + up.productId}</strong>
+                </div>
+              ) : <p className="nk-muted">{t('offer.wcPick')}</p>}
+              <WcSearchList t={t} simpleOnly selectedId={up.productId} onPick={(product) => set({ source: 'woocommerce', productId: product.id, name: product.name, imageUrl: product.imageUrl || '' })} />
+              <MoneyField label={t('upsell.special')} help={t('upsell.specialHelp')} value={up.price} onChange={(price) => set({ price })} />
+            </div>
+          ) : (
+            <>
+              <TextField label={t('offer.productName')} value={up.name} maxLength={120} onChange={(name) => set({ name })} />
+              <div className="nk-two">
+                <MoneyField label={t('offer.price')} value={up.price} onChange={(price) => set({ price })} />
+                <MoneyField label={t('offer.compareAt')} value={up.compareAt} onChange={(compareAt) => set({ compareAt })} />
+              </div>
+              <ImageField t={t} label={t('offer.image')} value={up.imageUrl} onChange={(imageUrl) => set({ imageUrl })} />
+            </>
+          )}
+          <label className="nk-field">
+            <span>{t('upsell.minutes')}</span>
+            <select value={String(up.minutes)} onChange={(event) => set({ minutes: Number(event.target.value) })}>
+              {[15, 30, 60, 1440].map((minutes) => <option key={minutes} value={minutes}>{t('upsell.min' + minutes)}</option>)}
+            </select>
+          </label>
+          {stats ? (
+            <p className="nk-help">{t('upsell.stats').replace('{taken}', String(stats.taken)).replace('{declined}', String(stats.declined))}</p>
+          ) : null}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function OfferFields({ t, offer, onChange, afterProduct, pageId }) {
   const price = Number(offer.price) || 0;
   const isWc = offer.source === 'woocommerce';
   const isMulti = isWc && Boolean(offer.multi);
@@ -2705,6 +2777,9 @@ function OfferFields({ t, offer, onChange, afterProduct }) {
             <Icon name="plus" size={16} /> {t('offer.bumpAdd')}
           </button>
         ) : null}
+      </More>
+      <More title={t('upsell.title')} open={Boolean(offer.upsell && offer.upsell.enabled)}>
+        <UpsellFields t={t} offer={offer} isWc={isWc} pageId={pageId} onChange={onChange} />
       </More>
     </div>
   );

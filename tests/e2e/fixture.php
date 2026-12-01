@@ -258,6 +258,22 @@ $confirm_result = (new Noksha\Orders\Checkout())->place([
     'session_id' => 'e2econfirm01',
 ]);
 $confirm_order = is_array($confirm_result) ? Noksha\Orders\Repository::find_by_number($confirm_result['orderNumber']) : null;
+
+// The same page offers one more product after the order; a second order to answer it.
+$confirm_offer = Pages::payload($confirm_page_id)['offer'];
+$confirm_offer['upsell'] = ['enabled' => true, 'name' => 'E2E Extra Jar', 'price' => 150, 'compareAt' => 200, 'minutes' => 60];
+Pages::update($confirm_page_id, ['offer' => $confirm_offer]);
+$upsell_result = (new Noksha\Orders\Checkout())->place([
+    'nonce' => Noksha\Support\PublicNonce::create(),
+    'page_id' => $confirm_page_id,
+    'name' => 'E2E Buyer',
+    'phone' => '01999000111',
+    'payment_method' => 'cod',
+    'qty' => 1,
+    'session_id' => 'e2eupsell01',
+]);
+$upsell_order = is_array($upsell_result) ? Noksha\Orders\Repository::find_by_number($upsell_result['orderNumber']) : null;
+$upsell_url = $upsell_order ? add_query_arg(['nk_order' => $upsell_order['order_number'], 'nk_key' => Noksha\Pages\Renderer::order_key($upsell_order)], get_permalink($confirm_page_id)) : '';
 $confirm_url = $confirm_order ? Noksha\Front\BuyerConfirm::link($confirm_order) : '';
 
 // An administrator to open the editor with.
@@ -303,6 +319,7 @@ file_put_contents($out, wp_json_encode([
     'manyEditId' => $many_edit_id,
     'advanceUrl' => get_permalink($advance_page_id),
     'confirmUrl' => $confirm_url,
+    'upsellUrl' => $upsell_url,
     'variations' => $variations,
     'addonId' => $addon_id,
     'user' => $login,

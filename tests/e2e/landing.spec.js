@@ -28,6 +28,30 @@ test.describe('the buyer confirms by the SMS link', () => {
   });
 });
 
+test.describe('offer after the order', () => {
+  test('one tap adds the product to the same order', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    expect(fixture.upsellUrl, 'the fixture made an order to answer').toContain('nk_order=');
+    await page.goto(fixture.upsellUrl);
+    const card = page.locator('[data-upsell]');
+    await expect(card).toContainText('E2E Extra Jar');
+    await expect(card).toContainText('same parcel');
+    const before = amount(await page.locator('[data-thanks-total]').textContent());
+    await page.setViewportSize({ width: 375, height: 800 });
+    await card.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath('upsell.png') });
+    await card.getByRole('button', { name: 'Yes, add it to my order' }).click();
+    await expect(card.locator('[data-upsell-msg]')).toContainText('Added to your order');
+    expect(amount(await page.locator('[data-thanks-total]').textContent())).toBe(before + 150);
+    // Opened again, the order has it and the offer is not shown twice.
+    await page.reload();
+    await expect(page.locator('[data-upsell]')).toHaveCount(0);
+    await expect(page.locator('.nk-thanks-items')).toContainText('E2E Extra Jar');
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+});
+
 test.describe('order tracking page', () => {
   test('the buyer finds the order by phone and order number', async ({ page }, testInfo) => {
     const number = decodeURIComponent(fixture.confirmUrl.split('nkc=')[1]).split('.')[0];

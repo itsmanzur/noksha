@@ -206,6 +206,14 @@ final class Controller {
             'methods' => 'POST',
             'callback' => [$this, 'coupon'],
         ] + $public);
+        register_rest_route('noksha/v1', '/upsell', [
+            'methods' => 'POST',
+            'callback' => [$this, 'upsell'],
+        ] + $public);
+        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/upsell-stats', [
+            'methods' => 'GET',
+            'callback' => [$this, 'upsell_stats'],
+        ] + $admin);
         register_rest_route('noksha/v1', '/otp/send', [
             'methods' => 'POST',
             'callback' => [$this, 'send_otp'],
@@ -1079,6 +1087,43 @@ final class Controller {
     /**
      * What a coupon would take off, for the page's order summary. Saves nothing.
      */
+    /**
+     * The buyer's answer to the offer after the order. The order's key proves it is theirs.
+     */
+    public function upsell(\WP_REST_Request $request) {
+        if (RateLimit::hit('upsell', 30)) {
+            return new \WP_Error('noksha_rate', 'Too many requests.', ['status' => 429]);
+        }
+        $params = $this->params($request);
+        if (!\Noksha\Support\PublicNonce::verify((string) ($params['nonce'] ?? ''))) {
+            return new \WP_Error('noksha_nonce', 'The form expired.', ['status' => 403]);
+        }
+        $order = Orders::find_by_number(sanitize_text_field((string) ($params['number'] ?? '')));
+        if (!$order || !hash_equals(Renderer::order_key($order), (string) ($params['key'] ?? ''))) {
+            return new \WP_Error('noksha_not_found', 'Order not found.', ['status' => 403]);
+        }
+        $lang = ($order['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
+        if (($params['answer'] ?? '') !== 'yes') {
+            \Noksha\Orders\Upsell::decline($order);
+            return ['ok' => true];
+        }
+        $result = \Noksha\Orders\Upsell::accept($order);
+        if (is_wp_error($result)) {
+            return new \WP_Error('noksha_upsell_gone', \Noksha\I18n\Catalog::line($lang, 'upsell_gone'), ['status' => 409]);
+        }
+        $total = Renderer::money($result['total'], $lang);
+        return [
+            'ok' => true,
+            'total' => $result['total'],
+            'totalText' => $total,
+            'message' => sprintf(\Noksha\I18n\Catalog::line($lang, 'upsell_added'), $total),
+        ];
+    }
+
+    public function upsell_stats(\WP_REST_Request $request): array {
+        return \Noksha\Orders\Upsell::stats((int) $request['id']);
+    }
+
     public function coupon(\WP_REST_Request $request) {
         if (RateLimit::hit('coupon', 30)) {
             return new \WP_Error('noksha_rate', 'Too many attempts.', ['status' => 429]);

@@ -1694,6 +1694,82 @@ if (Noksha\Catalog\WcProduct::active()) {
     $wpdb->query($wpdb->prepare('DELETE FROM ' . Noksha\Leads\Repository::table() . ' WHERE page_id = %d OR phone LIKE %s', $rm_page, '01712' . $rm_n . '%'));
     wp_delete_post($rm_page, true);
 
+    // ---- The offer after the order ----
+    $up = Noksha\Orders\Upsell::class;
+    $up_page = Pages::create('single', 'en', 'Smoke upsell');
+    $up_doc = Pages::payload($up_page);
+    $up_offer = $up_doc['offer'];
+    $up_offer['upsell'] = ['enabled' => true, 'name' => 'Smoke Oil Small', 'price' => 200, 'compareAt' => 250, 'minutes' => 30, 'title' => 'One more?'];
+    $up_checkout = $up_doc['checkout'];
+    $up_checkout['payments'] = ['cod'];
+    Pages::update($up_page, ['status' => 'publish', 'offer' => $up_offer, 'checkout' => $up_checkout]);
+    $up_place = static function (int $page, string $suffix) use ($checkout) {
+        $r = $checkout->place([
+            'nonce' => PublicNonce::create(), 'page_id' => $page, 'name' => 'Upsell Buyer', 'phone' => '0171295' . wp_rand(1000, 9999),
+            'division_id' => '6', 'district_id' => '47', 'upazila_id' => 'thana-dhanmondi', 'address' => 'Road 4',
+            'payment_method' => 'cod', 'session_id' => 'smokeupsell' . $suffix,
+        ]);
+        return is_array($r) ? Orders::find_by_number($r['orderNumber']) : null;
+    };
+    $up_row = $up_place($up_page, '1');
+    $up_offer_now = $up_row ? $up::offer_for($up_row) : null;
+    check($up_offer_now && $up_offer_now['price'] === 200.0 && $up_offer_now['compareAt'] === 250.0 && $up_offer_now['title'] === 'One more?', 'a fresh order is offered the product');
+    $_GET['nk_order'] = $up_row['order_number'];
+    $_GET['nk_key'] = Renderer::order_key($up_row);
+    Pages::forget_cached($up_page);
+    $up_thanks = Renderer::article_for_post($up_page);
+    unset($_GET['nk_order'], $_GET['nk_key']);
+    check(str_contains($up_thanks, 'data-upsell ') && str_contains($up_thanks, 'Smoke Oil Small') && str_contains($up_thanks, 'data-upsell-yes'), 'the thank-you message shows the offer card');
+    $up_res = $up::accept($up_row);
+    $up_after = Orders::find((int) $up_row['id']);
+    check(is_array($up_res) && (float) $up_after['total'] === (float) $up_row['total'] + 200 && (float) $up_after['collect_amount'] === (float) $up_row['collect_amount'] + 200, '"Yes" adds the price to the total and to what the courier collects');
+    check(count(Orders::items((int) $up_row['id'])) === 2 && $up_after['upsell'] === 'taken' && (int) $up_after['qty'] === (int) $up_row['qty'] + 1, 'the product is a new line on the order');
+    check(is_wp_error($up::accept($up_after)) && $up::offer_for($up_after) === null, 'it cannot be added twice');
+    $up_no = $up_place($up_page, '2');
+    check($up::decline($up_no) && is_wp_error($up::accept(Orders::find((int) $up_no['id']))), '"No, thanks" closes the offer for that order');
+    $up_late = $up_place($up_page, '3');
+    global $wpdb;
+    $wpdb->update(Orders::table(), ['created_at' => wp_date('Y-m-d H:i:s', current_time('timestamp') - 40 * MINUTE_IN_SECONDS)], ['id' => (int) $up_late['id']]);
+    check($up::offer_for(Orders::find((int) $up_late['id'])) === null, 'after its time the offer is gone');
+    $up_ship = $up_place($up_page, '4');
+    Orders::update((int) $up_ship['id'], ['status' => 'confirmed']);
+    Orders::update((int) $up_ship['id'], ['status' => 'shipped']);
+    check($up::offer_for(Orders::find((int) $up_ship['id'])) === null, 'a shipped order gets no offer');
+    $up_rest = $up_place($up_page, '5');
+    $up_req = static function (array $body): WP_REST_Response {
+        $req = new WP_REST_Request('POST', '/noksha/v1/upsell');
+        $req->set_header('content-type', 'application/json');
+        $req->set_body(wp_json_encode($body + ['nonce' => PublicNonce::create()]));
+        return rest_do_request($req);
+    };
+    check($up_req(['number' => $up_rest['order_number'], 'key' => 'wrong', 'answer' => 'yes'])->get_status() === 403, 'a tap without the order\'s key is refused');
+    $up_ok = $up_req(['number' => $up_rest['order_number'], 'key' => Renderer::order_key($up_rest), 'answer' => 'yes']);
+    check($up_ok->get_status() === 200 && str_contains((string) ($up_ok->get_data()['message'] ?? ''), 'new total'), 'the tap with the key adds it and says the new total');
+    check($up_req(['number' => $up_rest['order_number'], 'key' => Renderer::order_key($up_rest), 'answer' => 'yes'])->get_status() === 409, 'a second tap gets "no longer available"');
+    $up_stats = $up::stats($up_page);
+    check($up_stats['taken'] === 2 && $up_stats['declined'] === 1, 'the editor counts who took it ' . wp_json_encode($up_stats));
+
+    // A store product: the WooCommerce order gets the line and the stock goes down.
+    $up_wc_page = Pages::create('single', 'en', 'Smoke upsell store');
+    $up_wc_offer = Pages::payload($up_wc_page)['offer'];
+    $up_wc_offer['source'] = 'woocommerce';
+    $up_wc_offer['productId'] = $mp_a;
+    $up_wc_offer['upsell'] = ['enabled' => true, 'source' => 'woocommerce', 'productId' => $mp_b, 'price' => 200, 'minutes' => 60];
+    Pages::update($up_wc_page, ['status' => 'publish', 'offer' => $up_wc_offer, 'checkout' => $up_checkout]);
+    $up_wc_row = $up_place($up_wc_page, '6');
+    $up_stock = (int) wc_get_product($mp_b)->get_stock_quantity();
+    $up_wc_offer_now = $up_wc_row ? $up::offer_for($up_wc_row) : null;
+    check($up_wc_offer_now && $up_wc_offer_now['name'] === 'Smoke book B' && $up_wc_offer_now['price'] === 200.0 && $up_wc_offer_now['compareAt'] === 262.0, 'a store product is read live, with the special price below the store price');
+    $up_wc_res = $up::accept($up_wc_row);
+    $up_wc_order = wc_get_order((int) $up_wc_row['wc_order_id']);
+    $up_wc_after = Orders::find((int) $up_wc_row['id']);
+    check(is_array($up_wc_res) && count($up_wc_order->get_items()) === 2 && (float) $up_wc_order->get_total() === (float) $up_wc_after['total'] && (float) $up_wc_after['total'] === (float) $up_wc_row['total'] + 200, 'the WooCommerce order gets the line and both totals agree');
+    check((int) wc_get_product($mp_b)->get_stock_quantity() === $up_stock - 1, 'the store stock goes down by one');
+    $up_custom = Noksha\Pages\Sanitizer::offer(['source' => 'custom', 'upsell' => ['enabled' => true, 'source' => 'woocommerce', 'productId' => $mp_b]]);
+    check($up_custom['upsell']['source'] === 'custom' && $up_custom['upsell']['productId'] === 0, 'a page with a written product cannot offer a store product after the order');
+    wp_delete_post($up_page, true);
+    wp_delete_post($up_wc_page, true);
+
     // ---- Home checklist and the admin language ----
     $board_before = get_option('noksha_onboarding', []);
     $board = Options::update_onboarding(['shared' => false]);

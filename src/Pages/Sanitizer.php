@@ -453,6 +453,8 @@ final class Sanitizer {
             // Add-ons beside the order summary (up to 3); 'bump' stays as the first, for older readers.
             'bumps' => $bumps,
             'bump' => $bumps[0] ?? self::bump([], 'custom'),
+            // One offer on the thank-you message, added to the same order with a tap.
+            'upsell' => \Noksha\Orders\Upsell::clean($offer['upsell'] ?? [], $source === 'woocommerce'),
         ];
     }
 

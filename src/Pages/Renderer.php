@@ -1222,11 +1222,40 @@ final class Renderer {
             . '<button type="button" class="nk-btn-ghost" data-copy="' . esc_attr($number) . '">' . esc_html(Catalog::line($lang, 'copy')) . '</button></p>'
             . ($lines !== '' ? '<ul class="nk-thanks-items">' . $lines . '</ul>' : '')
             . '<p class="nk-thanks-total"><strong>' . esc_html(Catalog::line($lang, 'total')) . ':</strong> '
-            . esc_html(self::money((float) $order['total'], $lang)) . '</p>'
+            . '<span data-thanks-total>' . esc_html(self::money((float) $order['total'], $lang)) . '</span></p>'
+            . self::upsell_card($order, $lang)
             . ($awaiting ? '<p class="nk-banner">' . esc_html(Catalog::line($lang, 'wallet_help')) . '</p>' : '')
             . '<p class="nk-thanks-call">' . esc_html(Catalog::line($lang, 'thank_you_call')) . '</p>'
             . '<p class="nk-thanks-track"><a href="' . esc_url(\Noksha\Front\TrackOrder::url($lang)) . '">' . esc_html(Catalog::line($lang, 'track_title')) . '</a></p>'
             . $wa_btn
+            . '</div>';
+    }
+
+    /**
+     * The offer after the order: one card with "Yes, add it" and "No, thanks".
+     * The script sends the answer with the order's key; nothing changes on view.
+     */
+    private static function upsell_card(array $order, string $lang): string {
+        $offer = \Noksha\Orders\Upsell::offer_for($order);
+        if ($offer === null) {
+            return '';
+        }
+        $say = static fn(string $key): string => esc_html(Catalog::line($lang, $key));
+        return '<div class="nk-upsell" data-upsell data-order="' . esc_attr((string) $order['order_number']) . '" data-key="' . esc_attr(self::order_key($order)) . '">'
+            . '<p class="nk-upsell-title">' . esc_html($offer['title'] !== '' ? $offer['title'] : Catalog::line($lang, 'upsell_title')) . '</p>'
+            . '<div class="nk-upsell-item">'
+            . ($offer['imageUrl'] !== '' ? '<img src="' . esc_url($offer['imageUrl']) . '" alt="" width="96" height="96" loading="lazy">' : '')
+            . '<div><strong class="nk-upsell-name">' . esc_html($offer['name']) . '</strong>'
+            . '<p class="nk-upsell-price"><strong>' . esc_html(self::money($offer['price'], $lang)) . '</strong>'
+            . ($offer['compareAt'] > 0 ? ' <s>' . esc_html(self::money($offer['compareAt'], $lang)) . '</s>' : '') . '</p>'
+            . ($offer['text'] !== '' ? '<p class="nk-upsell-text">' . esc_html($offer['text']) . '</p>' : '')
+            . '</div></div>'
+            . '<p class="nk-upsell-note">' . $say('upsell_same_parcel') . '</p>'
+            . '<div class="nk-upsell-actions" data-upsell-actions>'
+            . '<button type="button" class="nk-btn" data-upsell-yes>' . $say('upsell_yes') . '</button>'
+            . '<button type="button" class="nk-btn-ghost" data-upsell-no>' . $say('upsell_no') . '</button>'
+            . '</div>'
+            . '<p class="nk-upsell-msg" data-upsell-msg role="status" hidden></p>'
             . '</div>';
     }
 

@@ -2302,3 +2302,59 @@ span.nk-tier {
 .nk-advance-row dd {
   font-weight: 700;
 }
+
+/* The offer after the order */
+.nk-upsell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 16px;
+  border: 2px dashed var(--noksha-color-brand);
+  border-radius: var(--noksha-radius);
+  background: color-mix(in srgb, var(--noksha-color-brand) 6%, var(--noksha-color-card));
+  text-align: start;
+}
+.nk-upsell p {
+  margin: 0;
+}
+.nk-upsell-title {
+  font-weight: 700;
+  font-size: 1.1em;
+}
+.nk-upsell-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.nk-upsell-item img {
+  flex: 0 0 96px;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: calc(var(--noksha-radius) / 2);
+}
+.nk-upsell-item > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.nk-upsell-price s {
+  color: var(--noksha-color-muted);
+}
+.nk-upsell-note {
+  color: var(--noksha-color-muted);
+  font-size: 0.92em;
+}
+.nk-upsell-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.nk-upsell.is-added {
+  border-style: solid;
+}
+.nk-upsell-msg {
+  font-weight: 600;
+}

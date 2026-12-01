@@ -283,6 +283,49 @@ final class WcBridge {
     }
 
     /**
+     * Add one line to a WooCommerce order after it was placed (the offer after the
+     * order): a store product, or a fee line for a written one. WooCommerce works out
+     * the new total and holds the stock for the new line.
+     *
+     * @return float|null The order's new total, or null when the order is gone.
+     */
+    public static function add_line(int $wc_id, int $product_id, string $name, float $price): ?float {
+        $order = $wc_id > 0 && WcProduct::active() ? wc_get_order($wc_id) : null;
+        if (!$order) {
+            return null;
+        }
+        self::$syncing = true;
+        self::mute_emails();
+        try {
+            $product = $product_id > 0 ? wc_get_product($product_id) : null;
+            if ($product) {
+                $order->add_product($product, 1, ['subtotal' => $price, 'total' => $price]);
+            } else {
+                $fee = new \WC_Order_Item_Fee();
+                $fee->set_name($name);
+                $fee->set_amount($price);
+                $fee->set_total($price);
+                $fee->set_tax_status('none');
+                $order->add_item($fee);
+            }
+            $order->calculate_totals(false);
+            $order->add_order_note(sprintf(
+                /* translators: 1: product name, 2: price. */
+                __('The buyer added %1$s (%2$s) after the order.', 'noksha'),
+                $name,
+                wc_price($price)
+            ));
+            $order->save();
+            // Only the new line's stock: lines already counted are skipped.
+            wc_reduce_stock_levels($order->get_id());
+            return round((float) $order->get_total(), 2);
+        } finally {
+            self::unmute_emails();
+            self::$syncing = false;
+        }
+    }
+
+    /**
      * The checkout failed after the WooCommerce order was made: cancel it (WooCommerce
      * gives the held stock back). Does nothing if a rollback already removed it.
      */

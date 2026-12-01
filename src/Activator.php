@@ -8,7 +8,7 @@
 namespace Noksha;
 
 final class Activator {
-    public const DB_VERSION = '14';
+    public const DB_VERSION = '15';
 
     /** @var array<string, int> Table suffix → minimum DB version that created it. */
     private const TABLE_SINCE = [
@@ -171,7 +171,7 @@ final class Activator {
         if ($found !== $orders) {
             return false;
         }
-        foreach (['otp_verified', 'variant', 'cod_settled', 'call_attempts', 'cod_short', 'wc_order_id', 'discount', 'coupon', 'extra', 'advance', 'advance_method'] as $column) {
+        foreach (['otp_verified', 'variant', 'cod_settled', 'call_attempts', 'cod_short', 'wc_order_id', 'discount', 'coupon', 'extra', 'advance', 'advance_method', 'upsell'] as $column) {
             if (!$wpdb->get_var("SHOW COLUMNS FROM {$orders} LIKE '{$column}'")) {
                 return false;
             }
@@ -229,6 +229,7 @@ final class Activator {
             'coupon' => 'varchar(64) NOT NULL DEFAULT \'\'',
             'advance' => 'decimal(12,2) NOT NULL DEFAULT 0.00',
             'advance_method' => 'varchar(32) NOT NULL DEFAULT \'\'',
+            'upsell' => 'varchar(16) NOT NULL DEFAULT \'\'',
         ];
         foreach ($columns as $name => $definition) {
             $exists = $wpdb->get_var("SHOW COLUMNS FROM {$table} LIKE '{$name}'");
@@ -349,6 +350,7 @@ final class Activator {
             coupon varchar(64) NOT NULL DEFAULT '',
             advance decimal(12,2) NOT NULL DEFAULT 0.00,
             advance_method varchar(32) NOT NULL DEFAULT '',
+            upsell varchar(16) NOT NULL DEFAULT '',
             extra longtext NULL,
             customer_note text NULL,
             session_id varchar(64) NOT NULL DEFAULT '',

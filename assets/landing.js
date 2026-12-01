@@ -2180,6 +2180,66 @@
   }, 6000);
 })();
 
+/* ---- The offer after the order: one tap adds it to the same order ---- */
+(function () {
+  var cfg = window.nokshaFront || {};
+  document.querySelectorAll('[data-upsell]').forEach(function (box) {
+    var buttons = box.querySelectorAll('button');
+    var msg = box.querySelector('[data-upsell-msg]');
+    function answer(value) {
+      if (cfg.preview || !window.fetch) {
+        return;
+      }
+      buttons.forEach(function (button) { button.disabled = true; });
+      window.fetch(cfg.root + 'upsell', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          nonce: cfg.nonce,
+          number: box.getAttribute('data-order'),
+          key: box.getAttribute('data-key'),
+          answer: value
+        })
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          return { ok: res.ok, data: data };
+        });
+      }).then(function (result) {
+        if (value !== 'yes' && result.ok) {
+          box.hidden = true;
+          return;
+        }
+        if (msg) {
+          msg.hidden = false;
+          msg.textContent = result.data.message || '';
+        }
+        var actions = box.querySelector('[data-upsell-actions]');
+        if (actions) {
+          actions.hidden = true;
+        }
+        if (result.ok) {
+          box.classList.add('is-added');
+          var total = document.querySelector('[data-thanks-total]');
+          if (total && result.data.totalText) {
+            total.textContent = result.data.totalText;
+          }
+        }
+      }).catch(function () {
+        buttons.forEach(function (button) { button.disabled = false; });
+      });
+    }
+    var yes = box.querySelector('[data-upsell-yes]');
+    var no = box.querySelector('[data-upsell-no]');
+    if (yes) {
+      yes.addEventListener('click', function () { answer('yes'); });
+    }
+    if (no) {
+      no.addEventListener('click', function () { answer('no'); });
+    }
+  });
+})();
+
 /* ---- Video section: load the player only after a tap (keeps pages light) ---- */
 (function () {
   var cfg = window.nokshaFront || {};

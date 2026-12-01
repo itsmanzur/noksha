@@ -85,6 +85,11 @@ final class Transfer {
         }
         $offer = is_array($data['offer'] ?? null) ? $data['offer'] : [];
         [$offer, $kept, $dropped] = self::match_product($offer, ($data['site'] ?? '') === self::site());
+        // On another site a store product id points elsewhere: the offer after the order keeps only a written product.
+        if (($data['site'] ?? '') !== self::site() && is_array($offer['upsell'] ?? null)) {
+            $offer['upsell']['source'] = 'custom';
+            $offer['upsell']['productId'] = 0;
+        }
         $sections = array_values(array_filter($data['sections'], static fn($section) => is_array($section) && ($section['type'] ?? '') !== 'shared'));
 
         $title = $title !== '' ? $title : (string) ($data['title'] ?? '');
