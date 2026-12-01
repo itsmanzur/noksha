@@ -517,8 +517,9 @@ final class Checkout {
         Tracker::record($page_id, 'order_placed', $session, $variant);
         Tracker::ensure($page_id, 'checkout_start', $session, $variant);
         $order = Repository::find($id) ?: $order;
-        if ($method !== 'sslcommerz' && ($order['status'] ?? '') !== 'cancelled') {
-            Capi::purchase($order, $doc['offer']);
+        if ($method !== 'sslcommerz') {
+            // At the order, or later (confirmed, delivered) from the status change.
+            Capi::maybe_purchase($order, $doc['offer']);
         }
         Leads::mark_converted($page_id, $phone, $id);
         if (($order['status'] ?? '') !== 'cancelled') {
@@ -549,8 +550,9 @@ final class Checkout {
         ];
         // The same ids as ViewContent and InitiateCheckout, so the ad platform joins them up.
         $content_id = \Noksha\Analytics\ContentId::for_offer($doc['offer'], $page_id);
-        // Do not fire Purchase before an external payment redirect completes.
-        if (empty($result['redirect'])) {
+        // Do not fire Purchase before an external payment redirect completes,
+        // nor when the store counts a sale only once the order is confirmed or delivered.
+        if (empty($result['redirect']) && Capi::browser_purchase()) {
             $contents = \Noksha\Analytics\ContentId::contents(Repository::items($id), $page_id);
             $payload['purchase'] = [
                 'value' => (float) $order['total'],

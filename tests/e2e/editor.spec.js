@@ -69,6 +69,22 @@ test.describe('editor: WooCommerce product', () => {
     expect(errors, 'no JavaScript errors in the editor').toEqual([]);
   });
 
+  test('settings: when a sale counts for the ads', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(`${fixture.adminUrl}#/settings`);
+    await page.locator('.nk-settings-nav').getByRole('button', { name: 'Tracking' }).click();
+    const choice = page.getByRole('radiogroup').filter({ hasText: 'Count a sale for the ads' });
+    await expect(choice).toBeVisible({ timeout: 20000 });
+    await expect(choice.getByRole('radio', { name: /When the order is placed/ })).toBeChecked();
+    // Not saved: only the screen is looked at.
+    await choice.getByText('When the order is confirmed').click();
+    await expect(choice.getByRole('radio', { name: /When the order is confirmed/ })).toBeChecked();
+    await expect(page.getByText(/the browser sends no Purchase/)).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('purchase-when.png'), fullPage: true });
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
   test('suggestions: use one, add a real review, fill the empty fields', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));

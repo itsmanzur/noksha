@@ -8,7 +8,7 @@
 namespace Noksha;
 
 final class Activator {
-    public const DB_VERSION = '16';
+    public const DB_VERSION = '17';
 
     /** @var array<string, int> Table suffix → minimum DB version that created it. */
     private const TABLE_SINCE = [
@@ -117,6 +117,12 @@ final class Activator {
         self::migrate_event_column();
         self::migrate_order_columns();
         self::migrate_v8_wallet_collect();
+        // v17: orders from before already had their Purchase at the order.
+        if ($installed !== '' && (int) $installed < 17) {
+            global $wpdb;
+            $orders = \Noksha\Orders\Repository::table();
+            $wpdb->query("UPDATE {$orders} SET purchase_sent_at = created_at WHERE purchase_sent_at IS NULL"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        }
         \Noksha\Fraud\Blacklist::migrate_from_option();
         // v12: drafts could share a published page's slug and hide it (404).
         \Noksha\Pages\Repository::fix_duplicate_slugs();
@@ -172,7 +178,7 @@ final class Activator {
         if ($found !== $orders) {
             return false;
         }
-        foreach (['otp_verified', 'variant', 'cod_settled', 'call_attempts', 'cod_short', 'wc_order_id', 'discount', 'coupon', 'extra', 'advance', 'advance_method', 'upsell', 'review_asked_at'] as $column) {
+        foreach (['otp_verified', 'variant', 'cod_settled', 'call_attempts', 'cod_short', 'wc_order_id', 'discount', 'coupon', 'extra', 'advance', 'advance_method', 'upsell', 'review_asked_at', 'purchase_sent_at'] as $column) {
             if (!$wpdb->get_var("SHOW COLUMNS FROM {$orders} LIKE '{$column}'")) {
                 return false;
             }
@@ -233,6 +239,7 @@ final class Activator {
             'upsell' => 'varchar(16) NOT NULL DEFAULT \'\'',
             'delivered_at' => 'datetime NULL',
             'review_asked_at' => 'datetime NULL',
+            'purchase_sent_at' => 'datetime NULL',
         ];
         foreach ($columns as $name => $definition) {
             $exists = $wpdb->get_var("SHOW COLUMNS FROM {$table} LIKE '{$name}'");
@@ -356,6 +363,7 @@ final class Activator {
             upsell varchar(16) NOT NULL DEFAULT '',
             delivered_at datetime NULL,
             review_asked_at datetime NULL,
+            purchase_sent_at datetime NULL,
             extra longtext NULL,
             customer_note text NULL,
             session_id varchar(64) NOT NULL DEFAULT '',

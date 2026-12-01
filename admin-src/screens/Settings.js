@@ -246,6 +246,22 @@ export function Settings({ t, locale }) {
           value={capiToken}
           onChange={setCapiToken}
         />
+        <RadioCards
+          name="nk-purchase-when"
+          legend={t('settings.purchaseWhen')}
+          value={settings.pixels?.purchase_when || 'order'}
+          onChange={(value) => patch({ pixels: { ...settings.pixels, purchase_when: value } })}
+          options={['order', 'confirmed', 'delivered'].map((value) => ({
+            value,
+            label: t('settings.purchaseWhen.' + value),
+            description: t('settings.purchaseWhen.' + value + 'Help'),
+          }))}
+        />
+        <p className="nk-muted">{t('settings.purchaseWhenHelp')}</p>
+        {(settings.pixels?.purchase_when || 'order') !== 'order'
+          && !((settings.pixels?.meta || '').trim() && (settings.has_meta_capi_token || capiToken.trim() || settings.locked_by_constant?.meta_capi_token)) ? (
+            <p className="nk-note-warn" role="status">{t('settings.purchaseWhenNeedsToken')}</p>
+          ) : null}
       </Card>
     );
   } else if (tab === 'sms') {

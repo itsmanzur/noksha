@@ -1270,7 +1270,7 @@ final class Renderer {
     private static function purchase_payload(array $payload): ?array {
         $number = isset($_GET['nk_order']) ? sanitize_text_field(wp_unslash($_GET['nk_order'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         $key = isset($_GET['nk_key']) ? sanitize_text_field(wp_unslash($_GET['nk_key'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        if ($number === '' || $key === '') {
+        if ($number === '' || $key === '' || !\Noksha\Analytics\Capi::browser_purchase()) {
             return null;
         }
         $order = \Noksha\Orders\Repository::find_by_number($number);

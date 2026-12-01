@@ -30,6 +30,7 @@ final class Plugin {
         add_action('plugins_loaded', [\Noksha\Orders\WcBridge::class, 'register_hooks'], 20);
         add_action('plugins_loaded', [\Noksha\Front\CachePurge::class, 'register_hooks'], 20);
         add_action('noksha_order_status_changed', [Orders::class, 'on_status_changed'], 10, 3);
+        add_action('noksha_order_status_changed', [\Noksha\Analytics\Capi::class, 'on_status_changed'], 30, 3);
         (new Locale())->register();
         (new PostType())->register();
         (new Menu())->register();

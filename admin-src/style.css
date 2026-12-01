@@ -2839,6 +2839,14 @@ a.nk-btn-ghost {
   background: var(--nk-brand-subtle, #ecfdf5);
 }
 
+.nk-note-warn {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #92400e;
+}
+
 /* Columns section in the editor */
 .nk-layout-pick {
   display: grid;

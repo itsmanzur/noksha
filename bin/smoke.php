@@ -1865,6 +1865,98 @@ if (Noksha\Catalog\WcProduct::active()) {
     remove_shortcode('nk_smoke_col');
     wp_delete_post($col_page, true);
 
+    // ---- Purchase only for real buyers ----
+    $pe = Noksha\Analytics\Capi::class;
+    $pe_mode = 'order';
+    $pe_sent = [];
+    add_filter('pre_http_request', $pe_catch = static function ($pre, $args, $url) use (&$pe_sent) {
+        if (str_contains((string) $url, 'graph.facebook.com')) {
+            $pe_sent[] = json_decode((string) $args['body'], true)['data'][0] ?? [];
+            return ['headers' => [], 'body' => '{"events_received":1}', 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => []];
+        }
+        return $pre;
+    }, 10, 3);
+    add_filter('option_noksha_settings', $pe_on = static function ($value) use (&$pe_mode) {
+        $value['pixels']['meta'] = '123456789';
+        $value['pixels']['meta_test'] = '';
+        $value['pixels']['purchase_when'] = $pe_mode;
+        return $value;
+    });
+    add_filter('option_noksha_secrets', $pe_key = static function ($value) {
+        $value['meta_capi_token'] = 'smoke-token';
+        return $value;
+    });
+    $pe_page = Pages::create('blank', 'en', 'Smoke purchase');
+    Pages::update($pe_page, ['status' => 'publish', 'checkout' => ['payments' => ['cod']] + Pages::payload($pe_page)['checkout']]);
+    $pe_place = static function () use ($checkout, $pe_page) {
+        $r = $checkout->place([
+            'nonce' => PublicNonce::create(), 'page_id' => $pe_page, 'name' => 'Karim Uddin', 'phone' => '0181294' . wp_rand(1000, 9999),
+            'division_id' => '6', 'district_id' => '47', 'upazila_id' => 'thana-dhanmondi', 'address' => 'Road 2',
+            'payment_method' => 'cod', 'session_id' => 'smokepurchase' . wp_rand(100, 999),
+        ]);
+        return [is_array($r) ? $r : [], is_array($r) ? Orders::find_by_number($r['orderNumber']) : null];
+    };
+    $pe_mine = static function (array $order) use (&$pe_sent): array {
+        return array_values(array_filter($pe_sent, static fn($event) => ($event['custom_data']['order_id'] ?? '') === $order['order_number']));
+    };
+    $pe_step = static function (array $order, string $status): array {
+        Orders::update((int) $order['id'], ['status' => $status]);
+        return Orders::find((int) $order['id']);
+    };
+
+    // As before: at the order, in the browser and from the server.
+    [$pe_result, $pe_order] = $pe_place();
+    check(isset($pe_result['purchase']) && count($pe_mine($pe_order)) === 1 && $pe_order['purchase_sent_at'] !== null, '"when the order is placed": the browser and Meta both get Purchase');
+    $pe_order = $pe_step($pe_step($pe_order, 'confirmed'), 'shipped');
+    check(count($pe_mine($pe_order)) === 1, 'and confirming it later sends nothing more');
+
+    // Confirmed: nothing at the order, nothing for a fake one, one Purchase when confirmed.
+    $pe_mode = 'confirmed';
+    [$pe_result, $pe_fake] = $pe_place();
+    check(!isset($pe_result['purchase']) && $pe_mine($pe_fake) === [] && $pe_fake['purchase_sent_at'] === null, '"when confirmed": no Purchase at the order, in the browser or from the server');
+    $pe_fake = $pe_step($pe_fake, 'fake');
+    check($pe_mine($pe_fake) === [], 'a fake order never sends one');
+    [, $pe_real] = $pe_place();
+    global $wpdb;
+    $pe_ordered = wp_date('Y-m-d H:i:s', time() - 5 * HOUR_IN_SECONDS);
+    $wpdb->update(Orders::table(), ['created_at' => $pe_ordered], ['id' => (int) $pe_real['id']]);
+    $pe_real = $pe_step(Orders::find((int) $pe_real['id']), 'confirmed');
+    $pe_events = $pe_mine($pe_real);
+    check(count($pe_events) === 1 && $pe_events[0]['event_name'] === 'Purchase' && $pe_events[0]['event_id'] === $pe_real['event_id'] && (float) $pe_events[0]['custom_data']['value'] === (float) $pe_real['total'], 'confirming sends one Purchase to Meta, with the order\'s event id and total');
+    check(abs($pe_events[0]['event_time'] - (time() - 5 * HOUR_IN_SECONDS)) < 120, 'timed at the order, not at the call');
+    check(str_contains(implode(' ', array_column(Orders::notes((int) $pe_real['id']), 'note')), 'Purchase sent to Meta'), 'the order notes say so');
+    $pe_real = $pe_step($pe_step($pe_real, 'shipped'), 'delivered');
+    check(count($pe_mine($pe_real)) === 1, 'shipping and delivery send nothing more');
+
+    // Delivered: confirming is not enough.
+    $pe_mode = 'delivered';
+    [, $pe_late] = $pe_place();
+    $pe_late = $pe_step($pe_step($pe_late, 'confirmed'), 'shipped');
+    check($pe_mine($pe_late) === [], '"when delivered": confirmed and shipped send nothing');
+    $pe_late = $pe_step($pe_late, 'delivered');
+    check(count($pe_mine($pe_late)) === 1, 'delivery sends the one Purchase');
+
+    // The thank-you page link fires no browser Purchase either.
+    $pe_render = new ReflectionMethod(Noksha\Pages\Renderer::class, 'purchase_payload');
+    $pe_render->setAccessible(true);
+    $_GET['nk_order'] = $pe_late['order_number'];
+    $pe_order_key = Noksha\Pages\Renderer::order_key($pe_late);
+    $_GET['nk_key'] = $pe_order_key;
+    $pe_later_payload = $pe_render->invoke(null, ['id' => $pe_page, 'offer' => []]);
+    $pe_mode = 'order';
+    $pe_now_payload = $pe_render->invoke(null, ['id' => $pe_page, 'offer' => []]);
+    unset($_GET['nk_order'], $_GET['nk_key']);
+    check($pe_later_payload === null && is_array($pe_now_payload), 'the thank-you link fires Purchase in the browser only "when the order is placed"');
+    remove_filter('option_noksha_settings', $pe_on);
+    $pe_before = Options::settings()['pixels'];
+    $pe_saved = Options::update_settings(['pixels' => ['purchase_when' => 'confirmed'] + $pe_before]);
+    $pe_bad = Options::update_settings(['pixels' => ['purchase_when' => 'whenever'] + $pe_before]);
+    Options::update_settings(['pixels' => $pe_before]);
+    check($pe_saved['pixels']['purchase_when'] === 'confirmed' && $pe_bad['pixels']['purchase_when'] === 'order', 'the setting keeps only the three choices');
+    remove_filter('option_noksha_secrets', $pe_key);
+    remove_filter('pre_http_request', $pe_catch, 10);
+    wp_delete_post($pe_page, true);
+
     // ---- Reviews after delivery ----
     $rv = Noksha\Reviews\Reviews::class;
     $rv_store_page = Pages::create('single', 'en', 'Smoke review store');

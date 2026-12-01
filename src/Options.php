@@ -25,6 +25,8 @@ final class Options {
                 'ga4' => '',
                 'tiktok' => '',
                 'meta_test' => '',
+                // When a sale counts for the ads: order, confirmed or delivered.
+                'purchase_when' => 'order',
             ],
             'gateways' => [
                 'cod' => ['enabled' => true],
@@ -245,6 +247,9 @@ final class Options {
                 'ga4' => self::ga4((string) ($pixels['ga4'] ?? '')),
                 'tiktok' => preg_replace('/[^A-Za-z0-9]/', '', (string) ($pixels['tiktok'] ?? '')) ?? '',
                 'meta_test' => substr(preg_replace('/[^A-Za-z0-9]/', '', (string) ($pixels['meta_test'] ?? '')) ?? '', 0, 20),
+                'purchase_when' => in_array((string) ($pixels['purchase_when'] ?? $current['pixels']['purchase_when'] ?? 'order'), \Noksha\Analytics\Capi::MOMENTS, true)
+                    ? (string) ($pixels['purchase_when'] ?? $current['pixels']['purchase_when'] ?? 'order')
+                    : 'order',
             ],
             'gateways' => [
                 'cod' => [

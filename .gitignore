@@ -9,3 +9,5 @@ Thumbs.db
 !.env.example
 .phpunit.result.cache
 /vendor/
+/test-results/
+/tests/e2e/test-results/

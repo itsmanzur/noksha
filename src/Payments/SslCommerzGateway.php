@@ -183,7 +183,7 @@ final class SslCommerzGateway implements Gateway {
         $fresh = Repository::find((int) $order['id']);
         if ($fresh) {
             $page = \Noksha\Pages\Repository::document((int) $fresh['page_id']);
-            \Noksha\Analytics\Capi::purchase($fresh, $page['offer'] ?? []);
+            \Noksha\Analytics\Capi::maybe_purchase($fresh, $page['offer'] ?? []);
         }
     }
 
