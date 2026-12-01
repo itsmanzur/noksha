@@ -6,6 +6,28 @@ const fixture = JSON.parse(fs.readFileSync(process.env.NK_E2E_FIXTURE, 'utf8'));
 // "৳1,350" -> 1350
 const amount = (text) => Number(String(text).replace(/[^\d.]/g, '')) || 0;
 
+test.describe('the buyer confirms by the SMS link', () => {
+  test('opening the link shows the order; pressing yes confirms it', async ({ page }, testInfo) => {
+    expect(fixture.confirmUrl, 'the fixture made an order with a link').toContain('nkc=');
+    await page.goto(fixture.confirmUrl);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Your order NK-');
+    await expect(page.getByText('E2E Buyer')).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.screenshot({ path: testInfo.outputPath('confirm-page.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Yes, confirm the order' }).click();
+    await expect(page.getByText('Your order is confirmed')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cancel this order' })).toHaveCount(0);
+    // Reloading does not send the answer again.
+    await page.reload();
+    await expect(page.getByText('Your order is confirmed')).toBeVisible();
+
+    const bad = fixture.confirmUrl.replace(/\.[a-f0-9]+$/, '.0000000000');
+    const response = await page.goto(bad);
+    expect(response.status()).toBe(404);
+    await expect(page.getByText('This link is not valid')).toBeVisible();
+  });
+});
+
 test.describe('advance on cash on delivery', () => {
   test('the buyer sends the delivery charge first, and pays the rest on delivery', async ({ page }, testInfo) => {
     const errors = [];

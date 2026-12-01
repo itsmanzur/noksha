@@ -233,6 +233,33 @@ $advance_checkout['payments'] = ['cod'];
 $advance_checkout['advance'] = ['mode' => 'delivery', 'who' => 'all'];
 Pages::update($advance_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-advance', 'checkout' => $advance_checkout]);
 
+// An order waiting for the buyer's confirmation, and its SMS link. Earlier runs may
+// have used up the checkout limits for this phone and address, so they are lifted here.
+add_filter('noksha_rate_limits', static function (array $limits): array {
+    $limits['checkout'] = 100000;
+    $limits['phone_checkout'] = 100000;
+    return $limits;
+});
+// Its own page with a written product, so the shirt's stock stays for the other tests.
+$confirm_page_id = Pages::create('single', 'en', 'E2E confirm');
+$confirm_checkout = Pages::payload($confirm_page_id)['checkout'];
+foreach (['division', 'district', 'upazila', 'address'] as $field) {
+    $confirm_checkout['fields'][$field] = ['enabled' => false, 'required' => false];
+}
+$confirm_checkout['payments'] = ['cod'];
+Pages::update($confirm_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-confirm', 'checkout' => $confirm_checkout]);
+$confirm_result = (new Noksha\Orders\Checkout())->place([
+    'nonce' => Noksha\Support\PublicNonce::create(),
+    'page_id' => $confirm_page_id,
+    'name' => 'E2E Buyer',
+    'phone' => '01999000111',
+    'payment_method' => 'cod',
+    'qty' => 1,
+    'session_id' => 'e2econfirm01',
+]);
+$confirm_order = is_array($confirm_result) ? Noksha\Orders\Repository::find_by_number($confirm_result['orderNumber']) : null;
+$confirm_url = $confirm_order ? Noksha\Front\BuyerConfirm::link($confirm_order) : '';
+
 // An administrator to open the editor with.
 $login = 'nk_e2e';
 $password = wp_generate_password(24, false);
@@ -257,6 +284,7 @@ update_option('noksha_e2e_state', [
     'manyPageId' => $many_page_id,
     'manyEditId' => $many_edit_id,
     'advancePageId' => $advance_page_id,
+    'confirmPageId' => $confirm_page_id,
     'settingsBefore' => $settings_before,
     'attachmentIds' => $images,
 ], false);
@@ -274,6 +302,7 @@ file_put_contents($out, wp_json_encode([
     'manyUrl' => get_permalink($many_page_id),
     'manyEditId' => $many_edit_id,
     'advanceUrl' => get_permalink($advance_page_id),
+    'confirmUrl' => $confirm_url,
     'variations' => $variations,
     'addonId' => $addon_id,
     'user' => $login,

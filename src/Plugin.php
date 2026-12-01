@@ -36,5 +36,6 @@ final class Plugin {
         (new Privacy())->register();
         (new Controller())->register();
         (new Assets())->register();
+        \Noksha\Front\BuyerConfirm::register();
     }
 }

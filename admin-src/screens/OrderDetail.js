@@ -360,6 +360,17 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 						</Button>
 					</>
 				) : null}
+				{detail.confirmLink ? (
+					<div style={{ gridColumn: '1 / -1' }}>
+						<CopyField
+							label={t('orders.confirmLink')}
+							value={detail.confirmLink}
+							copyLabel={t('common.copy')}
+							copiedLabel={t('common.copied')}
+						/>
+						<p className="nk-muted" style={{ margin: '4px 0 0' }}>{t('orders.confirmLinkHelp')}</p>
+					</div>
+				) : null}
 				{walletPending ? (
 					<>
 						<Button loading={busy} onClick={verifyTrx}>

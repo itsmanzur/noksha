@@ -47,6 +47,8 @@ final class Options {
                 'sender' => 'Noksha',
                 'otp_mode' => 'risk',
                 'otp_ttl' => 300,
+                // The "order placed" SMS carries a link to confirm or cancel the order.
+                'confirm_link' => false,
                 'events' => [
                     'placed' => ['enabled' => true, 'en' => '', 'bn' => ''],
                     'confirmed' => ['enabled' => true, 'en' => '', 'bn' => ''],
@@ -255,6 +257,7 @@ final class Options {
                     ? (string) ($sms['otp_mode'] ?? $current['sms']['otp_mode'] ?? 'risk')
                     : 'risk',
                 'otp_ttl' => max(120, min(900, (int) ($sms['otp_ttl'] ?? $current['sms']['otp_ttl'] ?? 300))),
+                'confirm_link' => array_key_exists('confirm_link', $sms) ? !empty($sms['confirm_link']) : !empty($current['sms']['confirm_link']),
                 'events' => self::sms_events($sms['events'] ?? null, $current['sms']['events'] ?? []),
             ],
             'woocommerce' => [

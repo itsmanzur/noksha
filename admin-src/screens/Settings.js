@@ -290,6 +290,13 @@ export function Settings({ t, locale }) {
             {t('sms.testSend')}
           </Button>
         </div>
+        <h3 style={{ margin: '24px 0 4px' }}>{t('sms.confirmTitle')}</h3>
+        <Toggle
+          label={t('sms.confirmOn')}
+          checked={Boolean(settings.sms?.confirm_link)}
+          onChange={(v) => patch({ sms: { ...(settings.sms || {}), confirm_link: v } })}
+        />
+        <p className="nk-muted" style={{ margin: 0 }}>{t('sms.confirmHelp')}</p>
         <h3 style={{ margin: '24px 0 4px' }}>{t('sms.eventsTitle')}</h3>
         <p className="nk-muted" style={{ margin: 0 }}>{t('sms.eventsHelp')}</p>
         {SMS_EVENTS.map((event) => {

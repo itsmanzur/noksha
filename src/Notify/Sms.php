@@ -128,17 +128,32 @@ final class Sms {
     }
 
     private static function notify(string $event, array $order): void {
+        $message = self::message($event, $order);
+        if ($message !== null) {
+            self::send((string) ($order['phone'] ?? ''), $message);
+        }
+    }
+
+    /**
+     * The text for this order and event, or null when that SMS is switched off.
+     * With "confirm by link" on, the "order placed" text carries the buyer's link:
+     * where the text has {confirm}, else at its end.
+     */
+    public static function message(string $event, array $order): ?string {
         $saved = Options::settings()['sms']['events'][$event] ?? [];
         $enabled = array_key_exists('enabled', $saved) ? !empty($saved['enabled']) : $event !== 'cancelled';
         if (!$enabled) {
-            return;
+            return null;
         }
         $lang = ($order['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
         $template = trim((string) ($saved[$lang] ?? ''));
         if ($template === '') {
             $template = self::defaults()[$event][$lang];
         }
-        self::send((string) ($order['phone'] ?? ''), strtr($template, self::variables($order, $lang)));
+        if ($event === 'placed' && !str_contains($template, '{confirm}')) {
+            $template .= '{confirm}';
+        }
+        return trim(strtr($template, self::variables($order, $lang)));
     }
 
     /** @return array<string,string> */
@@ -160,7 +175,17 @@ final class Sms {
             '{courier}' => self::COURIERS[$courier] ?? $courier,
             '{link}' => $link,
             '{tracking}' => $tracking,
+            '{confirm}' => self::confirm_text($order, $lang),
         ];
+    }
+
+    /** " Confirm or cancel: LINK" for an order waiting for the buyer, when the store asks for it. */
+    private static function confirm_text(array $order, string $lang): string {
+        $link = \Noksha\Front\BuyerConfirm::enabled() ? \Noksha\Front\BuyerConfirm::link($order) : '';
+        if ($link === '') {
+            return '';
+        }
+        return ($lang === 'bn' ? ' নিশ্চিত বা বাতিল করুন: ' : ' Confirm or cancel: ') . $link;
     }
 
     private static function track_link(string $courier, string $track, string $phone): string {

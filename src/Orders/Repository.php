@@ -388,6 +388,8 @@ final class Repository {
         $summary['items'] = self::items((int) $row['id']);
         $summary['notes'] = self::notes((int) $row['id']);
         $summary['allowedStatuses'] = self::TRANSITIONS[(string) $row['status']] ?? [];
+        // The buyer's confirm link, to send by hand (WhatsApp) as well.
+        $summary['confirmLink'] = \Noksha\Front\BuyerConfirm::link($row);
         $payment = self::payment((int) $row['id']);
         $summary['paymentStatus'] = $payment['status'] ?? '';
         return $summary;

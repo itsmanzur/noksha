@@ -1519,6 +1519,56 @@ if (Noksha\Catalog\WcProduct::active()) {
     wp_delete_post($ad_page, true);
     wp_set_current_user($cc_user_before);
 
+    // ---- The buyer confirms by a link in the SMS ----
+    $bc_page = Pages::create('single', 'en', 'Smoke confirm link');
+    $bc_checkout = Pages::payload($bc_page)['checkout'];
+    $bc_checkout['payments'] = ['cod'];
+    Pages::update($bc_page, ['status' => 'publish', 'checkout' => $bc_checkout]);
+    $bc_place = static function () use ($checkout, $bc_page) {
+        $result = $checkout->place([
+            'nonce' => PublicNonce::create(), 'page_id' => $bc_page, 'name' => 'Link Buyer',
+            'phone' => '0171297' . wp_rand(1000, 9999), 'division_id' => '6', 'district_id' => '47',
+            'upazila_id' => 'thana-dhanmondi', 'address' => 'Road 7', 'payment_method' => 'cod', 'session_id' => 'smokeconfirm' . wp_rand(100, 999),
+        ]);
+        return is_array($result) ? Orders::find_by_number($result['orderNumber']) : null;
+    };
+    $bc_row = $bc_place();
+    check($bc_row && $bc_row['status'] === 'pending', 'a COD order waits for confirmation');
+    $bc_link_off = Noksha\Notify\Sms::message('placed', $bc_row);
+    check(is_string($bc_link_off) && !str_contains($bc_link_off, 'nkc='), 'with the setting off, the SMS has no link');
+    add_filter('option_noksha_settings', $bc_on = static function ($value) {
+        $value['sms']['confirm_link'] = true;
+        return $value;
+    });
+    $bc_link = Noksha\Front\BuyerConfirm::link($bc_row);
+    $bc_sms = Noksha\Notify\Sms::message('placed', $bc_row);
+    check(str_contains($bc_link, 'nkc=' . $bc_row['order_number'] . '.') && str_ends_with($bc_sms, $bc_link), 'with it on, the "order placed" SMS ends with the link');
+    add_filter('option_noksha_settings', $bc_text = static function ($value) {
+        $value['sms']['events']['placed']['en'] = 'Order {order}.{confirm} Thanks!';
+        return $value;
+    });
+    check(str_contains(Noksha\Notify\Sms::message('placed', $bc_row), 'Confirm or cancel: ' . $bc_link . ' Thanks!'), '{confirm} puts the link where the seller wrote it');
+    remove_filter('option_noksha_settings', $bc_text);
+    $bc_code = substr($bc_link, strpos($bc_link, 'nkc=') + 4);
+    check(Noksha\Front\BuyerConfirm::order_for(rawurldecode($bc_code))['id'] === $bc_row['id'], 'the link finds its order');
+    check(Noksha\Front\BuyerConfirm::order_for($bc_row['order_number'] . '.0000000000') === null && Noksha\Front\BuyerConfirm::order_for($bc_row['order_number']) === null, 'a wrong or missing key finds nothing');
+    $bc_html = Noksha\Front\BuyerConfirm::page($bc_row, $bc_code);
+    check(str_contains($bc_html, 'value="yes"') && str_contains($bc_html, 'value="no"') && str_contains($bc_html, 'Link Buyer, Road 7') && str_contains($bc_html, 'noindex'), 'the page shows the order, the address and both buttons');
+    check(Orders::find((int) $bc_row['id'])['status'] === 'pending', 'opening the page changes nothing');
+    check(str_contains(Noksha\Front\BuyerConfirm::page(null, 'x.y'), 'This link is not valid'), 'a bad link says so');
+    check(Orders::detail($bc_row)['confirmLink'] === $bc_link, 'the order screen shows the link to send by hand');
+
+    check(Noksha\Front\BuyerConfirm::answer($bc_row, 'yes'), '"Yes" confirms the order');
+    $bc_after = Orders::find((int) $bc_row['id']);
+    check($bc_after['status'] === 'confirmed' && in_array('The buyer confirmed the order with the SMS link.', array_column(Orders::notes((int) $bc_row['id']), 'note'), true), 'and the order notes say who confirmed it');
+    check(!Noksha\Front\BuyerConfirm::answer($bc_after, 'no') && Orders::find((int) $bc_row['id'])['status'] === 'confirmed', 'a confirmed order cannot be cancelled from the link');
+    check(str_contains(Noksha\Front\BuyerConfirm::page($bc_after, $bc_code), 'Your order is confirmed') && Noksha\Front\BuyerConfirm::link($bc_after) === '', 'the page then says it is confirmed, and no new link is made');
+    $bc_second = $bc_place();
+    check($bc_second && Noksha\Front\BuyerConfirm::answer($bc_second, 'no') && Orders::find((int) $bc_second['id'])['status'] === 'cancelled', '"Cancel" cancels a waiting order');
+    check(Noksha\Front\BuyerConfirm::link(['status' => 'awaiting_payment', 'order_number' => 'NK-X', 'phone' => '017']) === '', 'an order waiting for its advance gets no link');
+    remove_filter('option_noksha_settings', $bc_on);
+    wp_delete_post($bc_page, true);
+
     // ---- Home checklist and the admin language ----
     $board_before = get_option('noksha_onboarding', []);
     $board = Options::update_onboarding(['shared' => false]);
