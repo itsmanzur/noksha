@@ -407,6 +407,12 @@ export function Settings({ t, locale }) {
     panel = (
       <Card className="nk-settings-card" title={t('settings.tabFraud')}>
         <p className="nk-muted">{t('settings.fraudHelp')}</p>
+        <Toggle
+          label={t('settings.fraudHistory')}
+          help={t('settings.fraudHistoryHelp')}
+          checked={settings.fraud_history !== false}
+          onChange={(v) => patch({ fraud_history: v })}
+        />
       </Card>
     );
   } else {

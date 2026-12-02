@@ -550,6 +550,20 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 				) : hasTrx ? (
 					<Badge variant="warning">?</Badge>
 				) : null}
+				{detail.buyerHistory ? (
+					<div className={'nk-history is-' + detail.buyerHistory.label}>
+						<strong>{t('orders.history.' + detail.buyerHistory.label)}</strong>
+						{detail.buyerHistory.orders > 0 ? (
+							<span>
+								{t('orders.history.line')
+									.replace('{orders}', formatNumber(detail.buyerHistory.orders, locale))
+									.replace('{delivered}', formatNumber(detail.buyerHistory.delivered, locale))
+									.replace('{returned}', formatNumber(detail.buyerHistory.returned, locale))}
+								{detail.buyerHistory.rate !== null ? ' · ' + t('orders.history.rate').replace('{p}', formatNumber(detail.buyerHistory.rate, locale)) : ''}
+							</span>
+						) : null}
+					</div>
+				) : null}
 				{detail.fraud ? (
 					<p className="nk-muted">
 						{t('orders.fraud')}: {detail.fraud.label} ({formatNumber(detail.fraud.score, locale)})

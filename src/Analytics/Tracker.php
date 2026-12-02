@@ -36,6 +36,79 @@ final class Tracker {
         $wpdb->insert(self::table(), $row);
     }
 
+    /**
+     * Which sections a visit scrolled to. One row per visit and section, named "r:<section id>".
+     * No personal data: only the anonymous visit id the page already uses for page views.
+     *
+     * @param array<int,string> $section_ids
+     */
+    public static function record_reach(int $page_id, string $session, array $section_ids): void {
+        global $wpdb;
+        $session = noksha_clip($session, 64);
+        if ($session === '') {
+            return;
+        }
+        $names = [];
+        foreach (array_slice($section_ids, 0, 30) as $id) {
+            $id = sanitize_key((string) $id);
+            if ($id !== '' && strlen($id) <= 24) {
+                $names['r:' . $id] = true;
+            }
+        }
+        if ($names === []) {
+            return;
+        }
+        $have = $wpdb->get_col($wpdb->prepare(
+            'SELECT event_name FROM ' . self::table() . ' WHERE page_id = %d AND session_id = %s AND event_name LIKE %s',
+            $page_id,
+            $session,
+            'r:%'
+        ));
+        foreach (array_keys($names) as $name) {
+            if (in_array($name, (array) $have, true)) {
+                continue;
+            }
+            $wpdb->insert(self::table(), [
+                'page_id' => $page_id,
+                'event_name' => $name,
+                'session_id' => $session,
+                'created_at' => current_time('mysql'),
+            ]);
+        }
+    }
+
+    /**
+     * Share of visits that reached each section of a page.
+     *
+     * @return array{visits:int,sections:array<string,array{sessions:int,percent:int}>}
+     */
+    public static function reach_report(int $page_id, int $days): array {
+        global $wpdb;
+        $days = in_array($days, [1, 7, 14, 30], true) ? $days : 7;
+        $start = wp_date('Y-m-d 00:00:00', current_time('timestamp') - ($days - 1) * DAY_IN_SECONDS);
+        $table = self::table();
+        $visits = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(DISTINCT session_id) FROM {$table} WHERE page_id = %d AND event_name = 'page_view' AND created_at >= %s AND session_id <> ''",
+            $page_id,
+            $start
+        ));
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT event_name, COUNT(DISTINCT session_id) sessions FROM {$table} WHERE page_id = %d AND event_name LIKE %s AND created_at >= %s GROUP BY event_name",
+            $page_id,
+            'r:%',
+            $start
+        ), ARRAY_A);
+        $sections = [];
+        foreach ((array) $rows as $row) {
+            $sessions = (int) $row['sessions'];
+            $sections[substr((string) $row['event_name'], 2)] = [
+                'sessions' => $sessions,
+                'percent' => $visits > 0 ? min(100, (int) round($sessions / $visits * 100)) : 0,
+            ];
+        }
+        return ['visits' => $visits, 'sections' => $sections];
+    }
+
     public static function ensure(int $page_id, string $event, string $session, string $variant = ''): void {
         global $wpdb;
         $session = noksha_clip($session, 64);

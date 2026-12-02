@@ -46,6 +46,10 @@ final class Privacy {
                 __('If a page has the recent orders popup switched on, visitors may see a short message such as "Rahim from Dhaka just ordered". It shows only the first name and the district of recent orders placed on that same page. No phone number, address or full name is shown.', 'noksha'),
             ],
             [
+                __('Scroll report', 'noksha'),
+                __('Landing pages note which sections a visitor scrolled to, so the shop owner can see where people lose interest. Only the anonymous visit ID that the page view already uses is stored with the section name. Nothing is linked to a name, phone number or address.', 'noksha'),
+            ],
+            [
                 __('Fraud prevention', 'noksha'),
                 __('Phone numbers linked to fake or abusive orders may be added to a block list so further orders from them can be refused.', 'noksha'),
             ],

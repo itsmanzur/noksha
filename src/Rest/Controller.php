@@ -253,6 +253,11 @@ final class Controller {
             'callback' => [$this, 'analytics'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
+        register_rest_route('noksha/v1', '/reach', [
+            'methods' => 'GET',
+            'callback' => static fn (\WP_REST_Request $request): array => Tracker::reach_report((int) $request->get_param('page_id'), (int) $request->get_param('range')),
+            'permission_callback' => [$this, 'can_manage'],
+        ]);
         register_rest_route('noksha/v1', '/ad-results', [
             'methods' => 'GET',
             'callback' => static fn (\WP_REST_Request $request): array => \Noksha\Analytics\AdResults::report((int) $request->get_param('range')),
@@ -1006,7 +1011,7 @@ final class Controller {
             return new \WP_Error('noksha_nonce', 'The form expired.', ['status' => 403]);
         }
         $event = sanitize_key((string) ($params['event'] ?? ''));
-        if (!in_array($event, ['page_view', 'checkout_start'], true)) {
+        if (!in_array($event, ['page_view', 'checkout_start', 'reach'], true)) {
             return new \WP_Error('noksha_event', 'Unknown event.', ['status' => 400]);
         }
         $page_id = (int) ($params['page_id'] ?? 0);
@@ -1016,6 +1021,10 @@ final class Controller {
         }
         $session = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($params['session_id'] ?? '')) ?? '';
         if (strlen($session) < 8) {
+            return ['ok' => true];
+        }
+        if ($event === 'reach') {
+            Tracker::record_reach($page_id, $session, is_array($params['sections'] ?? null) ? $params['sections'] : []);
             return ['ok' => true];
         }
         $variant = strtolower((string) ($params['variant'] ?? ''));

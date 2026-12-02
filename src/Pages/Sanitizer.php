@@ -24,6 +24,7 @@ final class Sanitizer {
         $seen_order = false;
         $seen_whatsapp = false;
         $seen_proof = false;
+        $seen_call = false;
         $raw_sections = is_array($input['sections'] ?? null) ? $input['sections'] : [];
         foreach (array_slice($raw_sections, 0, 24) as $section) {
             if (!is_array($section)) {
@@ -44,6 +45,12 @@ final class Sanitizer {
                     continue;
                 }
                 $seen_whatsapp = true;
+            }
+            if ($clean['type'] === 'call_button') {
+                if ($seen_call) {
+                    continue;
+                }
+                $seen_call = true;
             }
             if ($clean['type'] === 'proof') {
                 if ($seen_proof) {
@@ -180,7 +187,7 @@ final class Sanitizer {
     public const FITS = ['cover', 'contain'];
     public const ROUNDS = ['none', 'md', 'lg', 'full'];
     public const IMAGE_TYPES = ['hero', 'product', 'gallery'];
-    public const SINGLE_TYPES = ['order_form', 'whatsapp', 'proof'];
+    public const SINGLE_TYPES = ['order_form', 'whatsapp', 'proof', 'call_button'];
 
     /**
      * Per-section look: layout variant, background band, vertical spacing.
@@ -293,6 +300,33 @@ final class Sanitizer {
             'steps' => [
                 'title' => self::short($props['title'] ?? ''),
                 'items' => self::pairs($props['items'] ?? [], 'title', 'text', 6),
+            ],
+            // A delivery timeline: a few dated or numbered milestones, in order.
+            'timeline' => [
+                'title' => self::short($props['title'] ?? ''),
+                'items' => self::pairs($props['items'] ?? [], 'title', 'text', 6),
+            ],
+            // Two photos of the same thing with a slider between them.
+            'before_after' => [
+                'title' => self::short($props['title'] ?? ''),
+                'beforeUrl' => self::url($props['beforeUrl'] ?? ''),
+                'afterUrl' => self::url($props['afterUrl'] ?? ''),
+                'beforeLabel' => self::short($props['beforeLabel'] ?? '', 24),
+                'afterLabel' => self::short($props['afterLabel'] ?? '', 24),
+                'caption' => self::short($props['caption'] ?? '', 160),
+            ],
+            // Customer video reviews: YouTube or Vimeo links with a name and a line of text.
+            'video_review' => [
+                'title' => self::short($props['title'] ?? ''),
+                'items' => self::video_reviews($props['items'] ?? []),
+            ],
+            // Call and Messenger buttons.
+            'call_button' => [
+                'title' => self::short($props['title'] ?? ''),
+                'phone' => substr(preg_replace('/[^0-9+]/', '', (string) ($props['phone'] ?? '')) ?? '', 0, 16),
+                'messenger' => self::messenger($props['messenger'] ?? ''),
+                'callLabel' => self::short($props['callLabel'] ?? '', 30),
+                'messengerLabel' => self::short($props['messengerLabel'] ?? '', 30),
             ],
             'compare' => [
                 'title' => self::short($props['title'] ?? ''),
@@ -1006,6 +1040,39 @@ final class Sanitizer {
             }
         }
         return $clean;
+    }
+
+    private static function video_reviews($items): array {
+        $clean = [];
+        foreach ((array) $items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $url = self::video_url($item['url'] ?? '');
+            $name = self::short($item['name'] ?? '', 60);
+            if ($url === '' && $name === '') {
+                continue;
+            }
+            $clean[] = ['name' => $name, 'url' => $url, 'text' => self::short($item['text'] ?? '', 160)];
+            if (count($clean) >= 6) {
+                break;
+            }
+        }
+        return $clean;
+    }
+
+    /** A Messenger page name from a bare name or a m.me / facebook.com link. */
+    private static function messenger($value): string {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return '';
+        }
+        if (str_contains($value, '/')) {
+            $path = (string) wp_parse_url(str_contains($value, '://') ? $value : 'https://' . $value, PHP_URL_PATH);
+            $parts = array_values(array_filter(explode('/', $path)));
+            $value = $parts ? (string) end($parts) : '';
+        }
+        return substr(preg_replace('/[^A-Za-z0-9._-]/', '', $value) ?? '', 0, 80);
     }
 
     /** Only YouTube and Vimeo links are kept; anything else is dropped. */

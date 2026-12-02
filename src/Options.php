@@ -22,6 +22,7 @@ final class Options {
             'sandbox' => true,
             // Landing pages load only Noksha's files (faster on slow phones).
             'lean_pages' => true,
+            'fraud_history' => true,
             // Deleting the plugin removes orders, pages and settings only when this is on.
             'remove_data' => false,
             'pixels' => [
@@ -247,6 +248,7 @@ final class Options {
             'store_name' => $store_name,
             'sandbox' => array_key_exists('sandbox', $input) ? !empty($input['sandbox']) : !empty($current['sandbox']),
             'lean_pages' => array_key_exists('lean_pages', $input) ? !empty($input['lean_pages']) : ($current['lean_pages'] ?? true) !== false,
+            'fraud_history' => array_key_exists('fraud_history', $input) ? !empty($input['fraud_history']) : ($current['fraud_history'] ?? true) !== false,
             'remove_data' => array_key_exists('remove_data', $input) ? !empty($input['remove_data']) : !empty($current['remove_data']),
             'pixels' => [
                 'meta' => preg_replace('/\D+/', '', (string) ($pixels['meta'] ?? '')) ?? '',

@@ -44,6 +44,10 @@ export const SECTION_ICONS = {
   guarantee: 'shield',
   trust: 'shield',
   proof: 'chat',
+  before_after: 'image',
+  video_review: 'play',
+  timeline: 'list',
+  call_button: 'chat',
   html: 'code',
   order_form: 'cart',
   gallery: 'image',
@@ -95,6 +99,9 @@ export function summaryOf(section, t) {
     }
     if (section.type === 'proof') {
       return t('proof.summary');
+    }
+    if (section.type === 'call_button') {
+      return [props.phone, props.messenger].filter(Boolean).join(' · ') || t('editor.untitled');
     }
     return section.type === 'whatsapp' ? t('editor.waSiteNumber') : t('editor.untitled');
   }

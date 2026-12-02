@@ -278,7 +278,7 @@ final class Checkout {
 
         $since = wp_date('Y-m-d H:i:s', current_time('timestamp') - 7 * DAY_IN_SECONDS);
         $repeat = Repository::phone_count($phone, $since);
-        $risk = $repeat >= 2 ? 'review' : 'ok';
+        $risk = ($repeat >= 2 || \Noksha\Fraud\History::risky($phone)) ? 'review' : 'ok';
         $fraud = Blacklist::score($phone, $risk);
         if ($fraud['blocked']) {
             return $this->error('invalid_phone', $lang, 403);

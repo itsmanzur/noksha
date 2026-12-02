@@ -1,8 +1,11 @@
-import { useRef, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
+import { api } from '../api';
 import { Button } from '../ui';
 import { Icon, IconButton, SECTION_ICONS, summaryOf } from './editorShared';
 
-const SINGLE = ['order_form', 'whatsapp', 'proof'];
+const SINGLE = ['order_form', 'whatsapp', 'proof', 'call_button'];
+// These show nowhere in the flow of the page, so "scrolled to it" means nothing.
+const NO_REACH = ['order_form', 'whatsapp', 'proof'];
 
 export function EditorSectionList({
   t,
@@ -19,6 +22,22 @@ export function EditorSectionList({
   const dragRef = useRef(-1);
   const [over, setOver] = useState(-1);
   const sections = page.sections;
+  const [reach, setReach] = useState(null);
+
+  // How far visitors scrolled over the last 30 days; empty until the page has had visits.
+  useEffect(() => {
+    if (!page.id) return undefined;
+    let cancelled = false;
+    api('reach?page_id=' + page.id + '&range=30')
+      .then((data) => {
+        if (!cancelled) setReach(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [page.id]);
+  const showReach = reach && reach.visits >= 5;
 
   return (
     <div className="nk-panel-view nk-editor-sections">
@@ -36,6 +55,7 @@ export function EditorSectionList({
           <Icon name="chevron" size={16} />
         </button>
         {sections.length === 0 ? <p className="nk-muted">{t('editor.emptyContent')}</p> : null}
+        {showReach ? <p className="nk-reach-note">{t('reach.note').replace('{n}', String(reach.visits))}</p> : null}
         <ol className="nk-blocks">
           {sections.map((item, index) => (
             <li
@@ -75,6 +95,12 @@ export function EditorSectionList({
                       : null}
                   </strong>
                   <small>{summaryOf(item, t)}</small>
+                  {showReach && !item.hidden && !NO_REACH.includes(item.type) ? (
+                    <span className="nk-reach" title={t('reach.pct').replace('{p}', String((reach.sections[item.id] || {}).percent || 0))}>
+                      <i style={{ width: ((reach.sections[item.id] || {}).percent || 0) + '%' }} />
+                      <b>{t('reach.pct').replace('{p}', String((reach.sections[item.id] || {}).percent || 0))}</b>
+                    </span>
+                  ) : null}
                 </span>
               </button>
               <span className="nk-block-tools">

@@ -21,9 +21,9 @@ function previewScale(device, fit) {
 
 /** Section picker groups, ordered by what the seller is trying to do. */
 const TYPE_GROUPS = [
-  { key: 'attention', types: ['hero', 'countdown', 'whatsapp', 'proof'] },
+  { key: 'attention', types: ['hero', 'countdown', 'whatsapp', 'call_button', 'proof'] },
   { key: 'trust', types: ['benefits', 'reviews', 'guarantee', 'trust', 'faq', 'compare', 'table', 'text'] },
-  { key: 'product', types: ['product', 'bundles', 'gallery', 'video', 'steps', 'order_form'] },
+  { key: 'product', types: ['product', 'bundles', 'gallery', 'before_after', 'video', 'video_review', 'steps', 'timeline', 'order_form'] },
   { key: 'advanced', types: ['columns', 'shortcode', 'html'] },
 ];
 
@@ -76,8 +76,8 @@ function CodeBox({ t, kind, value, onChange }) {
   );
 }
 const METHODS = ['cod', 'manual_bkash', 'manual_nagad', 'sslcommerz'];
-const ITEM_LIMITS = { benefits: 6, reviews: 8, faq: 12, steps: 6 };
-const SINGLE_TYPES = ['order_form', 'whatsapp', 'proof'];
+const ITEM_LIMITS = { benefits: 6, reviews: 8, faq: 12, steps: 6, timeline: 6, video_review: 6 };
+const SINGLE_TYPES = ['order_form', 'whatsapp', 'proof', 'call_button'];
 const BULLET_LIMIT = 8;
 const COLOR_GROUPS = [
   ['colors.main', ['brand', 'brandForeground', 'accent']],
@@ -118,6 +118,10 @@ function blankSection(type, t) {
     reviews: { title: t('section.reviews'), items: [{ name: '', text: '', rating: 5 }] },
     faq: { title: t('section.faq'), items: [{ q: '', a: '' }] },
     guarantee: { title: t('section.guarantee'), text: '' },
+    before_after: { title: t('section.before_after'), beforeUrl: '', afterUrl: '', beforeLabel: '', afterLabel: '', caption: '' },
+    video_review: { title: t('section.video_review'), items: [{ name: '', url: '', text: '' }] },
+    timeline: { title: t('section.timeline'), items: [1, 2, 3, 4].map((n) => ({ title: t('timeline.t' + n), text: t('timeline.x' + n) })) },
+    call_button: { title: '', phone: '', messenger: '', callLabel: '', messengerLabel: '' },
     trust: { title: '', badges: [{ key: 'cod', text: '' }, { key: 'delivery', text: '' }, { key: 'secure', text: '' }] },
     html: { html: '', css: '', js: '' },
     columns: {
@@ -2177,6 +2181,29 @@ function SectionFields({ t, section, onChange, onOpen, onEditForm, offer }) {
           <CompareEditor t={t} rows={props.rows || []} onChange={(rows) => onChange({ rows })} />
         </>
       ) : null}
+      {type === 'before_after' ? (
+        <>
+          <TextField label={t('prop.sectionTitle')} value={props.title} onChange={(title) => onChange({ title })} />
+          <ImageField t={t} label={t('ba.before')} value={props.beforeUrl} onChange={(beforeUrl) => onChange({ beforeUrl })} />
+          <ImageField t={t} label={t('ba.after')} value={props.afterUrl} onChange={(afterUrl) => onChange({ afterUrl })} />
+          <div className="nk-two">
+            <TextField label={t('ba.beforeLabel')} value={props.beforeLabel} maxLength={24} onChange={(beforeLabel) => onChange({ beforeLabel })} />
+            <TextField label={t('ba.afterLabel')} value={props.afterLabel} maxLength={24} onChange={(afterLabel) => onChange({ afterLabel })} />
+          </div>
+          <TextField label={t('prop.caption')} value={props.caption} maxLength={160} onChange={(caption) => onChange({ caption })} />
+        </>
+      ) : null}
+      {type === 'call_button' ? (
+        <>
+          <TextField label={t('prop.sectionTitle')} value={props.title} onChange={(title) => onChange({ title })} />
+          <TextField label={t('call.phone')} help={t('call.phoneHelp')} value={props.phone} maxLength={16} onChange={(phone) => onChange({ phone })} />
+          <TextField label={t('call.messenger')} help={t('call.messengerHelp')} value={props.messenger} maxLength={100} onChange={(messenger) => onChange({ messenger })} />
+          <div className="nk-two">
+            <TextField label={t('call.callLabel')} value={props.callLabel} maxLength={30} onChange={(callLabel) => onChange({ callLabel })} />
+            <TextField label={t('call.messengerLabel')} value={props.messengerLabel} maxLength={30} onChange={(messengerLabel) => onChange({ messengerLabel })} />
+          </div>
+        </>
+      ) : null}
       {type === 'whatsapp' ? (
         <>
           <TextField label={t('prop.waNumber')} help={t('help.waNumber')} value={props.number} maxLength={20} onChange={(number) => onChange({ number })} />
@@ -2202,7 +2229,7 @@ function SectionFields({ t, section, onChange, onOpen, onEditForm, offer }) {
         <CodeBox t={t} kind="js" value={props.js} onChange={(js) => onChange({ js })} />
         </>
       ) : null}
-      {type === 'benefits' || type === 'reviews' || type === 'faq' || type === 'steps' ? (
+      {type === 'benefits' || type === 'reviews' || type === 'faq' || type === 'steps' || type === 'timeline' || type === 'video_review' ? (
         <>
           <TextField label={t('prop.sectionTitle')} value={props.title} onChange={(title) => onChange({ title })} />
           <ItemsEditor t={t} type={type} items={props.items || []} onChange={(items) => onChange({ items })} />
@@ -2307,7 +2334,7 @@ function Stars({ t, value, onChange }) {
 function ItemsEditor({ t, type, items, onChange }) {
   const [open, setOpen] = useState(items.length === 1 ? 0 : -1);
   const limit = ITEM_LIMITS[type] || 6;
-  const shape = type === 'reviews' ? { name: '', text: '', rating: 5 } : (type === 'faq' ? { q: '', a: '' } : { title: '', text: '' });
+  const shape = type === 'reviews' ? { name: '', text: '', rating: 5 } : (type === 'faq' ? { q: '', a: '' } : (type === 'video_review' ? { name: '', url: '', text: '' } : { title: '', text: '' }));
 
   function update(index, partial) {
     onChange(items.map((row, i) => (i === index ? { ...row, ...partial } : row)));
@@ -2347,7 +2374,14 @@ function ItemsEditor({ t, type, items, onChange }) {
               </div>
               {isOpen ? (
                 <div className="nk-item-body">
-                  {type === 'benefits' || type === 'steps' ? (
+                  {type === 'video_review' ? (
+                    <>
+                      <TextField label={t('prop.name')} value={item.name} maxLength={60} onChange={(name) => update(index, { name })} />
+                      <TextField label={t('prop.videoUrl')} help={t('help.videoUrl')} value={item.url} maxLength={300} onChange={(url) => update(index, { url })} />
+                      <TextField label={t('prop.itemText')} value={item.text} maxLength={160} onChange={(text) => update(index, { text })} />
+                    </>
+                  ) : null}
+                  {type === 'benefits' || type === 'steps' || type === 'timeline' ? (
                     <>
                       <TextField label={t('prop.itemTitle')} value={item.title} onChange={(title) => update(index, { title })} />
                       <TextField label={t('prop.itemText')} value={item.text} multiline maxLength={800} onChange={(text) => update(index, { text })} />

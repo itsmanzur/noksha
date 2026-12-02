@@ -372,6 +372,10 @@ final class Renderer {
             'gallery' => self::gallery($props, $preview),
             'video' => self::video($props, $preview),
             'steps' => self::steps($props, $preview),
+            'timeline' => self::timeline($props, $preview),
+            'before_after' => self::before_after($props, $payload, $preview),
+            'video_review' => self::video_review($props, $preview),
+            'call_button' => self::call_button($props, $payload, $preview),
             'compare' => self::compare($props, $preview),
             'whatsapp' => self::whatsapp($props, $payload),
             'trust' => self::trust($props, $payload, $preview),
@@ -394,6 +398,9 @@ final class Renderer {
         $html = self::apply_when($html, is_array($section['style'] ?? null) ? $section['style'] : [], $payload, $preview);
         if ($preview && $html !== '') {
             $html = preg_replace('/^<([a-z0-9]+)/i', '<$1 data-nk-section="' . esc_attr((string) ($section['id'] ?? '')) . '"', $html, 1) ?? $html;
+        } elseif ($html !== '' && $type !== 'order_form' && ($section['id'] ?? '') !== '') {
+            // Live pages mark each section so the script can report how far visitors scroll.
+            $html = preg_replace('/^<([a-z0-9]+)/i', '<$1 data-nk-sec="' . esc_attr((string) $section['id']) . '"', $html, 1) ?? $html;
         }
         return $html;
     }
@@ -708,6 +715,111 @@ final class Renderer {
             . '<ol class="nk-steps">' . $items . '</ol></section>';
     }
 
+    /** Delivery timeline: milestones in a row on wide screens, a column on phones. */
+    private static function timeline(array $props, bool $preview): string {
+        $items = '';
+        foreach ($props['items'] as $index => $item) {
+            $items .= '<li><span class="nk-tl-dot" aria-hidden="true"></span><div>'
+                . self::editable('h3', 'items.' . $index . '.title', $item['title'], '', $preview)
+                . self::editable('p', 'items.' . $index . '.text', $item['text'], '', $preview)
+                . '</div></li>';
+        }
+        if ($items === '' && !$preview) {
+            return '';
+        }
+        return '<section class="nk-section nk-timeline-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
+            . '<ol class="nk-timeline">' . $items . '</ol></section>';
+    }
+
+    /** Before and after photos with a slider; the script moves the divider, without it both halves show. */
+    private static function before_after(array $props, array $payload, bool $preview): string {
+        if (($props['beforeUrl'] === '' || $props['afterUrl'] === '') && !$preview) {
+            return '';
+        }
+        $lang = ($payload['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
+        $before = $props['beforeLabel'] !== '' ? $props['beforeLabel'] : Catalog::line($lang, 'ba_before');
+        $after = $props['afterLabel'] !== '' ? $props['afterLabel'] : Catalog::line($lang, 'ba_after');
+        $title = self::editable('h2', 'title', $props['title'], '', $preview);
+        if ($props['beforeUrl'] === '' || $props['afterUrl'] === '') {
+            return '<section class="nk-section nk-ba">' . $title . '<div class="nk-ba-frame nk-ba-empty">⇆</div></section>';
+        }
+        $caption = $props['caption'] !== '' ? self::editable('p', 'caption', $props['caption'], 'nk-ba-caption', $preview) : '';
+        return '<section class="nk-section nk-ba">' . $title
+            . '<div class="nk-ba-frame" data-nk-ba style="--nk-ba:50%">'
+            . self::image($props['afterUrl'], $after)
+            . '<div class="nk-ba-top">' . self::image($props['beforeUrl'], $before) . '</div>'
+            . '<span class="nk-ba-tag nk-ba-tag-before">' . esc_html($before) . '</span>'
+            . '<span class="nk-ba-tag nk-ba-tag-after">' . esc_html($after) . '</span>'
+            . '<span class="nk-ba-handle" aria-hidden="true"></span>'
+            . '<input type="range" min="0" max="100" value="50" aria-label="' . esc_attr($before . ' / ' . $after) . '">'
+            . '</div>' . $caption . '</section>';
+    }
+
+    /** Customer video reviews: each card plays like the single video section. */
+    private static function video_review(array $props, bool $preview): string {
+        $cards = '';
+        foreach ($props['items'] as $index => $item) {
+            $embed = $item['url'] !== '' ? self::video_embed($item['url']) : null;
+            if ($embed === null) {
+                if (!$preview) {
+                    continue;
+                }
+                $frame = '<div class="nk-video-frame nk-video-empty">▶</div>';
+            } else {
+                [$kind, $id, $hash] = $embed;
+                $thumb = $kind === 'youtube'
+                    ? '<img src="' . esc_url('https://i.ytimg.com/vi/' . $id . '/hqdefault.jpg') . '" alt="" loading="lazy" decoding="async" width="480" height="360">'
+                    : '';
+                $frame = '<div class="nk-video-frame" data-nk-video="' . esc_attr($kind) . '" data-id="' . esc_attr($id) . '"' . ($hash !== '' ? ' data-hash="' . esc_attr($hash) . '"' : '') . '>'
+                    . '<button type="button" class="nk-video-play" aria-label="' . esc_attr($item['name'] !== '' ? $item['name'] : 'Play video') . '">'
+                    . $thumb . '<span class="nk-video-icon" aria-hidden="true">▶</span></button></div>';
+            }
+            $cards .= '<figure class="nk-vr-card">' . $frame . '<figcaption>'
+                . ($item['name'] !== '' ? self::editable('strong', 'items.' . $index . '.name', $item['name'], '', $preview) : '')
+                . ($item['text'] !== '' ? self::editable('span', 'items.' . $index . '.text', $item['text'], '', $preview) : '')
+                . '</figcaption></figure>';
+        }
+        if ($cards === '') {
+            if (!$preview) {
+                return '';
+            }
+            $cards = '<figure class="nk-vr-card"><div class="nk-video-frame nk-video-empty">▶</div></figure>';
+        }
+        return '<section class="nk-section nk-vr">' . self::editable('h2', 'title', $props['title'], '', $preview)
+            . '<div class="nk-vr-grid">' . $cards . '</div></section>';
+    }
+
+    /** Call and Messenger buttons. */
+    private static function call_button(array $props, array $payload, bool $preview): string {
+        $lang = ($payload['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
+        $phone = (string) $props['phone'];
+        if (preg_match('/^01[0-9]{9}$/', $phone)) {
+            $phone = '+88' . $phone;
+        }
+        $buttons = '';
+        if ($phone !== '') {
+            $label = $props['callLabel'] !== '' ? $props['callLabel'] : Catalog::line($lang, 'call_us');
+            $buttons .= '<a class="nk-btn nk-call-btn" href="' . esc_url('tel:' . $phone) . '" data-nk-contact="call">'
+                . '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>'
+                . '<span>' . esc_html($label) . '</span><small>' . esc_html($phone) . '</small></a>';
+        }
+        if ($props['messenger'] !== '') {
+            $label = $props['messengerLabel'] !== '' ? $props['messengerLabel'] : Catalog::line($lang, 'chat_messenger');
+            $buttons .= '<a class="nk-btn nk-msgr-btn" href="' . esc_url('https://m.me/' . $props['messenger']) . '" target="_blank" rel="noopener" data-nk-contact="messenger">'
+                . '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 2C6.5 2 2 6.2 2 11.4c0 2.9 1.4 5.5 3.6 7.2V22l3.3-1.8c.9.2 2 .4 3.1.4 5.5 0 10-4.2 10-9.4S17.5 2 12 2zm1 12.6-2.5-2.7-4.9 2.7 5.4-5.7 2.6 2.7 4.8-2.7z"/></svg>'
+                . '<span>' . esc_html($label) . '</span></a>';
+        }
+        if ($buttons === '') {
+            if (!$preview) {
+                return '';
+            }
+            $buttons = '<p class="nk-muted">' . esc_html(Catalog::line($lang, 'call_empty')) . '</p>';
+        }
+        return '<section class="nk-section nk-callbar">'
+            . ($props['title'] !== '' ? self::editable('h2', 'title', $props['title'], '', $preview) : '')
+            . '<div class="nk-callbar-row">' . $buttons . '</div></section>';
+    }
+
     private static function compare(array $props, bool $preview): string {
         $rows = '';
         foreach ($props['rows'] as $index => $row) {
@@ -935,7 +1047,6 @@ final class Renderer {
         $pay_part = $otp
             . '<fieldset class="nk-payments"><legend>' . esc_html(Catalog::line($lang, 'payment')) . '</legend>' . $methods . '</fieldset>'
             . '<div class="nk-trx" hidden>'
-            . '<p class="nk-how-pay"><strong>' . esc_html(Catalog::line($lang, 'how_to_pay')) . '</strong></p>'
             . '<label>' . esc_html(Catalog::line($lang, 'trx'))
             . '<input name="trx_id" inputmode="text" autocomplete="off" maxlength="40"></label>'
             . '</div>'
@@ -1231,18 +1342,29 @@ final class Renderer {
             $checked = $first ? ' checked' : '';
             $first = false;
             $wallet = '';
-            if ($number !== '' && in_array($method, ['manual_bkash', 'manual_nagad'], true)) {
-                $wallet = '<div class="nk-wallet" data-wallet="' . esc_attr($method) . '" hidden>'
-                    . '<span class="nk-wallet-number">' . esc_html($number) . '</span>'
-                    . '<button type="button" class="nk-btn-ghost" data-copy="' . esc_attr($number) . '">' . esc_html(Catalog::line($lang, 'copy')) . '</button>'
-                    . '<p class="nk-muted">' . esc_html($help) . '</p>'
-                    . '</div>';
+            $brand = $method === 'manual_bkash' ? 'bkash' : ($method === 'manual_nagad' ? 'nagad' : '');
+            if ($number !== '' && $brand !== '') {
+                $app = Catalog::line($lang, 'pay_' . $method);
+                $custom = ($gateway['instructions'] ?? '') !== '' ? '<p class="nk-wallet-note">' . esc_html((string) $gateway['instructions']) . '</p>' : '';
+                $wallet = '<div class="nk-wallet nk-wallet-' . $brand . '" data-wallet="' . esc_attr($method) . '" hidden>'
+                    . '<p class="nk-wallet-head"><span class="nk-pay-mark nk-mark-' . $brand . '" aria-hidden="true">' . esc_html($app) . '</span>' . esc_html(Catalog::line($lang, 'how_to_pay')) . '</p>'
+                    . '<ol class="nk-wallet-steps">'
+                    . '<li>' . esc_html(str_replace('{app}', $app, Catalog::line($lang, 'wallet_step1'))) . '</li>'
+                    . '<li>' . esc_html(Catalog::line($lang, 'wallet_step2'))
+                    . '<span class="nk-wallet-numrow"><strong class="nk-wallet-number">' . esc_html($number) . '</strong>'
+                    . '<button type="button" class="nk-copy-btn" data-copy="' . esc_attr($number) . '">' . esc_html(Catalog::line($lang, 'copy')) . '</button></span></li>'
+                    . '<li>' . esc_html(Catalog::line($lang, 'wallet_step3')) . ' <strong class="nk-wallet-amount" data-wallet-amount></strong></li>'
+                    . '<li>' . esc_html(Catalog::line($lang, 'wallet_step4')) . '</li>'
+                    . '</ol>' . $custom . '</div>';
             }
+            $mark = $brand !== ''
+                ? '<span class="nk-pay-mark nk-mark-' . $brand . '" aria-hidden="true">' . esc_html(Catalog::line($lang, 'pay_' . $method)) . '</span>'
+                : '<span class="nk-pay-mark nk-mark-' . ($method === 'sslcommerz' ? 'card' : 'cash') . '" aria-hidden="true">' . ($method === 'sslcommerz' ? '▭' : '৳') . '</span>';
             $html .= '<label class="nk-pay"><input type="radio" name="payment_method" value="' . esc_attr($method) . '"' . $checked . '>'
+                . $mark
                 . '<span class="nk-pay-card"><strong>' . esc_html(Catalog::line($lang, 'pay_' . $method)) . '</strong>'
                 . ($save !== '' && in_array($method, \Noksha\Orders\Prepaid::METHODS, true) ? '<b class="nk-pay-save">' . esc_html($save) . '</b>' : '')
-                . ($number !== '' ? '<small>' . esc_html($number) . '</small>' : '')
-                . '<em>' . esc_html($help) . '</em></span></label>'
+                . '<em>' . esc_html($brand !== '' ? Catalog::line($lang, 'wallet_card_help') : $help) . '</em></span></label>'
                 . $wallet;
         }
         return $html;
@@ -1285,21 +1407,80 @@ final class Renderer {
             : '';
         $awaiting = in_array((string) ($order['status'] ?? ''), ['awaiting_payment', 'pending'], true)
             && in_array((string) ($order['payment_method'] ?? ''), ['manual_bkash', 'manual_nagad', 'sslcommerz'], true);
+        $say = static fn(string $key): string => esc_html(Catalog::line($lang, $key));
+        $address = trim(implode(', ', array_filter([
+            (string) ($order['address'] ?? ''),
+            (string) ($order['upazila_name'] ?? ''),
+            (string) ($order['district_name'] ?? ''),
+            (string) ($order['division_name'] ?? ''),
+        ])));
+        $method = (string) ($order['payment_method'] ?? '');
+        $facts = '<dl class="nk-thanks-facts">'
+            . '<div><dt>' . $say('thanks_deliver_to') . '</dt><dd><strong>' . esc_html((string) ($order['customer_name'] ?? '')) . '</strong>'
+            . '<span>' . esc_html((string) ($order['phone'] ?? '')) . '</span>'
+            . ($address !== '' ? '<span>' . esc_html($address) . '</span>' : '') . '</dd></div>'
+            . ($method !== '' ? '<div><dt>' . $say('thanks_payment') . '</dt><dd>' . esc_html(Catalog::line($lang, 'pay_' . $method)) . '</dd></div>' : '')
+            . '</dl>';
+        $total_text = self::money((float) $order['total'], $lang);
+        $cod = $method === 'cod';
+        $steps = '';
+        foreach ([1, 2, 3, 4] as $i) {
+            $title = $i === 4 && $cod ? 'thanks_next_4_cod' : 'thanks_next_' . $i;
+            $sub = Catalog::line($lang, $title . '_sub');
+            $sub = str_replace('{amount}', $total_text, $sub);
+            $steps .= '<li' . ($i === 1 ? ' class="is-done"' : '') . '><span class="nk-tl-dot" aria-hidden="true"></span><div><h4>' . $say($title) . '</h4>'
+                . '<p>' . esc_html($sub) . '</p></div></li>';
+        }
         return '<div class="nk-thanks" data-nk-purchase="1">'
-            . '<h3>' . esc_html(Catalog::line($lang, 'thank_you')) . '</h3>'
-            . '<p>' . esc_html(Catalog::line($lang, 'thank_you_text')) . '</p>'
-            . '<p class="nk-thanks-order"><strong>' . esc_html(Catalog::line($lang, 'order_number')) . '</strong> '
+            . '<div class="nk-thanks-head"><span class="nk-thanks-check" aria-hidden="true">✓</span>'
+            . '<h3>' . $say('thank_you') . '</h3>'
+            . '<p>' . $say('thank_you_text') . '</p></div>'
+            . '<p class="nk-thanks-order"><strong>' . $say('order_number') . '</strong> '
             . '<span data-order-number>' . esc_html($number) . '</span> '
-            . '<button type="button" class="nk-btn-ghost" data-copy="' . esc_attr($number) . '">' . esc_html(Catalog::line($lang, 'copy')) . '</button></p>'
+            . '<button type="button" class="nk-btn-ghost" data-copy="' . esc_attr($number) . '">' . $say('copy') . '</button></p>'
+            . $facts
             . ($lines !== '' ? '<ul class="nk-thanks-items">' . $lines . '</ul>' : '')
-            . '<p class="nk-thanks-total"><strong>' . esc_html(Catalog::line($lang, 'total')) . ':</strong> '
-            . '<span data-thanks-total>' . esc_html(self::money((float) $order['total'], $lang)) . '</span></p>'
+            . '<p class="nk-thanks-total"><strong>' . $say('total') . ':</strong> '
+            . '<span data-thanks-total>' . esc_html($total_text) . '</span></p>'
+            . ($awaiting ? '<p class="nk-banner">' . $say('wallet_help') . '</p>' : '')
+            . '<div class="nk-thanks-next"><h4 class="nk-thanks-next-title">' . $say('thanks_next_title') . '</h4><ol class="nk-timeline">' . $steps . '</ol></div>'
             . self::upsell_card($order, $lang)
-            . ($awaiting ? '<p class="nk-banner">' . esc_html(Catalog::line($lang, 'wallet_help')) . '</p>' : '')
-            . '<p class="nk-thanks-call">' . esc_html(Catalog::line($lang, 'thank_you_call')) . '</p>'
-            . '<p class="nk-thanks-track"><a href="' . esc_url(\Noksha\Front\TrackOrder::url($lang)) . '">' . esc_html(Catalog::line($lang, 'track_title')) . '</a></p>'
+            . self::more_pages($payload, $lang)
+            . '<p class="nk-thanks-call">' . $say('thank_you_call') . '</p>'
+            . '<p class="nk-thanks-track"><a href="' . esc_url(\Noksha\Front\TrackOrder::url($lang)) . '">' . $say('track_title') . '</a></p>'
             . $wa_btn
             . '</div>';
+    }
+
+    /** A few other live pages of the shop in the same language, shown after the order. */
+    private static function more_pages(array $payload, string $lang): string {
+        $current = (int) ($payload['id'] ?? 0);
+        $query = new \WP_Query([
+            'post_type' => \Noksha\Pages\PostType::TYPE,
+            'post_status' => 'publish',
+            'posts_per_page' => 3,
+            'post__not_in' => $current > 0 ? [$current] : [],
+            'meta_key' => '_noksha_language', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+            'meta_value' => $lang, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+            'orderby' => 'date',
+            'order' => 'DESC',
+            'no_found_rows' => true,
+        ]);
+        $cards = '';
+        foreach ($query->posts as $post) {
+            $doc = \Noksha\Pages\Repository::document((int) $post->ID);
+            $image = (string) ($doc['offer']['imageUrl'] ?? '');
+            $price = (float) ($doc['offer']['price'] ?? 0);
+            $cards .= '<a class="nk-more-card" href="' . esc_url(get_permalink($post)) . '">'
+                . ($image !== '' ? '<img src="' . esc_url($image) . '" alt="" width="120" height="120" loading="lazy" decoding="async">' : '<span class="nk-more-ph" aria-hidden="true"></span>')
+                . '<strong>' . esc_html($post->post_title) . '</strong>'
+                . ($price > 0 ? '<span>' . esc_html(self::money($price, $lang)) . '</span>' : '')
+                . '</a>';
+        }
+        if ($cards === '') {
+            return '';
+        }
+        return '<div class="nk-more"><h4 class="nk-thanks-next-title">' . esc_html(Catalog::line($lang, 'thanks_more_title')) . '</h4><div class="nk-more-grid">' . $cards . '</div></div>';
     }
 
     /**

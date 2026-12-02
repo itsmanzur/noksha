@@ -238,6 +238,46 @@
     trackPixels('ViewContent', productPayload());
   }
 
+  /* ---- How far visitors scroll: which sections were seen, sent once when they leave ---- */
+
+  if (!cfg.preview && cfg.pageId && 'IntersectionObserver' in window) {
+    var reached = {};
+    var reachedCount = 0;
+    var reachSent = 0;
+    var reachObserver = new window.IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        var id = entry.target.getAttribute('data-nk-sec');
+        if (entry.isIntersecting && id && !reached[id]) {
+          reached[id] = true;
+          reachedCount += 1;
+          reachObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.4 });
+    document.querySelectorAll('[data-nk-sec]').forEach(function (node) {
+      reachObserver.observe(node);
+    });
+    var sendReach = function () {
+      if (reachedCount === reachSent) {
+        return;
+      }
+      reachSent = reachedCount;
+      post('events', {
+        nonce: cfg.nonce,
+        page_id: cfg.pageId,
+        event: 'reach',
+        session_id: session,
+        sections: Object.keys(reached)
+      }).catch(function () {});
+    };
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        sendReach();
+      }
+    });
+    window.addEventListener('pagehide', sendReach);
+  }
+
   if (cfg.purchase && !cfg.preview) {
     var purchaseSeenKey = 'noksha_purchase_' + (cfg.purchase.event_id || cfg.purchase.order_number || '');
     try {
@@ -1292,6 +1332,10 @@
       totalEl.classList.add('nk-total-pop');
       window.setTimeout(function () { totalEl.classList.remove('nk-total-pop'); }, 320);
     }
+    var payNow = sub - tier - discount + shipping;
+    landing.querySelectorAll('[data-wallet-amount]').forEach(function (node) {
+      node.textContent = money(payNow);
+    });
     showAdvance(sub - tier - discount + shipping, shipping);
     renderFreeShip(sub - tier);
   }
@@ -2437,4 +2481,19 @@
 
     timer = window.setTimeout(show, (Number(proof.delay) || 6) * 1000);
   }
+})();
+
+// Before / after photos: the range input moves the divider.
+(function () {
+  document.querySelectorAll('[data-nk-ba]').forEach(function (frame) {
+    var input = frame.querySelector('input[type="range"]');
+    if (!input) {
+      return;
+    }
+    function move() {
+      frame.style.setProperty('--nk-ba', input.value + '%');
+    }
+    input.addEventListener('input', move);
+    move();
+  });
 })();

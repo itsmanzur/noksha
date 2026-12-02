@@ -408,6 +408,7 @@ final class Repository {
         $summary['courierStatus'] = (string) ($row['courier_status'] ?? '');
         $summary['language'] = (string) ($row['language'] ?? 'en');
         $summary['fraud'] = \Noksha\Fraud\Blacklist::score((string) $row['phone'], (string) $row['risk']);
+        $summary['buyerHistory'] = \Noksha\Fraud\History::of((string) $row['phone'], (int) $row['id']);
         $summary['variant'] = (string) ($row['variant'] ?? '');
         $summary['otpVerified'] = (int) ($row['otp_verified'] ?? 0) === 1;
         $summary['codReceived'] = array_key_exists('cod_received', $row) && $row['cod_received'] !== null
