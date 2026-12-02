@@ -1873,7 +1873,8 @@ if (Noksha\Catalog\WcProduct::active()) {
     $ar_page = Pages::create('blank', 'en', 'Smoke ads');
     Pages::update($ar_page, ['status' => 'publish', 'checkout' => ['payments' => ['cod']] + Pages::payload($ar_page)['checkout']]);
     $ar_campaign = 'Smoke campaign ' . wp_rand(1000, 9999);
-    $ar_place = static function (string $ad, string $end) use ($checkout, $ar_page, $ar_campaign): void {
+    $ar_ids = [];
+    $ar_place = static function (string $ad, string $end) use ($checkout, $ar_page, $ar_campaign, &$ar_ids): void {
         $r = $checkout->place([
             'nonce' => PublicNonce::create(), 'page_id' => $ar_page, 'name' => 'Ad Buyer', 'phone' => '0191295' . wp_rand(1000, 9999),
             'division_id' => '6', 'district_id' => '47', 'upazila_id' => 'thana-dhanmondi', 'address' => 'Road 5',
@@ -1884,6 +1885,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         if (!$order) {
             return;
         }
+        $ar_ids[(int) $order['id']] = $end;
         $steps = ['open' => [], 'fake' => ['fake'], 'delivered' => ['confirmed', 'shipped', 'delivered'], 'returned' => ['confirmed', 'shipped', 'returned']][$end];
         foreach ($steps as $step) {
             Orders::update((int) $order['id'], ['status' => $step]);
@@ -1928,6 +1930,42 @@ if (Noksha\Catalog\WcProduct::active()) {
     $ar::save_spend('facebook', $ar_campaign, 0, 30);
     $ar::save_spend('tiktok', 'Smoke silent campaign', 0, 7);
     check(get_option($ar::SPEND_OPTION) === [] && (float) $ar_find($ar::report(7))['spend'] === 0.0 && $ar_find($ar::report(7))['returnOnAds'] === null, 'zero removes it');
+
+    // Profit: the products' cost, the courier and COD charges, the returns and the ads.
+    $ar_costs_before = get_option($ar::COSTS_OPTION, null);
+    delete_option($ar::COSTS_OPTION);
+    $ar_report = $ar::report(7);
+    $ar_row = $ar_find($ar_report);
+    $ar_first = Orders::find((int) array_key_first($ar_ids));
+    $ar_line = Orders::items((int) $ar_first['id'])[0] ?? [];
+    $ar_key = $ar::cost_key(['name' => $ar_line['name'] ?? '', 'product_id' => 0, 'variation_id' => 0], $ar_page);
+    $ar_listed = array_column($ar_report['products'], null, 'key')[$ar_key] ?? null;
+    check($ar_listed && $ar_listed['cost'] === null && $ar_listed['qty'] >= 5, 'the products sold are listed, without a cost yet ' . $ar_key);
+    check($ar_row && $ar_row['missingCost'] === 2 && $ar_row['verdict'] === null, 'without a cost the delivered orders are flagged, and there is no verdict');
+    $ar::save_costs(['items' => [$ar_key => '100'], 'deliveredFee' => 60, 'returnFee' => 50, 'codPercent' => 1]);
+    $ar::save_spend('facebook', $ar_campaign, 200, 7);
+    $ar_expect = -200.0;
+    foreach ($ar_ids as $ar_id => $ar_end) {
+        $ar_o = Orders::find($ar_id);
+        if ($ar_end === 'delivered') {
+            $ar_qty = array_sum(array_map(static fn ($line) => (int) $line['qty'], Orders::items($ar_id)));
+            $ar_expect += (float) $ar_o['total'] - 100 * $ar_qty - 60 - (float) $ar_o['collect_amount'] * 0.01;
+        } elseif ($ar_end === 'returned') {
+            $ar_expect -= 50;
+        }
+    }
+    $ar_row = $ar_find($ar::report(7));
+    check($ar_row && $ar_row['missingCost'] === 0 && abs($ar_row['profit'] - $ar_expect) < 0.02, 'profit: delivered less product, courier and COD, less returns, less ads (' . ($ar_row['profit'] ?? 'none') . ' vs ' . round($ar_expect, 2) . ')');
+    check($ar_row && $ar_row['verdict'] === ($ar_expect < 0 ? 'loss' : 'profit'), 'and the campaign gets its verdict');
+    $ar::save_spend('facebook', $ar_campaign, 100000, 7);
+    check($ar_find($ar::report(7))['verdict'] === 'loss', 'a big ad spend turns it into a loss');
+    $ar::save_spend('facebook', $ar_campaign, 0, 7);
+    $ar_saved = $ar::save_costs(['items' => [$ar_key => '', 'bad key' => 5, 'p1' => -3], 'codPercent' => 99]);
+    check(!isset($ar_saved['items'][$ar_key]) && !isset($ar_saved['items']['bad key']) && !isset($ar_saved['items']['p1']) && $ar_saved['cod_percent'] === 20.0 && $ar_saved['delivered_fee'] === 60.0, 'an empty cost forgets it; bad keys and negative costs are ignored; COD charge stays sane');
+    delete_option($ar::COSTS_OPTION);
+    if ($ar_costs_before !== null) {
+        update_option($ar::COSTS_OPTION, $ar_costs_before, false);
+    }
     if ($ar_spend_before !== null) {
         update_option($ar::SPEND_OPTION, $ar_spend_before, false);
     }

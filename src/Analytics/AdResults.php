@@ -25,6 +25,9 @@ final class AdResults {
 
     private const SPEND_KEEP = 500;
 
+    /** Product costs and courier charges, for the profit. */
+    public const COSTS_OPTION = 'noksha_profit_costs';
+
     /** utm_source spellings of one platform. */
     private const SOURCES = [
         'facebook' => ['facebook', 'fb', 'meta', 'instagram', 'ig', 'messenger', 'an', 'audience_network'],
@@ -41,15 +44,55 @@ final class AdResults {
         $table = Orders::table();
         [$from, $to] = self::span($days);
         $start = $from . ' 00:00:00';
-        $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT status, total, shipping, attribution FROM {$table} WHERE created_at >= %s ORDER BY id DESC LIMIT 20000", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $rows = (array) $wpdb->get_results($wpdb->prepare(
+            "SELECT id, page_id, status, total, shipping, collect_amount, attribution FROM {$table} WHERE created_at >= %s ORDER BY id DESC LIMIT 20000", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
             $start
         ), ARRAY_A);
+
+        // What each finished order left after the product, the courier and the COD charge.
+        $costs = self::costs();
+        $items = self::items_of(array_map(static fn ($row) => (int) $row['id'], array_filter($rows, static fn ($row) => !in_array($row['status'], self::DROPPED, true))));
+        $products = [];
+        foreach ($rows as &$row) {
+            $row['margin'] = 0.0;
+            $row['missing'] = false;
+            $lines = $items[(int) $row['id']] ?? [];
+            if ($row['status'] === 'delivered') {
+                $goods = 0.0;
+                foreach ($lines as $line) {
+                    $unit = self::unit_cost($line, (int) $row['page_id'], $costs);
+                    if ($unit === null) {
+                        $row['missing'] = true;
+                    } else {
+                        $goods += $unit * (int) $line['qty'];
+                    }
+                }
+                $row['margin'] = (float) $row['total'] - $goods - $costs['delivered_fee'] - (float) $row['collect_amount'] * $costs['cod_percent'] / 100;
+            } elseif ($row['status'] === 'returned') {
+                $row['margin'] = -$costs['return_fee'];
+            }
+            foreach ($lines as $line) {
+                $key = self::cost_key($line, (int) $row['page_id']);
+                if (!isset($products[$key])) {
+                    $products[$key] = [
+                        'key' => $key,
+                        'name' => (string) $line['name'],
+                        'qty' => 0,
+                        'cost' => isset($costs['items'][$key]) ? (float) $costs['items'][$key] : null,
+                        'storeCost' => self::store_cost($line),
+                        'price' => (float) $line['price'],
+                    ];
+                }
+                $products[$key]['qty'] += (int) $line['qty'];
+            }
+        }
+        unset($row);
+        usort($products, static fn ($a, $b) => $b['qty'] <=> $a['qty']);
 
         $totals = self::blank();
         $sources = [];
         $tagged = 0;
-        foreach ((array) $rows as $row) {
+        foreach ($rows as $row) {
             $attr = json_decode((string) ($row['attribution'] ?? ''), true);
             $attr = is_array($attr) ? $attr : [];
             $source = self::source($attr);
@@ -112,6 +155,12 @@ final class AdResults {
             'to' => $to,
             'totals' => self::finish($totals),
             'sources' => $out,
+            'products' => array_slice($products, 0, 60),
+            'fees' => [
+                'deliveredFee' => $costs['delivered_fee'],
+                'returnFee' => $costs['return_fee'],
+                'codPercent' => $costs['cod_percent'],
+            ],
             // Orders that came with a campaign name: without UTM tags there is little to split.
             'tagged' => $tagged,
         ];
@@ -210,9 +259,114 @@ final class AdResults {
         return $out;
     }
 
+    /**
+     * The seller's costs: per product (by cost_key), and the courier charges.
+     *
+     * @return array{items:array<string, float>, delivered_fee:float, return_fee:float, cod_percent:float}
+     */
+    public static function costs(): array {
+        $stored = get_option(self::COSTS_OPTION, []);
+        $stored = is_array($stored) ? $stored : [];
+        return [
+            'items' => is_array($stored['items'] ?? null) ? array_map('floatval', $stored['items']) : [],
+            'delivered_fee' => (float) ($stored['delivered_fee'] ?? 0),
+            'return_fee' => (float) ($stored['return_fee'] ?? 0),
+            'cod_percent' => (float) ($stored['cod_percent'] ?? 1),
+        ];
+    }
+
+    /**
+     * Saves product costs (an empty value forgets one) and the courier charges.
+     *
+     * @param array<string, mixed> $input {items: {key: cost|''}, deliveredFee, returnFee, codPercent}
+     */
+    public static function save_costs(array $input): array {
+        $costs = self::costs();
+        foreach ((array) ($input['items'] ?? []) as $key => $value) {
+            $key = (string) $key;
+            if (!preg_match('/^(p\d+|n\d+:[a-f0-9]{12})$/', $key)) {
+                continue;
+            }
+            if ($value === '' || $value === null) {
+                unset($costs['items'][$key]);
+            } elseif (is_numeric($value) && (float) $value >= 0) {
+                $costs['items'][$key] = round(min((float) $value, 100000000), 2);
+            }
+        }
+        foreach (['deliveredFee' => 'delivered_fee', 'returnFee' => 'return_fee'] as $field => $name) {
+            if (isset($input[$field]) && is_numeric($input[$field])) {
+                $costs[$name] = round(max(0, min((float) $input[$field], 100000)), 2);
+            }
+        }
+        if (isset($input['codPercent']) && is_numeric($input['codPercent'])) {
+            $costs['cod_percent'] = round(max(0, min((float) $input['codPercent'], 20)), 2);
+        }
+        // Up to 2000 products; the oldest typed ones go first.
+        $costs['items'] = array_slice($costs['items'], -2000, null, true);
+        update_option(self::COSTS_OPTION, $costs, false);
+        return $costs;
+    }
+
+    /** One product's key: a store product (or variation) by id, a written one by page and name. */
+    public static function cost_key(array $line, int $page_id): string {
+        $id = (int) ($line['variation_id'] ?? 0) ?: (int) ($line['product_id'] ?? 0);
+        if ($id > 0) {
+            return 'p' . $id;
+        }
+        return 'n' . $page_id . ':' . substr(md5(strtolower(trim((string) ($line['name'] ?? '')))), 0, 12);
+    }
+
+    /** The cost typed in Noksha, else WooCommerce's own cost (when that feature is on). */
+    private static function unit_cost(array $line, int $page_id, array $costs): ?float {
+        $key = self::cost_key($line, $page_id);
+        if (isset($costs['items'][$key])) {
+            return (float) $costs['items'][$key];
+        }
+        return self::store_cost($line);
+    }
+
+    /** WooCommerce's Cost of goods for a product, when the shop uses it. */
+    private static function store_cost(array $line): ?float {
+        $id = (int) ($line['variation_id'] ?? 0) ?: (int) ($line['product_id'] ?? 0);
+        if ($id <= 0 || !function_exists('wc_get_product')) {
+            return null;
+        }
+        $product = wc_get_product($id);
+        if (!$product) {
+            return null;
+        }
+        $cost = null;
+        if (method_exists($product, 'get_cogs_total_value')) {
+            $cost = (float) $product->get_cogs_total_value();
+        } elseif (method_exists($product, 'get_cogs_value')) {
+            $cost = (float) $product->get_cogs_value();
+        }
+        return $cost !== null && $cost > 0 ? $cost : null;
+    }
+
+    /**
+     * Order lines, by order.
+     *
+     * @param int[] $ids
+     * @return array<int, list<array<string, mixed>>>
+     */
+    private static function items_of(array $ids): array {
+        global $wpdb;
+        $out = [];
+        $table = Orders::items_table();
+        foreach (array_chunk(array_values(array_unique($ids)), 500) as $chunk) {
+            $list = implode(',', array_map('intval', $chunk));
+            $rows = $wpdb->get_results("SELECT order_id, name, qty, price, product_id, variation_id FROM {$table} WHERE order_id IN ({$list})", ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            foreach ((array) $rows as $row) {
+                $out[(int) $row['order_id']][] = $row;
+            }
+        }
+        return $out;
+    }
+
     /** @return array<string, int|float> */
     private static function blank(): array {
-        return ['orders' => 0, 'dropped' => 0, 'open' => 0, 'delivered' => 0, 'returned' => 0, 'deliveredValue' => 0.0, 'returnedShipping' => 0.0, 'spend' => 0.0];
+        return ['orders' => 0, 'dropped' => 0, 'open' => 0, 'delivered' => 0, 'returned' => 0, 'deliveredValue' => 0.0, 'returnedShipping' => 0.0, 'spend' => 0.0, 'margin' => 0.0, 'missingCost' => 0];
     }
 
     private static function add(array &$bucket, array $row): void {
@@ -223,8 +377,11 @@ final class AdResults {
         } elseif ($status === 'delivered') {
             $bucket['delivered']++;
             $bucket['deliveredValue'] += (float) $row['total'];
+            $bucket['margin'] += (float) ($row['margin'] ?? 0);
+            $bucket['missingCost'] += !empty($row['missing']) ? 1 : 0;
         } elseif ($status === 'returned') {
             $bucket['returned']++;
+            $bucket['margin'] += (float) ($row['margin'] ?? 0);
             // The delivery charge spent on a parcel that came back.
             $bucket['returnedShipping'] += (float) $row['shipping'];
         } elseif (in_array($status, self::OPEN, true)) {
@@ -248,6 +405,12 @@ final class AdResults {
         $bucket['costPerDelivered'] = $spend > 0 && $bucket['delivered'] > 0 ? round($spend / $bucket['delivered'], 2) : null;
         // Taka from delivered orders for each taka spent on ads.
         $bucket['returnOnAds'] = $spend > 0 ? round($bucket['deliveredValue'] / $spend, 2) : null;
+        // What is left of the finished orders after the products, courier, COD charge and ads.
+        $bucket['margin'] = round((float) $bucket['margin'], 2);
+        $bucket['profit'] = round((float) $bucket['margin'] - $spend, 2);
+        // Enough finished parcels, all with a product cost, to tell profit from loss.
+        $finished = $bucket['delivered'] + $bucket['returned'];
+        $bucket['verdict'] = $finished < 3 || $bucket['missingCost'] > 0 ? null : ($bucket['profit'] < 0 ? 'loss' : 'profit');
         return $bucket;
     }
 

@@ -41,6 +41,7 @@ function noksha_uninstall_site(int $blog_id = 0): void {
         'noksha_blacklist',
         'noksha_activation_error',
         'noksha_ad_spend',
+        'noksha_profit_costs',
     ] as $option) {
         delete_option($option);
     }

@@ -254,6 +254,15 @@ final class Controller {
             'callback' => static fn (\WP_REST_Request $request): array => \Noksha\Analytics\AdResults::report((int) $request->get_param('range')),
             'permission_callback' => [$this, 'can_manage'],
         ]);
+        // Product costs and courier charges; answers with the fresh report.
+        register_rest_route('noksha/v1', '/ad-costs', [
+            'methods' => 'POST',
+            'callback' => static function (\WP_REST_Request $request): array {
+                \Noksha\Analytics\AdResults::save_costs((array) $request->get_json_params() + (array) $request->get_body_params());
+                return \Noksha\Analytics\AdResults::report((int) $request->get_param('range'));
+            },
+            'permission_callback' => [$this, 'can_manage'],
+        ]);
         // What a campaign cost over the chosen days; answers with the fresh report.
         register_rest_route('noksha/v1', '/ad-spend', [
             'methods' => 'POST',

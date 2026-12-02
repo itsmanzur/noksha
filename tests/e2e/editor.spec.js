@@ -92,7 +92,21 @@ test.describe('editor: WooCommerce product', () => {
     // The wide table scrolls by itself; the screen stays put.
     const sideways = await page.locator('.nk-main').evaluate((main) => main.scrollWidth - main.clientWidth);
     expect(sideways, 'the screen does not scroll sideways').toBeLessThanOrEqual(1);
+    // Your costs: then the campaign shows its profit.
+    const costs = page.locator('form.nk-ads-costs');
+    await costs.getByLabel('Courier charge per delivered parcel').fill('60');
+    const firstCost = costs.locator('.nk-ads-cost-input').first();
+    const before = await firstCost.inputValue();
+    await firstCost.fill('10');
+    await costs.getByRole('button', { name: 'Save costs' }).click();
+    await expect(page.getByText('Costs saved.')).toBeVisible();
+    await expect(page.locator('.nk-ui-stat-card').filter({ hasText: 'Profit' })).toBeVisible();
+    await expect(page.locator('tr', { has: page.getByRole('button', { name: 'E2E campaign', exact: true }) }).locator('.nk-ads-profit')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('ad-results.png'), fullPage: true });
+    await costs.getByLabel('Courier charge per delivered parcel').fill('');
+    await costs.locator('.nk-ads-cost-input').first().fill(before);
+    await costs.getByRole('button', { name: 'Save costs' }).click();
+    await expect(page.getByText('Costs saved.').first()).toBeVisible();
 
     // Back to nothing, so other runs start clean.
     await saved.getByRole('button', { name: 'Ad spend for E2E campaign' }).click();

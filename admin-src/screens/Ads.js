@@ -3,6 +3,7 @@ import { useToast } from '../providers';
 import { api } from '../api';
 import { formatMoney, formatNumber } from '../format';
 import { Button, Card, CopyField, DateRangePicker, EmptyState, Skeleton, StatCard } from '../ui';
+import { AdCosts } from './AdCosts';
 
 const RANGES = [
   { id: '7d', days: 7, labelKey: 'analytics.days7' },
@@ -76,6 +77,18 @@ export function Ads({ t, locale }) {
   const pct = (value) => (value == null ? '–' : `${formatNumber(value, locale)}%`);
 
   const times = (value) => (value == null ? '–' : `${formatNumber(value, locale)}×`);
+
+  function profitCell(item) {
+    if (!item.delivered && !item.returned && !item.spend) {
+      return '–';
+    }
+    return (
+      <span className={'nk-ads-profit ' + (item.profit < 0 ? 'is-bad' : 'is-good')}>
+        {formatMoney(item.profit, locale)}
+        {item.verdict ? <span className={'nk-ads-rate ' + (item.verdict === 'loss' ? 'is-bad' : 'is-good')}>{t('ads.verdict.' + item.verdict)}</span> : null}
+      </span>
+    );
+  }
   const moneyOrDash = (value) => (value == null ? '–' : formatMoney(value, locale));
 
   function spendCell(item, key, level, source) {
@@ -133,6 +146,7 @@ export function Ads({ t, locale }) {
         <td>{level === 3 ? '' : spendCell(item, key, level, source)}</td>
         <td>{level === 3 ? '' : moneyOrDash(item.costPerDelivered)}</td>
         <td>{level === 3 ? '' : <span className={'nk-ads-rate ' + (item.returnOnAds == null ? '' : item.returnOnAds >= 3 ? 'is-good' : item.returnOnAds < 1.5 ? 'is-bad' : 'is-mid')}>{times(item.returnOnAds)}</span>}</td>
+        <td>{level === 3 ? '' : profitCell(item)}</td>
       </tr>
     );
   }
@@ -195,13 +209,14 @@ export function Ads({ t, locale }) {
             <StatCard label={t('ads.deliveryRate')} value={pct(totals.deliveryRate)} />
             <StatCard label={t('ads.deliveredValue')} value={formatMoney(totals.deliveredValue, locale)} />
           </div>
-          {totals.spend > 0 ? (
-            <div className="nk-kpi-row">
-              <StatCard label={t('ads.spend')} value={formatMoney(totals.spend, locale)} />
-              <StatCard label={t('ads.costPerOrder')} value={moneyOrDash(totals.costPerOrder)} />
-              <StatCard label={t('ads.costPerDelivered')} value={moneyOrDash(totals.costPerDelivered)} />
-              <StatCard label={t('ads.returnOnAds')} value={times(totals.returnOnAds)} />
-            </div>
+          <div className="nk-kpi-row">
+            <StatCard label={t('ads.spend')} value={formatMoney(totals.spend, locale)} />
+            <StatCard label={t('ads.costPerDelivered')} value={moneyOrDash(totals.costPerDelivered)} />
+            <StatCard label={t('ads.returnOnAds')} value={times(totals.returnOnAds)} />
+            <StatCard label={t('ads.profit')} value={formatMoney(totals.profit, locale)} />
+          </div>
+          {totals.missingCost > 0 ? (
+            <p className="nk-note-warn" role="status">{t('ads.missingCost').replace('{n}', formatNumber(totals.missingCost, locale))}</p>
           ) : null}
 
           {totals.orders === 0 ? (
@@ -224,6 +239,7 @@ export function Ads({ t, locale }) {
                       <th scope="col">{t('ads.spend')}</th>
                       <th scope="col">{t('ads.costPerDelivered')}</th>
                       <th scope="col">{t('ads.returnOnAds')}</th>
+                      <th scope="col">{t('ads.profit')}</th>
                     </tr>
                   </thead>
                   <tbody>{rows}</tbody>
@@ -231,11 +247,13 @@ export function Ads({ t, locale }) {
               </div>
               <p className="nk-help">{t('ads.tableHelp')}</p>
               <p className="nk-help">{t('ads.spendHelp')}</p>
+              <p className="nk-help">{t('ads.profitHelp')}</p>
               {totals.returnedShipping > 0 ? (
                 <p className="nk-help">{t('ads.returnedShipping').replace('{amount}', formatMoney(totals.returnedShipping, locale))}</p>
               ) : null}
             </Card>
           )}
+          <AdCosts t={t} locale={locale} data={data} days={days()} onSaved={(report) => setState({ status: 'ready', data: report, error: '' })} />
           {tagHelp}
         </>
       ) : null}

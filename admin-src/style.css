@@ -2927,6 +2927,32 @@ a.nk-btn-ghost {
   width: 90px;
   padding: 4px 6px;
 }
+.nk-ads-profit {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+}
+.nk-ads-profit.is-good {
+  color: #166534;
+}
+.nk-ads-profit.is-bad {
+  color: #991b1b;
+}
+.nk-ads-fees {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.nk-ads-cost-input {
+  width: 100px;
+  padding: 4px 6px;
+}
+.nk-ads-store-cost {
+  margin-left: 6px;
+  font-size: 12px;
+}
 .nk-ads-rate {
   padding: 2px 8px;
   border-radius: 999px;
