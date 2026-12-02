@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from '@wordpress/element';
 import { api } from '../api';
 import { useToast } from '../providers';
-import { readUiFont, saveUiFont } from '../uiFont';
+import { readUiFont, readUiSize, saveUiFont, saveUiSize } from '../uiFont';
 import {
   Button,
   Card,
@@ -46,6 +46,7 @@ export function Settings({ t, locale }) {
   const [capiToken, setCapiToken] = useState('');
   const [smsKey, setSmsKey] = useState('');
   const [uiFont, setUiFont] = useState(readUiFont);
+  const [uiSize, setUiSize] = useState(readUiSize);
   const [bnDigits, setBnDigits] = useState(() => window.localStorage.getItem('noksha_bn_digits') === '1');
   const [saving, setSaving] = useState(false);
   const [testPhone, setTestPhone] = useState('');
@@ -193,6 +194,16 @@ export function Settings({ t, locale }) {
           <option value="noto">Noto Sans Bengali</option>
           <option value="hind">Hind Siliguri</option>
           <option value="anek">Anek Bangla</option>
+        </Select>
+        <Select
+          label={t('settings.uiSize')}
+          help={t('settings.uiSizeHelp')}
+          value={uiSize}
+          onChange={(e) => { setUiSize(e.target.value); saveUiSize(e.target.value); }}
+        >
+          <option value="small">{t('settings.uiSizeSmall')}</option>
+          <option value="normal">{t('settings.uiSizeNormal')}</option>
+          <option value="large">{t('settings.uiSizeLarge')}</option>
         </Select>
         <Input
           label={t('settings.storeName')}

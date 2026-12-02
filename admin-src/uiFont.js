@@ -44,3 +44,41 @@ export function uiFontStyle(key) {
     '--nk-font-en': '"Source Sans 3", ' + bangla + ', sans-serif',
   };
 }
+
+/**
+ * Dashboard text size. Bangla glyphs look bigger than Latin at the same size,
+ * so Bangla starts a little smaller. Saved in this browser only.
+ */
+const SIZE_KEY = 'noksha_ui_size';
+const SIZE_EVENT = 'noksha-ui-size';
+const SIZES = { small: 0.93, normal: 1, large: 1.08 };
+
+export function readUiSize() {
+  try {
+    const value = window.localStorage.getItem(SIZE_KEY);
+    return SIZES[value] ? value : 'normal';
+  } catch (error) {
+    return 'normal';
+  }
+}
+
+export function saveUiSize(value) {
+  const next = SIZES[value] ? value : 'normal';
+  try {
+    window.localStorage.setItem(SIZE_KEY, next);
+  } catch (error) {
+    // Private mode: the choice just lasts until the page is closed.
+  }
+  window.dispatchEvent(new CustomEvent(SIZE_EVENT, { detail: next }));
+}
+
+export function onUiSizeChange(callback) {
+  const handler = (event) => callback(event.detail);
+  window.addEventListener(SIZE_EVENT, handler);
+  return () => window.removeEventListener(SIZE_EVENT, handler);
+}
+
+export function uiSizeStyle(size, lang) {
+  const base = lang === 'bn' ? 0.94 : 1;
+  return { '--nk-ui-scale': String(Math.round(base * (SIZES[size] || 1) * 1000) / 1000) };
+}

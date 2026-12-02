@@ -135,3 +135,14 @@
   outline: 2px solid var(--nk-focus);
   outline-offset: 2px;
 }
+
+/* Text sizes follow the dashboard text-size setting (see uiFont.js). */
+.nk-app {
+  --nk-text-xs: calc(12px * var(--nk-ui-scale, 1));
+  --nk-text-sm: calc(13px * var(--nk-ui-scale, 1));
+  --nk-text-md: calc(14px * var(--nk-ui-scale, 1));
+  --nk-text-lg: calc(16px * var(--nk-ui-scale, 1));
+  --nk-text-xl: calc(20px * var(--nk-ui-scale, 1));
+  --nk-text-2xl: calc(24px * var(--nk-ui-scale, 1));
+  --nk-text-3xl: calc(30px * var(--nk-ui-scale, 1));
+}

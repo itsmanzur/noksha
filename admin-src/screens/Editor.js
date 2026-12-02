@@ -3161,19 +3161,24 @@ function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
               return (
                 <div key={key} className="nk-row nk-row-custom">
                   <span className="nk-row-name">
-                    <input type="text" aria-label={t('checkout.customLabel')} value={custom.label} maxLength={60} onChange={(event) => setCustom(key, { label: event.target.value })} />
+                    <span className="nk-row-title">
+                      <b>{t('checkout.customLabel')}</b>
+                    </span>
+                    <span className="nk-row-edit">
+                      <input type="text" aria-label={t('checkout.customLabel')} value={custom.label} maxLength={60} onChange={(event) => setCustom(key, { label: event.target.value })} />
+                      <span className="nk-row-tools">
+                        {arrows}
+                        <IconButton icon="trash" label={t('checkout.customRemove')} danger onClick={() => removeCustom(key)} />
+                      </span>
+                    </span>
                     <select aria-label={t('checkout.customType')} value={custom.type} onChange={(event) => setCustom(key, { type: event.target.value })}>
                       {['text', 'textarea', 'select', 'date'].map((type) => <option key={type} value={type}>{t('checkout.type.' + type)}</option>)}
                     </select>
                     {custom.type === 'select' ? (
                       <textarea aria-label={t('checkout.customOptions')} placeholder={t('checkout.customOptions')} rows={3} value={(custom.options || []).join('\n')} onChange={(event) => setCustom(key, { options: event.target.value.split('\n') })} />
                     ) : null}
-                    <span className="nk-row-tools">
-                      {arrows}
-                      <IconButton icon="trash" label={t('checkout.customRemove')} danger onClick={() => removeCustom(key)} />
-                    </span>
                   </span>
-                  <span className="nk-muted">{t('checkout.always')}</span>
+                  <span className="nk-muted nk-row-always">{t('checkout.always')}</span>
                   <Switch checked={Boolean(custom.required)} onChange={(required) => setCustom(key, { required })} label={<span className="nk-sr">{t('checkout.required')} {custom.label}</span>} />
                 </div>
               );
@@ -3188,10 +3193,14 @@ function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
                   return (
                     <div key={part} className="nk-row">
                       <span className="nk-row-name">
-                        {t('field.' + part)}
-                        {locked ? <small>{t('checkout.always')}</small> : null}
-                        <input type="text" aria-label={t('checkout.labelFor').replace('{field}', t('field.' + part))} placeholder={t('checkout.labelPlaceholder')} value={field.label || ''} maxLength={60} onChange={(event) => setField(part, { label: event.target.value })} />
-                        {key !== 'area' ? <span className="nk-row-tools">{arrows}</span> : null}
+                        <span className="nk-row-title">
+                          <b>{t('field.' + part)}</b>
+                          {locked ? <small>{t('checkout.always')}</small> : null}
+                        </span>
+                        <span className="nk-row-edit">
+                          <input type="text" aria-label={t('checkout.labelFor').replace('{field}', t('field.' + part))} placeholder={t('field.' + part)} value={field.label || ''} maxLength={60} onChange={(event) => setField(part, { label: event.target.value })} />
+                          {key !== 'area' ? <span className="nk-row-tools">{arrows}</span> : null}
+                        </span>
                       </span>
                       <Switch checked={field.enabled} disabled={locked} onChange={(enabled) => setField(part, { enabled })} label={<span className="nk-sr">{t('checkout.show')} {t('field.' + part)}</span>} />
                       <Switch checked={field.required} disabled={locked || !field.enabled} onChange={(required) => setField(part, { required })} label={<span className="nk-sr">{t('checkout.required')} {t('field.' + part)}</span>} />
