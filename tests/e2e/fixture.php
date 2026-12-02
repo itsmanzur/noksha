@@ -289,6 +289,8 @@ $review_result = (new Noksha\Orders\Checkout())->place([
     'payment_method' => 'cod',
     'qty' => 1,
     'session_id' => 'e2ereview01',
+    // From an ad: the Ad results test finds it under its campaign.
+    'attribution' => ['utm_source' => 'facebook', 'utm_campaign' => 'E2E campaign', 'utm_content' => 'E2E ad'],
 ]);
 $review_url = '';
 if (is_array($review_result)) {

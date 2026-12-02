@@ -69,6 +69,39 @@ test.describe('editor: WooCommerce product', () => {
     expect(errors, 'no JavaScript errors in the editor').toEqual([]);
   });
 
+  test('ad results: a campaign, its ad, and what it cost', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(`${fixture.adminUrl}#/ads`);
+    await expect(page.getByRole('heading', { name: 'Ad results' })).toBeVisible({ timeout: 20000 });
+    await page.getByRole('button', { name: /Facebook \/ Instagram/ }).click();
+    const campaign = page.locator('tr', { has: page.getByRole('button', { name: 'E2E campaign', exact: true }) });
+    await expect(campaign).toBeVisible();
+    await campaign.getByRole('button', { name: 'E2E campaign', exact: true }).click();
+    await expect(page.locator('tr', { hasText: 'E2E ad' })).toBeVisible();
+
+    // What the campaign cost: then cost per delivered order and back per taka.
+    await campaign.getByRole('button', { name: 'Ad spend for E2E campaign' }).click();
+    await campaign.getByRole('textbox', { name: 'Ad spend for E2E campaign' }).fill('500');
+    await campaign.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Spend saved.')).toBeVisible();
+    const saved = page.locator('tr', { has: page.getByRole('button', { name: 'E2E campaign', exact: true }) });
+    await expect(saved.getByRole('button', { name: 'Ad spend for E2E campaign' })).toContainText('500');
+    await expect(saved.locator('.nk-ads-rate').last()).toContainText('×');
+    await expect(page.locator('.nk-stat-card, .nk-ui-stat-card').filter({ hasText: 'Ad spend' }).first()).toBeVisible();
+    // The wide table scrolls by itself; the screen stays put.
+    const sideways = await page.locator('.nk-main').evaluate((main) => main.scrollWidth - main.clientWidth);
+    expect(sideways, 'the screen does not scroll sideways').toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath('ad-results.png'), fullPage: true });
+
+    // Back to nothing, so other runs start clean.
+    await saved.getByRole('button', { name: 'Ad spend for E2E campaign' }).click();
+    await saved.getByRole('textbox', { name: 'Ad spend for E2E campaign' }).fill('0');
+    await saved.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('tr', { has: page.getByRole('button', { name: 'E2E campaign', exact: true }) }).getByRole('button', { name: 'Ad spend for E2E campaign' })).toHaveText('Add');
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
   test('settings: when a sale counts for the ads', async ({ page }, testInfo) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));

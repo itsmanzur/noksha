@@ -1865,6 +1865,82 @@ if (Noksha\Catalog\WcProduct::active()) {
     remove_shortcode('nk_smoke_col');
     wp_delete_post($col_page, true);
 
+    // ---- Ad results ----
+    $ar = Noksha\Analytics\AdResults::class;
+    check($ar::source(['utm_source' => 'FB']) === 'facebook' && $ar::source(['utm_source' => 'instagram']) === 'facebook' && $ar::source(['fbclid' => 'x']) === 'facebook'
+        && $ar::source(['ttclid' => 'x']) === 'tiktok' && $ar::source(['utm_source' => 'google']) === 'google' && $ar::source(['utm_source' => 'Newsletter May']) === 'newslettermay'
+        && $ar::source([]) === 'none', 'ad sources: Meta, TikTok and Google spellings and click ids, any other tag, or none');
+    $ar_page = Pages::create('blank', 'en', 'Smoke ads');
+    Pages::update($ar_page, ['status' => 'publish', 'checkout' => ['payments' => ['cod']] + Pages::payload($ar_page)['checkout']]);
+    $ar_campaign = 'Smoke campaign ' . wp_rand(1000, 9999);
+    $ar_place = static function (string $ad, string $end) use ($checkout, $ar_page, $ar_campaign): void {
+        $r = $checkout->place([
+            'nonce' => PublicNonce::create(), 'page_id' => $ar_page, 'name' => 'Ad Buyer', 'phone' => '0191295' . wp_rand(1000, 9999),
+            'division_id' => '6', 'district_id' => '47', 'upazila_id' => 'thana-dhanmondi', 'address' => 'Road 5',
+            'payment_method' => 'cod', 'session_id' => 'smokeads' . wp_rand(100, 999),
+            'attribution' => ['utm_source' => 'facebook', 'utm_campaign' => $ar_campaign, 'utm_content' => $ad],
+        ]);
+        $order = is_array($r) ? Orders::find_by_number($r['orderNumber']) : null;
+        if (!$order) {
+            return;
+        }
+        $steps = ['open' => [], 'fake' => ['fake'], 'delivered' => ['confirmed', 'shipped', 'delivered'], 'returned' => ['confirmed', 'shipped', 'returned']][$end];
+        foreach ($steps as $step) {
+            Orders::update((int) $order['id'], ['status' => $step]);
+        }
+    };
+    foreach ([['Ad A', 'delivered'], ['Ad A', 'delivered'], ['Ad A', 'returned'], ['Ad A', 'open'], ['Ad B', 'fake'], ['Ad B', 'returned']] as [$ar_ad, $ar_end]) {
+        $ar_place($ar_ad, $ar_end);
+    }
+    $ar_report = $ar::report(7);
+    $ar_fb = array_column($ar_report['sources'], null, 'key')['facebook'] ?? null;
+    $ar_row = $ar_fb ? (array_column($ar_fb['campaigns'], null, 'name')[$ar_campaign] ?? null) : null;
+    check($ar_row && $ar_row['orders'] === 6 && $ar_row['delivered'] === 2 && $ar_row['returned'] === 2 && $ar_row['dropped'] === 1 && $ar_row['open'] === 1, 'a campaign counts its orders: delivered, returned, fake, in progress ' . wp_json_encode($ar_row ? array_diff_key($ar_row, ['ads' => 1]) : null));
+    check($ar_row && (float) $ar_row['deliveryRate'] === 50.0 && $ar_row['deliveredValue'] > 0 && $ar_row['returnedShipping'] >= 0, 'with its delivery rate (2 of 4 parcels) and the money from delivered');
+    $ar_ads = $ar_row ? array_column($ar_row['ads'], null, 'name') : [];
+    check(isset($ar_ads['Ad A'], $ar_ads['Ad B']) && (float) $ar_ads['Ad A']['deliveryRate'] === round(2 / 3 * 100, 1) && (float) $ar_ads['Ad B']['deliveryRate'] === 0.0 && (float) $ar_ads['Ad B']['dropRate'] === 50.0 && $ar_row['ads'][0]['name'] === 'Ad A', 'and each ad, the best first');
+    check($ar_report['tagged'] >= 6 && $ar_report['totals']['orders'] >= 6 && $ar::report(5)['range'] === 30, 'the totals, and an unknown range falls back to 30 days');
+
+    // What the ads cost.
+    $ar_spend_before = get_option($ar::SPEND_OPTION, null);
+    delete_option($ar::SPEND_OPTION);
+    $ar_find = static function (array $report) use ($ar_campaign): ?array {
+        $fb = array_column($report['sources'], null, 'key')['facebook'] ?? null;
+        return $fb ? (array_column($fb['campaigns'], null, 'name')[$ar_campaign] ?? null) : null;
+    };
+    check($ar::save_spend('facebook', $ar_campaign, 1400, 7) === true, 'a campaign\'s spend for the last 7 days saves');
+    $ar_row = $ar_find($ar::report(7));
+    check($ar_row && (float) $ar_row['spend'] === 1400.0 && (float) $ar_row['costPerOrder'] === round(1400 / 6, 2) && (float) $ar_row['costPerDelivered'] === 700.0
+        && (float) $ar_row['returnOnAds'] === round($ar_row['deliveredValue'] / 1400, 2), 'the campaign shows spend, cost per order, per delivered order and back per taka');
+    $ar_row30 = $ar_find($ar::report(30));
+    $ar_row14 = $ar_find($ar::report(14));
+    check($ar_row30 && (float) $ar_row30['spend'] === 1400.0 && $ar_row14 && (float) $ar_row14['spend'] === 1400.0, 'a longer range holds all of it');
+    $ar::save_spend('facebook', $ar_campaign, 3000, 30);
+    $ar_row7 = $ar_find($ar::report(7));
+    check($ar_row7 && (float) $ar_row7['spend'] === round(1400 + 3000 * 7 / 30, 2), 'a 30-day amount counts 7 of its 30 days in the last 7 days ' . ($ar_row7['spend'] ?? 'none'));
+    $ar::save_spend('facebook', $ar_campaign, 1500, 7);
+    check((float) $ar_find($ar::report(7))['spend'] === round(1500 + 3000 * 7 / 30, 2), 'saving the same days again replaces the amount');
+    $ar::save_spend('tiktok', 'Smoke silent campaign', 500, 7);
+    $ar_tt = array_column($ar::report(7)['sources'], null, 'key')['tiktok'] ?? null;
+    check($ar_tt && (float) $ar_tt['spend'] === 500.0 && $ar_tt['orders'] === 0 && $ar_tt['returnOnAds'] === 0.0, 'a campaign that spent but brought no order still shows, with nothing back');
+    check(is_wp_error($ar::save_spend('facebook', $ar_campaign, -5, 7)), 'a negative amount is refused');
+    $ar::save_spend('facebook', $ar_campaign, 0, 7);
+    $ar::save_spend('facebook', $ar_campaign, 0, 30);
+    $ar::save_spend('tiktok', 'Smoke silent campaign', 0, 7);
+    check(get_option($ar::SPEND_OPTION) === [] && (float) $ar_find($ar::report(7))['spend'] === 0.0 && $ar_find($ar::report(7))['returnOnAds'] === null, 'zero removes it');
+    if ($ar_spend_before !== null) {
+        update_option($ar::SPEND_OPTION, $ar_spend_before, false);
+    }
+
+    $ar_user = get_current_user_id();
+    wp_set_current_user(0);
+    $ar_rest = rest_do_request(new WP_REST_Request('GET', '/noksha/v1/ad-results'));
+    $ar_post = new WP_REST_Request('POST', '/noksha/v1/ad-spend');
+    $ar_post->set_body_params(['source' => 'facebook', 'campaign' => 'x', 'amount' => 10, 'range' => 7]);
+    check(in_array($ar_rest->get_status(), [401, 403], true) && in_array(rest_do_request($ar_post)->get_status(), [401, 403], true), 'only the shop can read it or add spend');
+    wp_set_current_user($ar_user);
+    wp_delete_post($ar_page, true);
+
     // ---- Fast landing pages ----
     $fp = Noksha\Front\Assets::class;
     $fp_plain = Pages::create('blank', 'en', 'Smoke fast');

@@ -249,6 +249,26 @@ final class Controller {
             'callback' => [$this, 'analytics'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
+        register_rest_route('noksha/v1', '/ad-results', [
+            'methods' => 'GET',
+            'callback' => static fn (\WP_REST_Request $request): array => \Noksha\Analytics\AdResults::report((int) $request->get_param('range')),
+            'permission_callback' => [$this, 'can_manage'],
+        ]);
+        // What a campaign cost over the chosen days; answers with the fresh report.
+        register_rest_route('noksha/v1', '/ad-spend', [
+            'methods' => 'POST',
+            'callback' => static function (\WP_REST_Request $request) {
+                $range = (int) $request->get_param('range');
+                $saved = \Noksha\Analytics\AdResults::save_spend(
+                    (string) $request->get_param('source'),
+                    (string) $request->get_param('campaign'),
+                    (float) $request->get_param('amount'),
+                    $range
+                );
+                return is_wp_error($saved) ? $saved : \Noksha\Analytics\AdResults::report($range);
+            },
+            'permission_callback' => [$this, 'can_manage'],
+        ]);
         register_rest_route('noksha/v1', '/geo', [
             'methods' => 'GET',
             'callback' => static function () {

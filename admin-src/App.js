@@ -6,6 +6,7 @@ import {
   Users,
   Star,
   BarChart3,
+  Megaphone,
   CreditCard,
   Palette,
   Settings as SettingsIcon,
@@ -28,6 +29,7 @@ import { Pages } from './screens/Pages';
 import { Editor } from './screens/Editor';
 import { Orders } from './screens/Orders';
 import { Leads } from './screens/Leads';
+import { Ads } from './screens/Ads';
 import { Reviews } from './screens/Reviews';
 import { Analytics } from './screens/Analytics';
 import { Payments } from './screens/Payments';
@@ -52,7 +54,7 @@ const NAV_GROUPS = [
   {
     id: 'grow',
     labelKey: 'nav.groupGrow',
-    items: [{ id: 'analytics', icon: BarChart3 }],
+    items: [{ id: 'analytics', icon: BarChart3 }, { id: 'ads', icon: Megaphone }],
   },
   {
     id: 'setup',
@@ -340,6 +342,7 @@ function ShellApp() {
   else if (section === 'leads') screen = <Leads t={t} locale={locale} />;
   else if (section === 'reviews') screen = <Reviews t={t} locale={locale} go={go} />;
   else if (section === 'analytics') screen = <Analytics t={t} locale={locale} />;
+  else if (section === 'ads') screen = <Ads t={t} locale={locale} />;
   else if (section === 'payments') screen = <Payments t={t} onSandbox={setSandbox} locale={locale} />;
   else if (section === 'brand') screen = <Brand t={t} onPreview={setTokens} locale={locale} />;
   else if (section === 'settings') screen = <Settings t={t} locale={locale} />;

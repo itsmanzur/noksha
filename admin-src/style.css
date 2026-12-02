@@ -2839,6 +2839,111 @@ a.nk-btn-ghost {
   background: var(--nk-brand-subtle, #ecfdf5);
 }
 
+/* Ad results: only the table scrolls sideways, never the screen. */
+.nk-ads-screen,
+.nk-ads-screen > *,
+.nk-ads-screen .nk-ui-card,
+.nk-ads-screen .nk-ui-card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.nk-ads-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.nk-ads-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.nk-ads-table th,
+.nk-ads-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--nk-border, #e5e7eb);
+  text-align: right;
+  white-space: nowrap;
+}
+.nk-ads-table thead th {
+  font-weight: 600;
+  color: var(--nk-muted, #6b7280);
+}
+.nk-ads-table th[scope="row"],
+.nk-ads-table thead th:first-child {
+  text-align: left;
+  font-weight: 500;
+  white-space: normal;
+  min-width: 180px;
+}
+/* The names stay in view while the figures scroll. */
+.nk-ads-table th[scope="row"],
+.nk-ads-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--nk-surface, #fff);
+}
+.nk-ads-level-1 th[scope="row"] {
+  font-weight: 600;
+}
+.nk-ads-level-2 th[scope="row"] {
+  padding-left: 26px;
+}
+.nk-ads-level-3 th[scope="row"] {
+  padding-left: 46px;
+  color: var(--nk-muted, #6b7280);
+}
+.nk-ads-toggle {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.nk-ads-toggle:focus-visible {
+  outline: 2px solid var(--nk-brand, #0f6b52);
+  outline-offset: 2px;
+}
+.nk-ads-spend {
+  border: 1px dashed var(--nk-border, #d1d5db);
+  background: none;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.nk-ads-spend:focus-visible {
+  outline: 2px solid var(--nk-brand, #0f6b52);
+  outline-offset: 2px;
+}
+.nk-ads-spend-form {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.nk-ads-spend-form input {
+  width: 90px;
+  padding: 4px 6px;
+}
+.nk-ads-rate {
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.nk-ads-rate.is-good {
+  background: #dcfce7;
+  color: #166534;
+}
+.nk-ads-rate.is-mid {
+  background: #fef9c3;
+  color: #854d0e;
+}
+.nk-ads-rate.is-bad {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
 .nk-note-warn {
   margin: 12px 0 0;
   padding: 10px 12px;
