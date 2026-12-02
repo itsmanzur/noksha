@@ -149,6 +149,7 @@ Landing pages load only Noksha's own scripts. Add that plugin's shortcode with a
 == Changelog ==
 
 = Unreleased =
+* Easier on laptops: Noksha's menu and top bar stay in view while a screen scrolls; under 1440 px wide the menu shows icons only (a dot marks waiting orders and leads; opening it is remembered for that screen size); a new full screen button in the top bar hides the WordPress menu on Noksha's screens; rows of 4 or 6 figures split evenly; order numbers and amounts no longer break across lines. On a 1366 px laptop the working area grows from 974 to 1142 px, or 1302 px in full screen.
 
 = 0.2.0 =
 * Deleting the plugin now keeps your orders, leads, pages and settings, so a mistaken delete loses nothing. To remove everything, turn on Settings > Advanced > "Delete all Noksha data when the plugin is deleted" first.

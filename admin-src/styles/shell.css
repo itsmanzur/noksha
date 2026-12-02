@@ -29,6 +29,23 @@
   min-height: calc(100vh - 32px);
 }
 
+/* Full screen: WordPress's left menu steps aside; the admin bar stays. */
+body.nk-fullscreen #adminmenumain {
+  display: none;
+}
+
+body.nk-fullscreen #wpcontent,
+body.nk-fullscreen #wpfooter {
+  margin-left: 0;
+}
+
+/* Phones already get the whole width. */
+@media (max-width: 900px) {
+  .nk-fullscreen-toggle {
+    display: none !important;
+  }
+}
+
 .nk-app {
   --noksha-color-canvas: var(--nk-bg);
   --noksha-color-card: var(--nk-surface);
@@ -72,6 +89,13 @@
 
 .nk-rail {
   grid-row: 1 / span 2;
+  /* Stays in view while the page scrolls; a long menu scrolls by itself. */
+  position: sticky;
+  top: var(--wp-admin--admin-bar--height, 32px);
+  align-self: start;
+  height: calc(100vh - var(--wp-admin--admin-bar--height, 32px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: var(--nk-space-3);
@@ -204,9 +228,48 @@
 .nk-app.is-collapsed .nk-nav-item {
   justify-content: center;
   padding: 0;
+  position: relative;
+}
+
+/* Icons only: a dot says something waits, and a line parts the groups. */
+.nk-app.is-collapsed .nk-nav-badge {
+  display: block;
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  min-width: 0;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  font-size: 0;
+  border: 2px solid var(--nk-surface);
+  box-sizing: content-box;
+}
+
+.nk-app.is-collapsed .nk-nav-group + .nk-nav-group {
+  border-top: 1px solid var(--nk-border);
+  padding-top: var(--nk-space-2);
+}
+
+.nk-app.is-collapsed .nk-brand-block {
+  justify-content: center;
+  padding: var(--nk-space-1) 0;
+}
+
+.nk-app.is-collapsed .nk-rail {
+  padding-left: var(--nk-space-2);
+  padding-right: var(--nk-space-2);
+}
+
+.nk-app.is-collapsed .nk-rail-foot {
+  display: flex;
+  justify-content: center;
 }
 
 .nk-top {
+  /* Search and the language switch stay at hand while the page scrolls. */
+  position: sticky;
+  top: var(--wp-admin--admin-bar--height, 32px);
   display: flex;
   align-items: center;
   gap: var(--nk-space-3);
@@ -320,6 +383,30 @@
   overflow: auto;
   padding: var(--nk-space-5);
   min-width: 0;
+  /* Screens size their grids by the room they really have. */
+  container: nk-main / inline-size;
+}
+
+/* Laptops: a little less padding, a slightly tighter menu. */
+@media (max-width: 1439px) {
+  .nk-main {
+    padding: var(--nk-space-4);
+  }
+}
+
+@media (max-height: 820px) {
+  .nk-nav-item {
+    min-height: 36px;
+  }
+
+  .nk-nav-group {
+    margin-bottom: var(--nk-space-2);
+  }
+
+  .nk-rail {
+    gap: var(--nk-space-2);
+    padding-top: var(--nk-space-3);
+  }
 }
 
 .nk-app.is-editing .nk-main {

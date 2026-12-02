@@ -69,6 +69,38 @@ test.describe('editor: WooCommerce product', () => {
     expect(errors, 'no JavaScript errors in the editor').toEqual([]);
   });
 
+  test('laptop screen: icon menu, menus stay in view, full screen', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${fixture.adminUrl}#/orders`);
+    const rail = page.locator('.nk-rail');
+    await expect(rail).toBeVisible({ timeout: 20000 });
+    // Under 1440 px the menu shows icons only; their names stay readable to screen readers.
+    expect(Math.round((await rail.boundingBox()).width)).toBeLessThanOrEqual(72);
+    await expect(rail.getByRole('button', { name: 'Orders' })).toBeVisible();
+    // Scrolled down a long list, the menu and the top bar are still there.
+    await expect(page.locator('.nk-main tbody tr').nth(8)).toBeVisible({ timeout: 20000 });
+    await page.mouse.move(800, 500);
+    await page.mouse.wheel(0, 1500);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(600);
+    expect((await rail.boundingBox()).y).toBeGreaterThanOrEqual(0);
+    expect((await page.locator('.nk-top').boundingBox()).y).toBeLessThanOrEqual(40);
+    // Full screen hides WordPress's menu, and remembers it.
+    await page.getByRole('button', { name: /Full screen/ }).click();
+    await expect(page.locator('#adminmenuwrap')).toBeHidden();
+    await page.screenshot({ path: testInfo.outputPath('laptop-full.png') });
+    await page.reload();
+    await expect(page.locator('#adminmenuwrap')).toBeHidden();
+    await page.getByRole('button', { name: 'Show the WordPress menu' }).click();
+    await expect(page.locator('#adminmenuwrap')).toBeVisible();
+    // Opening the menu on a laptop is remembered there.
+    await page.getByRole('button', { name: 'Expand sidebar' }).click();
+    expect(Math.round((await rail.boundingBox()).width)).toBeGreaterThan(200);
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
   test('ad results: a campaign, its ad, and what it cost', async ({ page }, testInfo) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));

@@ -17,8 +17,21 @@ import {
   Moon,
   Sun,
   Monitor,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { api, tokenStyle } from './api';
+
+const NARROW = '(max-width: 1439px)';
+
+function readStored(key) {
+  try {
+    const value = window.localStorage.getItem(key);
+    return value === '1' || value === '0' ? value : null;
+  } catch (e) {
+    return null;
+  }
+}
 import { translate } from './i18n';
 import { formatNumber } from './format';
 import { AppProviders, useToast } from './providers';
@@ -209,7 +222,15 @@ function ShellApp() {
   const [sandbox, setSandbox] = useState(Boolean(boot.sandbox));
   const [route, setRoute] = useState(readRoute);
   const [menu, setMenu] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => window.localStorage.getItem('noksha_rail') === '1');
+  // Below 1440 px (laptops) the menu shows icons only, unless the user opened it there.
+  // The choice is kept apart for wide and narrow screens.
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
+  const [railPrefs, setRailPrefs] = useState(() => ({
+    wide: readStored('noksha_rail_wide') ?? readStored('noksha_rail'),
+    narrow: readStored('noksha_rail_narrow'),
+  }));
+  const railPref = narrow ? railPrefs.narrow : railPrefs.wide;
+  const collapsed = railPref === null ? narrow : railPref === '1';
   const [themePref, setThemePref] = useState(boot.theme || 'system');
   const [theme, setTheme] = useState(() => resolveTheme(boot.theme || 'system'));
   const [counts, setCounts] = useState(boot.counts || { needsCall: 0, leadsToday: 0 });
@@ -320,10 +341,39 @@ function ShellApp() {
     success(t('shell.theme.' + next));
   }
 
+  // Full screen: WordPress's own menu steps aside on Noksha's screens.
+  const [fullscreen, setFullscreen] = useState(() => readStored('noksha_fullscreen') === '1');
+  useEffect(() => {
+    document.body.classList.toggle('nk-fullscreen', fullscreen);
+    return () => document.body.classList.remove('nk-fullscreen');
+  }, [fullscreen]);
+
+  function toggleFullscreen() {
+    const next = !fullscreen;
+    setFullscreen(next);
+    try {
+      window.localStorage.setItem('noksha_fullscreen', next ? '1' : '0');
+    } catch (e) {
+      // Kept for this visit only.
+    }
+  }
+
+  useEffect(() => {
+    const query = window.matchMedia(NARROW);
+    const onChange = (event) => setNarrow(event.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
   function toggleCollapsed() {
-    const next = !collapsed;
-    setCollapsed(next);
-    window.localStorage.setItem('noksha_rail', next ? '1' : '0');
+    const value = collapsed ? '0' : '1';
+    const key = narrow ? 'narrow' : 'wide';
+    setRailPrefs((current) => ({ ...current, [key]: value }));
+    try {
+      window.localStorage.setItem('noksha_rail_' + key, value);
+    } catch (e) {
+      // Private windows may refuse; the choice then lasts for this visit.
+    }
   }
 
   const section = route.name === 'ui-kit' && boot.debug
@@ -396,6 +446,8 @@ function ShellApp() {
                     className={section === item.id ? 'nk-nav-item is-active' : 'nk-nav-item'}
                     onClick={() => go(item.id)}
                     title={t('nav.' + item.id)}
+                    aria-label={collapsed ? t('nav.' + item.id) : undefined}
+                    aria-current={section === item.id ? 'page' : undefined}
                   >
                     <Icon size={18} strokeWidth={1.75} />
                     <span className="nk-nav-text">{t('nav.' + item.id)}</span>
@@ -447,6 +499,15 @@ function ShellApp() {
             <button type="button" className={locale === 'en' ? 'is-active' : ''} onClick={() => switchLocale('en')}>EN</button>
             <button type="button" className={locale === 'bn' ? 'is-active' : ''} onClick={() => switchLocale('bn')}>বাংলা</button>
           </div>
+          <Tooltip content={t(fullscreen ? 'shell.fullscreenOff' : 'shell.fullscreenOn')}>
+            <IconButton
+              aria-label={t(fullscreen ? 'shell.fullscreenOff' : 'shell.fullscreenOn')}
+              aria-pressed={fullscreen}
+              className="nk-fullscreen-toggle"
+              onClick={toggleFullscreen}
+              icon={fullscreen ? Minimize2 : Maximize2}
+            />
+          </Tooltip>
           <Tooltip content={t('shell.theme.' + themePref)}>
             <IconButton aria-label={t('shell.theme.' + themePref)} onClick={cycleTheme} icon={ThemeIcon} />
           </Tooltip>

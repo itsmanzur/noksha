@@ -268,7 +268,7 @@ export function Orders({ t, go, orderId, locale }) {
 				key: 'number',
 				label: t('orders.orderNumber'),
 				render: (order) => (
-					<strong>{order.number}</strong>
+					<strong className="nk-nowrap">{order.number}</strong>
 				),
 			},
 			{
@@ -287,7 +287,7 @@ export function Orders({ t, go, orderId, locale }) {
 			{
 				key: 'total',
 				label: t('orders.total'),
-				render: (order) => formatMoney(order.total, locale),
+				render: (order) => <span className="nk-nowrap">{formatMoney(order.total, locale)}</span>,
 			},
 			{
 				key: 'payment',

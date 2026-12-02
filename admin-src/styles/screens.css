@@ -60,6 +60,38 @@
   gap: var(--nk-space-3);
 }
 
+/* Rows of 4 or 6 cards split evenly, never leaving one card alone on a line. */
+.nk-kpi-row:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.nk-kpi-row:has(> :nth-child(6):last-child) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@container nk-main (max-width: 1060px) {
+  .nk-kpi-row:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container nk-main (max-width: 720px) {
+  .nk-kpi-row:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container nk-main (max-width: 520px) {
+  .nk-kpi-row:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Order numbers and amounts stay on one line. */
+.nk-nowrap {
+  white-space: nowrap;
+}
+
 .nk-split-2 {
   display: grid;
   grid-template-columns: 1.2fr 1fr;
