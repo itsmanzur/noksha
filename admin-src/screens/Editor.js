@@ -1090,6 +1090,7 @@ function EditorInspector({
   library,
   onReplaceSection,
 }) {
+  const [formOpen, setFormOpen] = useState(false);
   if (view.kind === 'section' && section) {
     return (
       <div className="nk-panel-view">
@@ -1127,6 +1128,7 @@ function EditorInspector({
                 section={section}
                 onChange={(props) => onPatchSection(section.id, props)}
                 onOpen={onOpenSettings}
+                onEditForm={() => setFormOpen(true)}
                 offer={page.offer}
               />
               <StyleFields t={t} section={section} onChange={(style) => onPatchStyle(section.id, style)} />
@@ -1167,6 +1169,29 @@ function EditorInspector({
             </button>
           </div>
         </div>
+        {section.type === 'order_form' ? (
+          <Modal
+            open={formOpen}
+            onClose={() => setFormOpen(false)}
+            size="lg"
+            title={t('checkout.popupTitle')}
+            closeLabel={t('common.close')}
+            footer={(
+              <div className="nk-ui-confirm-actions">
+                <Button onClick={() => setFormOpen(false)}>{t('checkout.popupDone')}</Button>
+              </div>
+            )}
+          >
+            <p className="nk-muted">{t('checkout.popupHelp')}</p>
+            <CheckoutFields
+              t={t}
+              checkout={page.checkout}
+              settings={settings}
+              onChange={(checkout) => onPatch({ checkout })}
+              onSetup={() => { setFormOpen(false); onLeave('payments'); }}
+            />
+          </Modal>
+        ) : null}
       </div>
     );
   }
@@ -2014,7 +2039,7 @@ function StyleFields({ t, section, onChange }) {
   );
 }
 
-function SectionFields({ t, section, onChange, onOpen, offer }) {
+function SectionFields({ t, section, onChange, onOpen, onEditForm, offer }) {
   const props = section.props;
   const type = section.type;
   return (
@@ -2110,7 +2135,7 @@ function SectionFields({ t, section, onChange, onOpen, offer }) {
         <>
           <TextField label={t('prop.title')} value={props.title} onChange={(title) => onChange({ title })} />
           <TextField label={t('prop.button')} value={props.buttonLabel} maxLength={40} onChange={(buttonLabel) => onChange({ buttonLabel })} />
-          <button type="button" className="nk-jump" onClick={() => onOpen('checkout')}>
+          <button type="button" className="nk-jump" onClick={() => (onEditForm ? onEditForm() : onOpen('checkout'))}>
             <Icon name="card" size={16} /> <span>{t('help.orderForm')}</span> <Icon name="next" size={16} />
           </button>
         </>

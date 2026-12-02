@@ -3592,3 +3592,37 @@ a.nk-btn-ghost {
 }
 .nk-app .nk-switch input[type="checkbox"]::before,
 .nk-app .nk-switch input[type="checkbox"]::after { content: none; }
+
+/* Order form fields: softer inputs */
+.nk-rows .nk-row-name input[type="text"],
+.nk-rows .nk-row-name select,
+.nk-rows .nk-row-name textarea {
+  box-sizing: border-box;
+  border: 1px solid var(--noksha-color-border);
+  border-radius: 8px;
+  background: var(--noksha-color-card);
+  color: var(--noksha-color-text);
+  box-shadow: none;
+  padding: 8px 12px;
+  line-height: 1.4;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.nk-rows .nk-row-name input[type="text"]::placeholder,
+.nk-rows .nk-row-name textarea::placeholder {
+  color: color-mix(in srgb, var(--noksha-color-muted) 75%, transparent);
+}
+.nk-rows .nk-row-name input[type="text"]:hover,
+.nk-rows .nk-row-name select:hover,
+.nk-rows .nk-row-name textarea:hover {
+  border-color: color-mix(in srgb, var(--noksha-color-brand) 45%, var(--noksha-color-border));
+}
+.nk-rows .nk-row-name input[type="text"]:focus,
+.nk-rows .nk-row-name select:focus,
+.nk-rows .nk-row-name textarea:focus {
+  outline: 0;
+  border-color: var(--noksha-color-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--noksha-color-brand) 18%, transparent);
+}
+.nk-rows .nk-row-name input[type="text"]:not(:placeholder-shown) {
+  background: color-mix(in srgb, var(--noksha-color-brand) 5%, var(--noksha-color-card));
+}
