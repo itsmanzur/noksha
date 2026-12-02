@@ -1091,6 +1091,34 @@ function EditorInspector({
   onReplaceSection,
 }) {
   const [formOpen, setFormOpen] = useState(false);
+  const formModal = (
+    <Modal
+      open={formOpen}
+      onClose={() => setFormOpen(false)}
+      size="lg"
+      title={t('checkout.popupTitle')}
+      closeLabel={t('common.close')}
+      footer={(
+        <div className="nk-ui-confirm-actions">
+          <Button onClick={() => setFormOpen(false)}>{t('checkout.popupDone')}</Button>
+        </div>
+      )}
+    >
+      <p className="nk-muted">{t('checkout.popupHelp')}</p>
+      <CheckoutFields
+        t={t}
+        checkout={page.checkout}
+        settings={settings}
+        onChange={(checkout) => onPatch({ checkout })}
+        onSetup={() => { setFormOpen(false); onLeave('payments'); }}
+      />
+    </Modal>
+  );
+  // Choosing the order form tab in page settings opens the same popup.
+  const onCheckoutTab = view.kind === 'settings' && settingsTab === 'checkout';
+  useEffect(() => {
+    if (onCheckoutTab) setFormOpen(true);
+  }, [onCheckoutTab]);
   if (view.kind === 'section' && section) {
     return (
       <div className="nk-panel-view">
@@ -1169,29 +1197,7 @@ function EditorInspector({
             </button>
           </div>
         </div>
-        {section.type === 'order_form' ? (
-          <Modal
-            open={formOpen}
-            onClose={() => setFormOpen(false)}
-            size="lg"
-            title={t('checkout.popupTitle')}
-            closeLabel={t('common.close')}
-            footer={(
-              <div className="nk-ui-confirm-actions">
-                <Button onClick={() => setFormOpen(false)}>{t('checkout.popupDone')}</Button>
-              </div>
-            )}
-          >
-            <p className="nk-muted">{t('checkout.popupHelp')}</p>
-            <CheckoutFields
-              t={t}
-              checkout={page.checkout}
-              settings={settings}
-              onChange={(checkout) => onPatch({ checkout })}
-              onSetup={() => { setFormOpen(false); onLeave('payments'); }}
-            />
-          </Modal>
-        ) : null}
+        {section.type === 'order_form' ? formModal : null}
       </div>
     );
   }
@@ -1229,7 +1235,14 @@ function EditorInspector({
     {
       value: 'checkout',
       label: t('editor.checkoutTitle'),
-      content: <CheckoutFields t={t} checkout={page.checkout} settings={settings} onChange={(checkout) => onPatch({ checkout })} onSetup={() => onLeave('payments')} />,
+      content: (
+        <div className="nk-form-stack">
+          <p className="nk-muted">{t('checkout.popupHelp')}</p>
+          <button type="button" className="nk-jump" onClick={() => setFormOpen(true)}>
+            <Icon name="card" size={16} /> <span>{t('help.orderForm')}</span> <Icon name="next" size={16} />
+          </button>
+        </div>
+      ),
     },
     {
       value: 'more',
@@ -1277,6 +1290,7 @@ function EditorInspector({
         <p className="nk-muted">{t('editor.settingsHelp')}</p>
       </div>
       <Tabs tabs={settingsTabs} value={settingsTab} onChange={onSettingsTab} />
+      {formModal}
     </div>
   );
 }
