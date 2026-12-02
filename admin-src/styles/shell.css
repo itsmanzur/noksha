@@ -644,3 +644,40 @@ body.nk-fullscreen #wpfooter {
   gap: var(--nk-space-3);
   align-items: center;
 }
+
+/* Menu group labels: readable Bangla, a hairline after the text */
+.nk-nav-group {
+  margin-bottom: var(--nk-space-4);
+}
+
+.nk-nav-label {
+  display: flex;
+  align-items: center;
+  gap: var(--nk-space-2);
+  padding: var(--nk-space-2) var(--nk-space-3) var(--nk-space-1);
+  line-height: 1.6;
+}
+
+.nk-nav-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--nk-border);
+}
+
+.nk-app[data-lang="bn"] .nk-nav-label {
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.9;
+}
+
+.nk-app[data-theme="dark"] .nk-nav-label {
+  color: var(--nk-text-muted);
+}
+
+@media (max-height: 820px) {
+  .nk-nav-group {
+    margin-bottom: var(--nk-space-3);
+  }
+}

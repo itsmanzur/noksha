@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
-import { LayoutGrid, MoreVertical, Table as TableIcon } from 'lucide-react';
+import { Copy, Download, ExternalLink, LayoutGrid, Link2, MoreVertical, Table as TableIcon, Trash2 } from 'lucide-react';
 import {
   Button,
   Card,
@@ -38,6 +38,24 @@ export function Pages({ t, go, locale }) {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [myTemplates, setMyTemplates] = useState([]);
   const [fromLibrary, setFromLibrary] = useState('');
+
+  // The ⋮ menu closes on a click elsewhere or Escape.
+  useEffect(() => {
+    if (!menuId) {
+      return undefined;
+    }
+    const close = (event) => {
+      if (event.type === 'keydown' ? event.key === 'Escape' : !event.target.closest('.nk-page-card.has-menu')) {
+        setMenuId(0);
+      }
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [menuId]);
 
   useEffect(() => {
     if (!modalOpen) {
@@ -228,18 +246,26 @@ export function Pages({ t, go, locale }) {
         </div>
       </header>
 
-      <div className="nk-filters">
+      <div className="nk-filters nk-pages-filters">
         <Input
           label={t('pages.search')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('pages.search')}
         />
-        <Select label={t('pages.status')} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="all">{t('pages.filterAll')}</option>
-          <option value="publish">{t('pages.filterLive')}</option>
-          <option value="draft">{t('pages.filterDraft')}</option>
-        </Select>
+        <div className="nk-page-filter" role="group" aria-label={t('pages.status')}>
+          {[['all', 'pages.filterAll'], ['publish', 'pages.filterLive'], ['draft', 'pages.filterDraft']].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={statusFilter === key ? 'is-on' : ''}
+              aria-pressed={statusFilter === key}
+              onClick={() => setStatusFilter(key)}
+            >
+              {t(label)}
+            </button>
+          ))}
+        </div>
         <div className="nk-phone-actions" role="group" aria-label={t('pages.viewMode')}>
           <IconButton
             icon={LayoutGrid}
@@ -265,48 +291,74 @@ export function Pages({ t, go, locale }) {
       ) : view === 'grid' ? (
         <div className="nk-grid-cards">
           {filtered.map((page) => (
-            <article key={page.id} className="nk-page-card">
-              <div className="nk-page-card-thumb" />
-              <p style={{ margin: 0 }}>
-                <strong>{page.title}</strong>
-              </p>
-              <div className="nk-page-card-meta">
-                <StatusPill
-                  status={page.status === 'publish' ? 'delivered' : 'pending'}
-                  label={page.status === 'publish' ? t('pages.published') : t('pages.draft')}
-                />
-                <span>
-                  {t('pages.visits')}: {formatNumber(page.visits, locale)}
+            <article key={page.id} className={'nk-page-card' + (menuId === page.id ? ' has-menu' : '')}>
+              <button
+                type="button"
+                className="nk-page-card-thumb"
+                aria-label={t('pages.edit') + ': ' + page.title}
+                onClick={() => go('pages/' + page.id)}
+                style={{
+                  '--pc-brand': page.brand || '#0F6E56',
+                  backgroundImage: page.image ? 'url("' + page.image.replace(/"/g, '%22') + '")' : undefined,
+                }}
+              >
+                {page.image ? null : (
+                  <span className="nk-page-card-ph" aria-hidden="true">
+                    <i /><i /><i />
+                  </span>
+                )}
+                <span className="nk-page-card-status">
+                  <StatusPill
+                    status={page.status === 'publish' ? 'delivered' : 'pending'}
+                    label={page.status === 'publish' ? t('pages.published') : t('pages.draft')}
+                  />
                 </span>
-                <span>
-                  {t('pages.orders')}: {formatNumber(page.orders, locale)}
-                </span>
-                <span>
-                  {t('pages.conversion')}: {formatNumber(page.conversion, locale)}%
-                </span>
-              </div>
-              <div className="nk-screen-actions">
+                <span className="nk-page-card-lang">{page.language === 'bn' ? 'বাংলা' : 'EN'}</span>
+              </button>
+              <h3 className="nk-page-card-title" title={page.title}>{page.title || t('editor.untitled')}</h3>
+              <dl className="nk-page-card-stats">
+                <div>
+                  <dt>{t('pages.visits')}</dt>
+                  <dd>{formatNumber(page.visits, locale)}</dd>
+                </div>
+                <div>
+                  <dt>{t('pages.orders')}</dt>
+                  <dd>{formatNumber(page.orders, locale)}</dd>
+                </div>
+                <div>
+                  <dt>{t('pages.conversion')}</dt>
+                  <dd>{formatNumber(page.conversion, locale)}%</dd>
+                </div>
+              </dl>
+              <div className="nk-screen-actions nk-page-card-actions">
                 <Button size="sm" onClick={() => go('pages/' + page.id)}>
                   {t('pages.edit')}
                 </Button>
-                <div style={{ position: 'relative' }}>
+                {page.link || page.previewLink ? (
+                  <a
+                    className="nk-ui-btn is-secondary is-sm nk-card-view"
+                    href={page.link || page.previewLink}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink size={14} aria-hidden /> {page.link ? t('pages.view') : t('pages.preview')}
+                  </a>
+                ) : null}
+                <div style={{ position: 'relative', marginInlineStart: 'auto' }}>
                   <IconButton
                     icon={MoreVertical}
                     aria-label={t('pages.more')}
                     onClick={() => setMenuId(menuId === page.id ? 0 : page.id)}
                   />
                   {menuId === page.id ? (
-                    <div
-                      className="nk-page-card"
-                      style={{ position: 'absolute', right: 0, top: '100%', zIndex: 5, minWidth: 160 }}
-                    >
+                    <div className="nk-page-menu" role="menu">
                       <div className="nk-detail-stack">
                         <Button variant="ghost" size="sm" onClick={() => { go('pages/' + page.id); setMenuId(0); }}>
                           {t('pages.edit')}
                         </Button>
-                        {page.link ? (
-                          <a className="nk-ui-btn is-ghost is-sm" href={page.link} target="_blank" rel="noreferrer">
-                            {t('pages.view')}
+                        {page.link || page.previewLink ? (
+                          <a className="nk-ui-btn is-ghost is-sm" href={page.link || page.previewLink} target="_blank" rel="noreferrer">
+                            {page.link ? t('pages.view') : t('pages.preview')}
                           </a>
                         ) : null}
                         <Button variant="ghost" size="sm" onClick={() => copyLink(page)}>
@@ -356,16 +408,24 @@ export function Pages({ t, go, locale }) {
             orders: formatNumber(page.orders, locale),
             conversion: `${formatNumber(page.conversion, locale)}%`,
             actions: (
-              <div className="nk-phone-actions">
-                <Button size="sm" variant="ghost" onClick={() => copyLink(page)}>
-                  {t('pages.copyLink')}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => exportPage(page)}>
-                  {t('transfer.export')}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => removePage(page.id)}>
-                  {t('pages.delete')}
-                </Button>
+              <div className="nk-row-actions">
+                <Button size="sm" onClick={() => go('pages/' + page.id)}>{t('pages.edit')}</Button>
+                {page.link || page.previewLink ? (
+                  <a
+                    className="nk-ui-icon-btn is-md"
+                    href={page.link || page.previewLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={page.link ? t('pages.view') : t('pages.preview')}
+                    aria-label={page.link ? t('pages.view') : t('pages.preview')}
+                  >
+                    <ExternalLink size={18} aria-hidden />
+                  </a>
+                ) : <span className="nk-row-gap" aria-hidden="true" />}
+                <IconButton icon={Copy} title={t('pages.duplicate')} aria-label={t('pages.duplicate')} disabled={busy} onClick={() => duplicatePage(page)} />
+                <IconButton icon={Link2} title={t('pages.copyLink')} aria-label={t('pages.copyLink')} onClick={() => copyLink(page)} />
+                <IconButton icon={Download} title={t('transfer.export')} aria-label={t('transfer.export')} onClick={() => exportPage(page)} />
+                <IconButton icon={Trash2} className="is-danger" title={t('pages.delete')} aria-label={t('pages.delete')} onClick={() => removePage(page.id)} />
               </div>
             ),
           }))}

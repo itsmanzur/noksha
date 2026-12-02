@@ -254,6 +254,8 @@ final class Renderer {
             'price' => (float) $offer['price'],
             'shipping' => (float) ($offer['shippingDefault'] ?? $offer['shippingOutside'] ?? $offer['shipping'] ?? 0),
             'shippingDefault' => (float) ($offer['shippingDefault'] ?? $offer['shippingOutside'] ?? $offer['shipping'] ?? 0),
+            'freeShippingOver' => (float) ($offer['freeShippingOver'] ?? 0),
+            'proof' => self::proof_config($payload, $preview),
             'shippingInside' => (float) ($offer['shippingInside'] ?? $offer['shipping'] ?? 0),
             'shippingOutside' => (float) ($offer['shippingOutside'] ?? $offer['shipping'] ?? 0),
             'shippingZones' => is_array($offer['shippingZones'] ?? null) ? $offer['shippingZones'] : [],
@@ -322,8 +324,37 @@ final class Renderer {
                 'orderCta' => Catalog::line($lang, 'place_order'),
                 'howToPay' => Catalog::line($lang, 'how_to_pay'),
                 'whatsapp' => Catalog::line($lang, 'whatsapp_us'),
+                'freeShipMore' => Catalog::line($lang, 'free_ship_more'),
+                'proofOrdered' => Catalog::line($lang, 'proof_ordered'),
+                'proofOrderedNoPlace' => Catalog::line($lang, 'proof_ordered_noplace'),
+                'proofNow' => Catalog::line($lang, 'proof_now'),
+                'proofMin' => Catalog::line($lang, 'proof_min'),
+                'proofHour' => Catalog::line($lang, 'proof_hour'),
+                'proofDay' => Catalog::line($lang, 'proof_day'),
+                'proofClose' => Catalog::line($lang, 'proof_close'),
+                'freeShipDone' => Catalog::line($lang, 'free_ship_done'),
             ],
         ];
+    }
+
+    private static function proof_note(string $lang): string {
+        $text = $lang === 'bn'
+            ? 'সোশ্যাল প্রুফ পপআপ চালু আছে (শুধু লাইভ পেইজে দেখাবে)'
+            : 'Social proof popup is on (shows on the live page only)';
+        return '<div class="nk-proof-note">' . esc_html($text) . '</div>';
+    }
+
+    /** Settings for the "someone just ordered" popup, or null when the page has no (visible) proof section. */
+    private static function proof_config(array $payload, bool $preview): ?array {
+        if ($preview) {
+            return null;
+        }
+        foreach ($payload['sections'] ?? [] as $section) {
+            if ($section['type'] === 'proof' && empty($section['hidden'])) {
+                return ['delay' => (int) $section['props']['delay'], 'gap' => (int) $section['props']['gap'], 'min' => (int) $section['props']['min']];
+            }
+        }
+        return null;
     }
 
     private static function section(array $section, array $payload, bool $preview): string {
@@ -343,6 +374,9 @@ final class Renderer {
             'steps' => self::steps($props, $preview),
             'compare' => self::compare($props, $preview),
             'whatsapp' => self::whatsapp($props, $payload),
+            'trust' => self::trust($props, $payload, $preview),
+            // Live pages show the popup from script; the editor shows where it is switched on.
+            'proof' => $preview ? self::proof_note((string) ($payload['language'] ?? 'en')) : '',
             'bundles' => self::bundles($props, $payload, $preview),
             'shared' => self::shared($props, $payload, $preview),
             'table' => self::table($props, $preview),
@@ -712,6 +746,34 @@ final class Renderer {
             . '<span>' . esc_html($label) . '</span></a>';
     }
 
+    /** Inline icons for the trust badges (24px, drawn with the page's brand colour). */
+    private const TRUST_ICONS = [
+        'cod' => '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+        'ret' => '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+        'delivery' => '<path d="M1 6h13v10H1z"/><path d="M14 9h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+        'genuine' => '<path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/>',
+        'secure' => '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+        'support' => '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2" y="14" width="5" height="6" rx="2"/><rect x="17" y="14" width="5" height="6" rx="2"/>',
+    ];
+
+    private static function trust(array $props, array $payload, bool $preview = false): string {
+        $lang = ($payload['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
+        $items = '';
+        foreach ($props['badges'] as $badge) {
+            $key = $badge['key'];
+            $label = $badge['text'] !== '' ? $badge['text'] : Catalog::line($lang, 'trust_' . $key);
+            $sub = $badge['text'] !== '' ? '' : '<small>' . esc_html(Catalog::line($lang, 'trust_' . $key . '_sub')) . '</small>';
+            $items .= '<li><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+                . self::TRUST_ICONS[$key] . '</svg><span><strong>' . esc_html($label) . '</strong>' . $sub . '</span></li>';
+        }
+        if ($items === '') {
+            return '';
+        }
+        return '<section class="nk-assure">'
+            . ($props['title'] !== '' ? self::editable('h2', 'title', $props['title'], '', $preview) : '')
+            . '<ul>' . $items . '</ul></section>';
+    }
+
     private static function guarantee(array $props, bool $preview = false): string {
         return '<section class="nk-guarantee">'
             . '<div class="nk-guarantee-badge" aria-hidden="true">✓</div>'
@@ -967,6 +1029,7 @@ final class Renderer {
             . self::tiers_html($offer, $lang, $qty_max)
             . $bump_html
             . $coupon_html
+            . ((float) ($offer['freeShippingOver'] ?? 0) > 0 ? '<div class="nk-freeship" data-freeship><p></p><span class="nk-freeship-bar"><i></i></span></div>' : '')
             . '<dl>'
             . '<div><dt>' . esc_html(Catalog::line($lang, 'subtotal')) . '</dt><dd data-subtotal>' . esc_html($subtotal > 0 ? self::money($subtotal, $lang) : '৳0') . '</dd></div>'
             . '<div><dt>' . esc_html(Catalog::line($lang, 'shipping')) . '</dt><dd data-shipping>' . esc_html(self::money($shipping, $lang)) . '</dd></div>'

@@ -21,8 +21,8 @@ function previewScale(device, fit) {
 
 /** Section picker groups, ordered by what the seller is trying to do. */
 const TYPE_GROUPS = [
-  { key: 'attention', types: ['hero', 'countdown', 'whatsapp'] },
-  { key: 'trust', types: ['benefits', 'reviews', 'guarantee', 'faq', 'compare', 'table', 'text'] },
+  { key: 'attention', types: ['hero', 'countdown', 'whatsapp', 'proof'] },
+  { key: 'trust', types: ['benefits', 'reviews', 'guarantee', 'trust', 'faq', 'compare', 'table', 'text'] },
   { key: 'product', types: ['product', 'bundles', 'gallery', 'video', 'steps', 'order_form'] },
   { key: 'advanced', types: ['columns', 'shortcode', 'html'] },
 ];
@@ -77,7 +77,7 @@ function CodeBox({ t, kind, value, onChange }) {
 }
 const METHODS = ['cod', 'manual_bkash', 'manual_nagad', 'sslcommerz'];
 const ITEM_LIMITS = { benefits: 6, reviews: 8, faq: 12, steps: 6 };
-const SINGLE_TYPES = ['order_form', 'whatsapp'];
+const SINGLE_TYPES = ['order_form', 'whatsapp', 'proof'];
 const BULLET_LIMIT = 8;
 const COLOR_GROUPS = [
   ['colors.main', ['brand', 'brandForeground', 'accent']],
@@ -118,6 +118,7 @@ function blankSection(type, t) {
     reviews: { title: t('section.reviews'), items: [{ name: '', text: '', rating: 5 }] },
     faq: { title: t('section.faq'), items: [{ q: '', a: '' }] },
     guarantee: { title: t('section.guarantee'), text: '' },
+    trust: { title: '', badges: [{ key: 'cod', text: '' }, { key: 'delivery', text: '' }, { key: 'secure', text: '' }] },
     html: { html: '', css: '', js: '' },
     columns: {
       title: '',
@@ -144,6 +145,7 @@ function blankSection(type, t) {
       rows: [{ label: '', us: '✓', them: '✗' }],
     },
     whatsapp: { number: '', label: '', message: '' },
+    proof: { days: 7, delay: 6, gap: 18, min: 3 },
     bundles: { title: t('section.bundles'), popular: 0, showSingle: true },
     table: { title: t('section.table'), headers: [t('table.size'), t('table.chest'), t('table.length')], rows: [['M', '', ''], ['L', '', '']], note: '' },
     text: { title: '', body: '' },
@@ -646,6 +648,21 @@ export function Editor({ t, id, go }) {
     setSections((sections) => sections.map((item) => (item.id === sectionId ? { ...item, hidden: !item.hidden } : item)));
   }
 
+  function duplicateSection(sectionId) {
+    const source = page.sections.find((item) => item.id === sectionId);
+    if (!source || SINGLE_TYPES.includes(source.type)) {
+      return;
+    }
+    const copy = JSON.parse(JSON.stringify(source));
+    copy.id = 's_' + Math.random().toString(36).slice(2, 10);
+    setSections((sections) => {
+      const next = sections.slice();
+      next.splice(sections.findIndex((item) => item.id === sectionId) + 1, 0, copy);
+      return next;
+    });
+    setView({ kind: 'section', id: copy.id });
+  }
+
   async function removeSection(sectionId) {
     const ok = await confirm({
       title: t('common.confirm'),
@@ -897,6 +914,8 @@ export function Editor({ t, id, go }) {
                   selectedId={selectedId}
                   onOpen={(sectionId) => setView({ kind: 'section', id: sectionId })}
                   onToggle={toggleHidden}
+                  onDuplicate={duplicateSection}
+                  onRemove={removeSection}
                   onReorder={reorder}
                   onAdd={() => setAddOpen(true)}
                   onOpenSettings={() => openSettings(settingsTab)}
@@ -918,6 +937,7 @@ export function Editor({ t, id, go }) {
                   onOpenSettings={openSettings}
                   onToggleHidden={toggleHidden}
                   onRemoveSection={removeSection}
+                  onDuplicateSection={duplicateSection}
                   onLibraryChange={setLibrary}
                   library={library}
                   onReplaceSection={replaceSection}
@@ -1063,6 +1083,7 @@ function EditorInspector({
   onOpenSettings,
   onToggleHidden,
   onRemoveSection,
+  onDuplicateSection,
   onRemovePage,
   onLeave,
   onLibraryChange,
@@ -1136,6 +1157,11 @@ function EditorInspector({
             <button type="button" className="nk-btn-ghost nk-btn-icon" onClick={() => onToggleHidden(section.id)}>
               <Icon name={section.hidden ? 'eye' : 'eyeOff'} size={16} /> {section.hidden ? t('editor.showSection') : t('editor.hideSection')}
             </button>
+            {SINGLE_TYPES.includes(section.type) ? null : (
+              <button type="button" className="nk-btn-ghost nk-btn-icon" onClick={() => onDuplicateSection(section.id)}>
+                <Icon name="copy" size={16} /> {t('editor.duplicateSection')}
+              </button>
+            )}
             <button type="button" className="nk-btn-danger nk-btn-icon" onClick={() => onRemoveSection(section.id)}>
               <Icon name="trash" size={16} /> {t('editor.deleteSection')}
             </button>
@@ -1226,6 +1252,43 @@ function EditorInspector({
         <p className="nk-muted">{t('editor.settingsHelp')}</p>
       </div>
       <Tabs tabs={settingsTabs} value={settingsTab} onChange={onSettingsTab} />
+    </div>
+  );
+}
+
+const TRUST_KEYS = ['cod', 'ret', 'delivery', 'genuine', 'secure', 'support'];
+
+/** Tick the badges to show; type your own words to replace the ready-made line. */
+function TrustFields({ t, badges, onChange }) {
+  const byKey = {};
+  badges.forEach((badge) => { byKey[badge.key] = badge; });
+  function set(key, patch, on) {
+    const next = TRUST_KEYS
+      .filter((k) => (k === key ? on : Boolean(byKey[k])))
+      .map((k) => (k === key ? { key: k, text: (byKey[k] && byKey[k].text) || '', ...patch } : byKey[k]));
+    onChange(next);
+  }
+  return (
+    <div className="nk-assure-fields">
+      <p className="nk-help">{t('trust.help')}</p>
+      {TRUST_KEYS.map((key) => {
+        const badge = byKey[key];
+        return (
+          <div key={key} className={'nk-assure-row' + (badge ? ' is-on' : '')}>
+            <Switch checked={Boolean(badge)} label={t('trust.' + key)} onChange={(on) => set(key, {}, on)} />
+            {badge ? (
+              <input
+                type="text"
+                value={badge.text || ''}
+                maxLength={40}
+                placeholder={t('trust.own')}
+                aria-label={t('trust.' + key) + ': ' + t('trust.own')}
+                onChange={(event) => set(key, { text: event.target.value }, true)}
+              />
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -2019,6 +2082,30 @@ function SectionFields({ t, section, onChange, onOpen, offer }) {
           <TextField label={t('prop.text')} value={props.text} multiline maxLength={800} onChange={(text) => onChange({ text })} />
         </>
       ) : null}
+      {type === 'proof' ? (
+        <>
+          <p className="nk-help">{t('proof.help')}</p>
+          {[['days', 1, 30], ['delay', 2, 60], ['gap', 6, 120], ['min', 1, 5]].map(([key, min, max]) => (
+            <label key={key} className="nk-field">
+              <span>{t('proof.' + key)}</span>
+              <input
+                type="number"
+                min={min}
+                max={max}
+                value={props[key] != null ? props[key] : ''}
+                onChange={(event) => onChange({ [key]: event.target.value === '' ? '' : Math.max(min, Math.min(max, Number(event.target.value))) })}
+              />
+            </label>
+          ))}
+          <p className="nk-help">{t('proof.privacy')}</p>
+        </>
+      ) : null}
+      {type === 'trust' ? (
+        <>
+          <TextField label={t('prop.sectionTitle')} value={props.title} onChange={(title) => onChange({ title })} />
+          <TrustFields t={t} badges={props.badges || []} onChange={(badges) => onChange({ badges })} />
+        </>
+      ) : null}
       {type === 'order_form' ? (
         <>
           <TextField label={t('prop.title')} value={props.title} onChange={(title) => onChange({ title })} />
@@ -2704,6 +2791,7 @@ function DeliveryFields({ t, offer, onChange }) {
           <MoneyField label={t('offer.shippingOutside')} help={t('offer.shippingOutsideHelp')} value={outside} onChange={(value) => setShipping({ shippingOutside: value })} />
         </div>
       )}
+      <MoneyField label={t('offer.freeOver')} help={t('offer.freeOverHelp')} value={Number(offer.freeShippingOver) || 0} onChange={(freeShippingOver) => onChange({ ...offer, freeShippingOver })} />
       <Switch checked={choosesArea} label={t('offer.shippingChoice')} onChange={(shippingChoice) => onChange({ ...offer, shippingChoice })} />
       <p className="nk-help">{t('offer.shippingChoiceHelp')}</p>
       {choosesArea ? <AreaFields t={t} offer={offer} onChange={onChange} /> : null}

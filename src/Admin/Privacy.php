@@ -42,6 +42,10 @@ final class Privacy {
                 __('Only the services we have switched on receive data, and only what they need: bKash receives the order amount and transaction details; SSLCommerz receives the order amount and your name, phone, email and address; the courier service (Steadfast, Pathao, RedX) receives your name, phone, address and the cash to collect; the SMS provider (BulkSMSBD) receives your phone number and the message text; Meta (Facebook) may receive your phone, email, name, district and division in hashed form, together with your IP address, browser user agent and Meta cookie IDs, to measure ad results. Each service handles the data under its own privacy policy.', 'noksha'),
             ],
             [
+                __('Recent orders popup', 'noksha'),
+                __('If a page has the recent orders popup switched on, visitors may see a short message such as "Rahim from Dhaka just ordered". It shows only the first name and the district of recent orders placed on that same page. No phone number, address or full name is shown.', 'noksha'),
+            ],
+            [
                 __('Fraud prevention', 'noksha'),
                 __('Phone numbers linked to fake or abusive orders may be added to a block list so further orders from them can be refused.', 'noksha'),
             ],

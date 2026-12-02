@@ -2,12 +2,16 @@ import { useRef, useState } from '@wordpress/element';
 import { Button } from '../ui';
 import { Icon, IconButton, SECTION_ICONS, summaryOf } from './editorShared';
 
+const SINGLE = ['order_form', 'whatsapp', 'proof'];
+
 export function EditorSectionList({
   t,
   page,
   selectedId,
   onOpen,
   onToggle,
+  onDuplicate,
+  onRemove,
   onReorder,
   onAdd,
   onOpenSettings,
@@ -76,6 +80,10 @@ export function EditorSectionList({
               <span className="nk-block-tools">
                 <IconButton icon="up" label={t('editor.up')} disabled={index === 0} onClick={() => onReorder(index, index - 1)} />
                 <IconButton icon="down" label={t('editor.down')} disabled={index === sections.length - 1} onClick={() => onReorder(index, index + 1)} />
+                {SINGLE.includes(item.type) ? null : (
+                  <IconButton icon="copy" label={t('editor.duplicateSection')} onClick={() => onDuplicate(item.id)} />
+                )}
+                <IconButton icon="trash" danger label={t('editor.deleteSection')} onClick={() => onRemove(item.id)} />
                 <IconButton
                   icon={item.hidden ? 'eyeOff' : 'eye'}
                   label={item.hidden ? t('editor.showSection') : t('editor.hideSection')}

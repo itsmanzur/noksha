@@ -474,3 +474,36 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Settings: roomy, readable cards */
+.nk-settings-card .nk-ui-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nk-space-5);
+}
+
+.nk-settings-card .nk-ui-card-title {
+  font-size: var(--nk-text-md);
+}
+
+.nk-settings-card .nk-ui-field {
+  gap: 6px;
+}
+
+.nk-settings-card .nk-ui-field-help,
+.nk-settings-card .nk-muted {
+  line-height: 1.6;
+  margin: 0;
+}
+
+.nk-settings-card .nk-ui-input,
+.nk-settings-card .nk-ui-select,
+.nk-settings-card .nk-ui-textarea {
+  max-width: 560px;
+}
+
+.nk-settings-card .nk-ui-card-body > p.nk-muted {
+  padding: var(--nk-space-3) var(--nk-space-4);
+  background: var(--nk-surface-2);
+  border-radius: var(--nk-radius-sm);
+}

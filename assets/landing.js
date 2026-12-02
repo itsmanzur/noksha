@@ -671,7 +671,29 @@
     }, 250);
   }
 
+  /* Goods in the order after quantity steps, before coupon and delivery. */
+  function goodsTotal() {
+    var count = Math.max(1, Math.min(maxQty(), Number(qty && qty.value) || 1));
+    var lines = Number(cfg.price || 0) * count;
+    if (cfg.multi) {
+      var picked = pickedLines();
+      count = pickPieces(picked);
+      lines = pickTotal(picked);
+    }
+    return lines + bumpPrice() - Math.min(tierDiscount(count), lines);
+  }
+
+  function freeShipOver() {
+    return Number(cfg.freeShippingOver) || 0;
+  }
+
   function currentShipping() {
+    var charge = baseShipping();
+    var over = freeShipOver();
+    return over > 0 && goodsTotal() >= over ? 0 : charge;
+  }
+
+  function baseShipping() {
     // The buyer picks the delivery area.
     if (cfg.areas && cfg.areas.length) {
       var area = form.querySelector('[name="shipping_zone"]:checked');
@@ -1271,6 +1293,28 @@
       window.setTimeout(function () { totalEl.classList.remove('nk-total-pop'); }, 320);
     }
     showAdvance(sub - tier - discount + shipping, shipping);
+    renderFreeShip(sub - tier);
+  }
+
+  /* A bar that says how far the order is from free delivery. */
+  function renderFreeShip(goods) {
+    var box = landing.querySelector('[data-freeship]');
+    var over = freeShipOver();
+    if (!box || over <= 0) {
+      return;
+    }
+    var left = over - goods;
+    var bar = box.querySelector('i');
+    var text = box.querySelector('p');
+    box.classList.toggle('is-done', left <= 0);
+    if (bar) {
+      bar.style.width = Math.max(0, Math.min(100, goods / over * 100)) + '%';
+    }
+    if (text) {
+      text.textContent = left <= 0
+        ? (strings.freeShipDone || '')
+        : String(strings.freeShipMore || '').replace('{amount}', money(left));
+    }
   }
 
   /* ---- Geo combobox ---- */
@@ -2292,4 +2336,105 @@
       frame.appendChild(frameEl);
     });
   });
+})();
+/* ---- "Someone just ordered": real recent orders, first name and district only ---- */
+(function () {
+  var cfg = window.nokshaFront || {};
+  var landing = document.querySelector('.nk-landing');
+  var proof = cfg.proof;
+  if (cfg.preview || !landing || !proof) {
+    return;
+  }
+  try {
+    if (window.sessionStorage.getItem('nk_proof_off') === '1') {
+      return;
+    }
+  } catch (e) {}
+  var strings = cfg.strings || {};
+  var BN = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+
+  function num(n) {
+    var text = String(n);
+    return cfg.lang === 'bn' ? text.replace(/\d/g, function (d) { return BN[Number(d)]; }) : text;
+  }
+
+  function ago(seconds) {
+    if (seconds < 90) {
+      return strings.proofNow || '';
+    }
+    if (seconds < 3600) {
+      return String(strings.proofMin || '').replace('{n}', num(Math.round(seconds / 60)));
+    }
+    if (seconds < 86400) {
+      return String(strings.proofHour || '').replace('{n}', num(Math.round(seconds / 3600)));
+    }
+    return String(strings.proofDay || '').replace('{n}', num(Math.round(seconds / 86400)));
+  }
+
+  window.fetch(cfg.root + 'recent?page_id=' + encodeURIComponent(cfg.pageId), { credentials: 'same-origin' })
+    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (data) {
+      var orders = data && Array.isArray(data.orders) ? data.orders : [];
+      if (orders.length < (Number(proof.min) || 3)) {
+        return;
+      }
+      start(orders);
+    })
+    .catch(function () {});
+
+  function start(orders) {
+    var box = document.createElement('div');
+    box.className = 'nk-proof';
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    box.hidden = true;
+    var text = document.createElement('p');
+    var when = document.createElement('small');
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.setAttribute('aria-label', strings.proofClose || 'Close');
+    close.textContent = '×';
+    box.appendChild(text);
+    box.appendChild(when);
+    box.appendChild(close);
+    landing.appendChild(box);
+
+    var index = 0;
+    var shown = 0;
+    var timer = 0;
+    var stopped = false;
+
+    close.addEventListener('click', function () {
+      stopped = true;
+      window.clearTimeout(timer);
+      box.classList.remove('is-in');
+      window.setTimeout(function () { box.hidden = true; }, 300);
+      try {
+        window.sessionStorage.setItem('nk_proof_off', '1');
+      } catch (e) {}
+    });
+
+    function show() {
+      if (stopped || shown >= 6) {
+        return;
+      }
+      var order = orders[index % orders.length];
+      index += 1;
+      shown += 1;
+      var template = order.place ? strings.proofOrdered : strings.proofOrderedNoPlace;
+      text.textContent = String(template || '').replace('{name}', order.name).replace('{place}', order.place || '');
+      when.textContent = ago(Number(order.ago) || 0);
+      box.hidden = false;
+      window.requestAnimationFrame(function () { box.classList.add('is-in'); });
+      timer = window.setTimeout(function () {
+        box.classList.remove('is-in');
+        timer = window.setTimeout(function () {
+          box.hidden = true;
+          timer = window.setTimeout(show, (Number(proof.gap) || 18) * 1000);
+        }, 350);
+      }, 6000);
+    }
+
+    timer = window.setTimeout(show, (Number(proof.delay) || 6) * 1000);
+  }
 })();

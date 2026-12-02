@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from '@wordpress/element';
 import { api } from '../api';
 import { useToast } from '../providers';
+import { readUiFont, saveUiFont } from '../uiFont';
 import {
   Button,
   Card,
@@ -44,6 +45,7 @@ export function Settings({ t, locale }) {
   const [tab, setTab] = useState('general');
   const [capiToken, setCapiToken] = useState('');
   const [smsKey, setSmsKey] = useState('');
+  const [uiFont, setUiFont] = useState(readUiFont);
   const [bnDigits, setBnDigits] = useState(() => window.localStorage.getItem('noksha_bn_digits') === '1');
   const [saving, setSaving] = useState(false);
   const [testPhone, setTestPhone] = useState('');
@@ -173,7 +175,7 @@ export function Settings({ t, locale }) {
   let panel = null;
   if (tab === 'general') {
     panel = (
-      <Card title={t('settings.tabGeneral')}>
+      <Card className="nk-settings-card" title={t('settings.tabGeneral')}>
         <Select
           label={t('settings.language')}
           value={settings.default_language}
@@ -181,6 +183,16 @@ export function Settings({ t, locale }) {
         >
           <option value="en">{t('settings.english')}</option>
           <option value="bn">{t('settings.bangla')}</option>
+        </Select>
+        <Select
+          label={t('settings.uiFont')}
+          help={t('settings.uiFontHelp')}
+          value={uiFont}
+          onChange={(e) => { setUiFont(e.target.value); saveUiFont(e.target.value); }}
+        >
+          <option value="noto">Noto Sans Bengali</option>
+          <option value="hind">Hind Siliguri</option>
+          <option value="anek">Anek Bangla</option>
         </Select>
         <Input
           label={t('settings.storeName')}
@@ -213,7 +225,7 @@ export function Settings({ t, locale }) {
     );
   } else if (tab === 'tracking') {
     panel = (
-      <Card title={t('settings.pixels')}>
+      <Card className="nk-settings-card" title={t('settings.pixels')}>
         <p className="nk-muted">{t('settings.pixelsHelp')}</p>
         <Input
           label={t('settings.meta')}
@@ -266,7 +278,7 @@ export function Settings({ t, locale }) {
     );
   } else if (tab === 'sms') {
     panel = (
-      <Card title={t('payments.sms')}>
+      <Card className="nk-settings-card" title={t('payments.sms')}>
         <p className="nk-muted">{t('payments.smsHelp')}</p>
         <Toggle
           label={t('payments.smsEnabled')}
@@ -382,13 +394,13 @@ export function Settings({ t, locale }) {
     );
   } else if (tab === 'fraud') {
     panel = (
-      <Card title={t('settings.tabFraud')}>
+      <Card className="nk-settings-card" title={t('settings.tabFraud')}>
         <p className="nk-muted">{t('settings.fraudHelp')}</p>
       </Card>
     );
   } else {
     panel = (
-      <Card title={t('settings.tabAdvanced')}>
+      <Card className="nk-settings-card" title={t('settings.tabAdvanced')}>
         <p className="nk-muted">{t('settings.advancedHelp')}</p>
         <Toggle
           label={t('settings.leanPages')}

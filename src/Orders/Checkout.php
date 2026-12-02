@@ -247,6 +247,11 @@ final class Checkout {
             $ship_rate = ['label' => $area['label']];
             $extra[] = ['label' => Catalog::line($lang, 'delivery_area'), 'value' => $area['label']];
         }
+        // Free delivery above the amount the page promises, counted on the goods after discounts.
+        $free_over = round((float) ($doc['offer']['freeShippingOver'] ?? 0), 2);
+        if ($free_over > 0 && round($lines_total + $bump_price - $tier, 2) >= $free_over) {
+            $shipping = 0.0;
+        }
         // A page that showed another delivery charge (old cache, or the charge was still loading).
         if (isset($input['expected_shipping']) && $input['expected_shipping'] !== '' && abs(round((float) $input['expected_shipping'], 2) - $shipping) > 0.009) {
             return new \WP_Error('noksha_price_changed', Catalog::line($lang, 'shipping_changed'), [

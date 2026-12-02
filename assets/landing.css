@@ -1084,8 +1084,7 @@
     inline-size: auto;
   }
 
-  .nk-order:not(.nk-order-bottom) .nk-order-layout,
-  .nk-order:not(.nk-order-bottom) {
+  .nk-order:not(.nk-order-bottom) .nk-order-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
     align-items: start;
@@ -2023,6 +2022,15 @@
   font-size: 0.9em;
   font-weight: 600;
 }
+/* The form steps share a class with "How it works"; undo its row layout here. */
+.nk-form-steps > .nk-step {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  text-align: start;
+  counter-increment: none;
+}
 .nk-step[hidden] {
   display: none !important;
 }
@@ -2426,4 +2434,218 @@ span.nk-tier {
   .nk-cols-2_1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
   .nk-cols-1_2 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   .nk-cols-center .nk-cols { align-items: center; }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Assurance badges                                                               */
+/* -------------------------------------------------------------------------- */
+
+.nk-assure {
+  margin-block: calc(var(--noksha-space, 16px) * 1.5);
+}
+
+.nk-assure > h2 {
+  text-align: center;
+  margin-block-end: var(--noksha-space, 16px);
+}
+
+.nk-assure ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: calc(var(--noksha-space, 16px) * 0.75);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nk-assure li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(var(--noksha-space, 16px) * 0.85) var(--noksha-space, 16px);
+  background: var(--noksha-color-card);
+  border: 1px solid var(--noksha-color-border);
+  border-radius: var(--noksha-radius);
+}
+
+.nk-assure li svg {
+  flex: 0 0 auto;
+  box-sizing: content-box;
+  width: 24px;
+  height: 24px;
+  padding: 9px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--noksha-color-brand) 12%, transparent);
+  color: var(--noksha-color-brand);
+}
+
+.nk-assure li span {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.nk-assure li strong {
+  font-size: 0.95em;
+  line-height: 1.3;
+}
+
+.nk-assure li small {
+  color: var(--noksha-color-muted);
+  font-size: 0.8em;
+  line-height: 1.35;
+}
+
+/* Free delivery progress */
+.nk-freeship {
+  display: grid;
+  gap: 6px;
+  margin-block: calc(var(--noksha-space, 16px) * 0.75);
+  padding: calc(var(--noksha-space, 16px) * 0.75);
+  border-radius: var(--noksha-radius);
+  background: color-mix(in srgb, var(--noksha-color-brand) 8%, var(--noksha-color-card));
+}
+
+.nk-freeship p {
+  margin: 0;
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
+.nk-freeship-bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--noksha-color-brand) 18%, transparent);
+}
+
+.nk-freeship-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--noksha-color-brand);
+  transition: width 0.3s ease;
+}
+
+.nk-freeship.is-done p {
+  color: var(--noksha-color-brand);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nk-freeship-bar i {
+    transition: none;
+  }
+}
+
+/* "Someone just ordered" popup */
+.nk-proof {
+  position: fixed;
+  inset-inline-start: 16px;
+  inset-block-end: 16px;
+  z-index: 60;
+  display: grid;
+  gap: 2px;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 12px 36px 12px 14px;
+  background: var(--noksha-color-card);
+  color: var(--noksha-color-text);
+  border: 1px solid var(--noksha-color-border);
+  border-inline-start: 4px solid var(--noksha-color-brand);
+  border-radius: var(--noksha-radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.nk-proof.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+.nk-proof p {
+  margin: 0;
+  font-size: 0.92em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.nk-proof small {
+  color: var(--noksha-color-muted);
+  font-size: 0.78em;
+}
+
+.nk-proof button {
+  position: absolute;
+  inset-inline-end: 6px;
+  inset-block-start: 4px;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  color: var(--noksha-color-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .nk-proof {
+    inset-block-end: 84px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nk-proof {
+    transition: none;
+  }
+}
+
+.nk-proof-note {
+  margin-block: 16px;
+  padding: 10px 14px;
+  border: 1px dashed var(--noksha-color-brand);
+  border-radius: var(--noksha-radius);
+  color: var(--noksha-color-brand);
+  font-size: 0.9em;
+  text-align: center;
+}
+
+/* Keep the popup above the sticky order bar. */
+.nk-landing:has(.nk-sticky-cta) .nk-proof {
+  inset-block-end: 84px;
+}
+
+/* Order form polish */
+.nk-form textarea {
+  min-block-size: 84px;
+  block-size: 84px;
+  resize: vertical;
+}
+
+.nk-form input:focus-visible,
+.nk-form select:focus-visible,
+.nk-form textarea:focus-visible {
+  outline: none;
+  border-color: var(--noksha-color-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--noksha-color-brand) 18%, transparent);
+}
+
+.nk-summary > h3 {
+  margin-block: 0 calc(var(--noksha-space, 16px) * 0.75);
+  padding-block-end: calc(var(--noksha-space, 16px) * 0.6);
+  border-block-end: 1px solid var(--noksha-color-border);
+  font-size: 1.1em;
+}
+
+.nk-submit {
+  min-block-size: 54px;
+  font-size: 1.08em;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--noksha-color-brand) 28%, transparent);
+}
+
+.nk-submit:disabled {
+  box-shadow: none;
 }

@@ -34,6 +34,7 @@ function readStored(key) {
 }
 import { translate } from './i18n';
 import { formatNumber } from './format';
+import { onUiFontChange, readUiFont, uiFontStyle } from './uiFont';
 import { AppProviders, useToast } from './providers';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Button, IconButton, Tooltip } from './ui';
@@ -231,6 +232,8 @@ function ShellApp() {
   }));
   const railPref = narrow ? railPrefs.narrow : railPrefs.wide;
   const collapsed = railPref === null ? narrow : railPref === '1';
+  const [uiFont, setUiFont] = useState(readUiFont);
+  useEffect(() => onUiFontChange(setUiFont), []);
   const [themePref, setThemePref] = useState(boot.theme || 'system');
   const [theme, setTheme] = useState(() => resolveTheme(boot.theme || 'system'));
   const [counts, setCounts] = useState(boot.counts || { needsCall: 0, leadsToday: 0 });
@@ -418,7 +421,7 @@ function ShellApp() {
   return (
     <div
       className={className}
-      style={tokenStyle(tokens)}
+      style={{ ...tokenStyle(tokens), ...uiFontStyle(uiFont) }}
       data-theme={theme}
       data-lang={locale}
       lang={locale}

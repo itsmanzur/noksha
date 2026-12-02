@@ -321,6 +321,7 @@ export function QuickSetup({ t, go, locale }) {
               />
               <RadioCards
                 legend={t('quick.language')}
+                className="nk-quick-lang"
                 value={form.language}
                 onChange={(language) => set({ language })}
                 options={[{ value: 'bn', label: 'বাংলা' }, { value: 'en', label: 'English' }]}
@@ -333,7 +334,7 @@ export function QuickSetup({ t, go, locale }) {
                 maxLength={120}
                 onChange={(e) => set({ title: e.target.value })}
               />
-              <p className="nk-muted">{t('quick.next')}</p>
+              <p className="nk-quick-note">{t('quick.next')}</p>
             </div>
           ) : null}
 

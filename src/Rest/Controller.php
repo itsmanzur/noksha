@@ -198,6 +198,10 @@ final class Controller {
             'methods' => 'GET',
             'callback' => [$this, 'shipping_quote'],
         ] + $public);
+        register_rest_route('noksha/v1', '/recent', [
+            'methods' => 'GET',
+            'callback' => [$this, 'recent_orders'],
+        ] + $public);
         register_rest_route('noksha/v1', '/live', [
             'methods' => 'GET',
             'callback' => [$this, 'live'],
@@ -383,6 +387,8 @@ final class Controller {
             $stats = $counts[(int) $post->ID] ?? ['visits' => 0, 'orders' => 0, 'buyers' => 0];
             $visits = $stats['visits'];
             $orders = $stats['orders'];
+            $doc = Pages::document((int) $post->ID);
+            $colors = Tokens::merge($doc['tokens'] ?? null)['color'] ?? [];
             $pages[] = [
                 'id' => (int) $post->ID,
                 'title' => $post->post_title,
@@ -394,6 +400,10 @@ final class Controller {
                 'orders' => $orders,
                 'conversion' => $visits > 0 ? round(((int) $stats['buyers']) / $visits * 100, 1) : 0,
                 'updatedAt' => get_post_modified_time('c', true, $post),
+                'previewLink' => $post->post_status === 'publish' ? '' : (string) get_preview_post_link($post),
+                'image' => (string) ($doc['offer']['imageUrl'] ?? ''),
+                'brand' => (string) ($colors['brand'] ?? ''),
+                'price' => (float) ($doc['offer']['price'] ?? 0),
             ];
         }
         $total = (int) $query->found_posts;
@@ -1019,6 +1029,31 @@ final class Controller {
      * cost is null when no zone delivers there; 'fallback' says the page's own
      * charges apply then (Auto). Never cached.
      */
+    /** Latest orders on a page, as first name + district, for the social proof popup. Cached for a few minutes. */
+    public function recent_orders(\WP_REST_Request $request) {
+        if (RateLimit::hit('recent', 120)) {
+            return new \WP_Error('noksha_rate', 'Too many requests.', ['status' => 429]);
+        }
+        $page_id = (int) $request->get_param('page_id');
+        $post = get_post($page_id);
+        if (!$post || $post->post_type !== \Noksha\Pages\PostType::TYPE || $post->post_status !== 'publish') {
+            return ['orders' => []];
+        }
+        $days = 7;
+        foreach (Pages::document($page_id)['sections'] as $section) {
+            if ($section['type'] === 'proof' && empty($section['hidden'])) {
+                $days = (int) $section['props']['days'];
+            }
+        }
+        $key = 'noksha_recent_' . $page_id . '_' . $days;
+        $orders = get_transient($key);
+        if (!is_array($orders)) {
+            $orders = \Noksha\Orders\Repository::recent_for_page($page_id, $days, 8);
+            set_transient($key, $orders, 5 * MINUTE_IN_SECONDS);
+        }
+        return ['orders' => $orders];
+    }
+
     public function shipping_quote(\WP_REST_Request $request) {
         if (RateLimit::hit('shipping', 240)) {
             return new \WP_Error('noksha_rate', 'Too many requests.', ['status' => 429]);

@@ -23,6 +23,7 @@ final class Sanitizer {
         $sections = [];
         $seen_order = false;
         $seen_whatsapp = false;
+        $seen_proof = false;
         $raw_sections = is_array($input['sections'] ?? null) ? $input['sections'] : [];
         foreach (array_slice($raw_sections, 0, 24) as $section) {
             if (!is_array($section)) {
@@ -43,6 +44,12 @@ final class Sanitizer {
                     continue;
                 }
                 $seen_whatsapp = true;
+            }
+            if ($clean['type'] === 'proof') {
+                if ($seen_proof) {
+                    continue;
+                }
+                $seen_proof = true;
             }
             $sections[] = $clean;
         }
@@ -173,7 +180,7 @@ final class Sanitizer {
     public const FITS = ['cover', 'contain'];
     public const ROUNDS = ['none', 'md', 'lg', 'full'];
     public const IMAGE_TYPES = ['hero', 'product', 'gallery'];
-    public const SINGLE_TYPES = ['order_form', 'whatsapp'];
+    public const SINGLE_TYPES = ['order_form', 'whatsapp', 'proof'];
 
     /**
      * Per-section look: layout variant, background band, vertical spacing.
@@ -310,6 +317,18 @@ final class Sanitizer {
                 'title' => self::short($props['title'] ?? ''),
                 'popular' => max(0, min(10, (int) ($props['popular'] ?? 0))),
                 'showSingle' => !array_key_exists('showSingle', $props) || !empty($props['showSingle']),
+            ],
+            // "Someone just ordered" popup: real recent orders (first name and district only), shown after a delay.
+            'proof' => [
+                'days' => max(1, min(30, (int) ($props['days'] ?? 7))),
+                'delay' => max(2, min(60, (int) ($props['delay'] ?? 6))),
+                'gap' => max(6, min(120, (int) ($props['gap'] ?? 18))),
+                'min' => max(1, min(5, (int) ($props['min'] ?? 3))),
+            ],
+            // A row of reassurance badges picked from a fixed list; the seller may reword each.
+            'trust' => [
+                'title' => self::short($props['title'] ?? ''),
+                'badges' => self::trust_badges($props['badges'] ?? []),
             ],
             'whatsapp' => [
                 'number' => substr(preg_replace('/[^0-9]/', '', (string) ($props['number'] ?? '')) ?? '', 0, 15),
@@ -448,6 +467,8 @@ final class Sanitizer {
             'tiers' => \Noksha\Orders\Pricing::clean_tiers($offer['tiers'] ?? []),
             'shipping' => $default_shipping,
             'shippingDefault' => $default_shipping,
+            // Delivery is free once the goods (after discounts) reach this amount. 0 turns it off.
+            'freeShippingOver' => self::money($offer['freeShippingOver'] ?? 0),
             'shippingInside' => $inside,
             'shippingOutside' => $outside,
             'shippingZones' => $zones,
@@ -939,6 +960,21 @@ final class Sanitizer {
             return '';
         }
         return substr($value, 0, 16);
+    }
+
+    public const TRUST_KEYS = ['cod', 'ret', 'delivery', 'genuine', 'secure', 'support'];
+
+    /** @return list<array{key: string, text: string}> */
+    private static function trust_badges($value): array {
+        $out = [];
+        foreach (is_array($value) ? $value : [] as $row) {
+            $key = is_array($row) ? (string) ($row['key'] ?? '') : '';
+            if (!in_array($key, self::TRUST_KEYS, true) || isset($out[$key])) {
+                continue;
+            }
+            $out[$key] = ['key' => $key, 'text' => self::short($row['text'] ?? '', 40)];
+        }
+        return array_values($out);
     }
 
     private static function lines($value, int $max): array {

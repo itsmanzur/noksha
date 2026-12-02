@@ -260,6 +260,38 @@ final class Repository {
         ));
     }
 
+    /**
+     * First name and district of this page's latest real orders, for the "someone just ordered"
+     * popup. Nothing else leaves the database: no phone, address or full name.
+     *
+     * @return list<array{name: string, place: string, ago: int}>
+     */
+    public static function recent_for_page(int $page_id, int $days, int $limit): array {
+        global $wpdb;
+        $since = wp_date('Y-m-d H:i:s', current_time('timestamp') - max(1, $days) * DAY_IN_SECONDS);
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT customer_name, district_name, created_at FROM ' . self::table()
+            . " WHERE page_id = %d AND created_at >= %s AND status NOT IN ('cancelled', 'fake', 'returned') ORDER BY created_at DESC LIMIT %d",
+            $page_id,
+            $since,
+            $limit
+        ), ARRAY_A) ?: [];
+        $now = current_time('timestamp');
+        $out = [];
+        foreach ($rows as $row) {
+            $first = trim((string) strtok(trim((string) $row['customer_name']), " 	"));
+            if ($first === '') {
+                continue;
+            }
+            $out[] = [
+                'name' => mb_substr($first, 0, 16),
+                'place' => (string) $row['district_name'],
+                'ago' => max(0, $now - (int) strtotime((string) $row['created_at'])),
+            ];
+        }
+        return $out;
+    }
+
     public static function next_number(): string {
         do {
             $number = 'NK-' . wp_date('ymd') . '-' . strtoupper(wp_generate_password(4, false, false));
