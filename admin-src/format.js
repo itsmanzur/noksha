@@ -52,3 +52,12 @@ export function formatRelative(date, locale) {
 	const out = new Intl.RelativeTimeFormat(tag, { numeric: 'auto' }).format(rel.value, rel.unit);
 	return locale === 'bn' ? toBanglaDigits(out) : out;
 }
+/** Show a percent-encoded URL/slug (Bangla etc.) the way people read it. */
+export function readableUrl(value) {
+  const text = String(value || '');
+  try {
+    return decodeURIComponent(text);
+  } catch (error) {
+    return text;
+  }
+}

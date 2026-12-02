@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { Badge, Button } from '../ui';
+import { readableUrl } from '../format';
 
 function Icon({ size = 18, children }) {
   return (
@@ -56,7 +57,7 @@ export function EditorTopBar({
     return () => document.removeEventListener('mousedown', onDocClick);
   }, [menuOpen]);
 
-  const slugPath = '/offer/' + (page?.slug || '') + '/';
+  const slugPath = '/offer/' + readableUrl(page?.slug || '') + '/';
 
   const publishLabel = liveStatus === 'publish'
     ? (saving ? t('editor.saving') : t('editor.update'))

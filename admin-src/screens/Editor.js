@@ -4,6 +4,7 @@ import { useConfirm } from '../providers';
 import { copyPageLink } from '../share';
 import { Button, Modal, Tabs } from '../ui';
 import { EditorTopBar } from './EditorTopBar';
+import { readableUrl } from '../format';
 import { EditorSectionList } from './EditorSectionList';
 import { Icon, IconButton, SECTION_ICONS } from './editorShared';
 
@@ -946,7 +947,7 @@ export function Editor({ t, id, go }) {
                 {device === 'desktop' ? (
                   <div className="nk-device-bar" aria-hidden="true">
                     <i /><i /><i />
-                    <span>{page.link || (window.location.origin + '/offer/' + page.slug + '/')}</span>
+                    <span>{readableUrl(page.link || (window.location.origin + '/offer/' + page.slug + '/'))}</span>
                   </div>
                 ) : null}
                 {previewError ? (
@@ -3207,8 +3208,8 @@ function PageMetaFields({ t, page, onChange, onDelete }) {
     <div className="nk-form-stack">
       <Field label={t('editor.slug')} help={t('editor.slugHelp')}>
         <span className="nk-slug">
-          <span className="nk-slug-base">{base.replace(/^https?:\/\//, '')}</span>
-          <input type="text" value={page.slug} onChange={(event) => onChange({ slug: event.target.value.replace(/\s+/g, '-').toLowerCase() })} />
+          <span className="nk-slug-base">{readableUrl(base).replace(/^https?:\/\//, '')}</span>
+          <input type="text" value={readableUrl(page.slug)} onChange={(event) => onChange({ slug: event.target.value.replace(/\s+/g, '-').toLowerCase() })} />
         </span>
       </Field>
       <div className="nk-ed-field">
