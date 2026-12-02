@@ -19,6 +19,22 @@ function noksha_uninstall_site(int $blog_id = 0): void {
 
     global $wpdb;
 
+    // Scheduled tasks and short-lived caches go in any case.
+    foreach (['noksha_lead_reminders', 'noksha_review_requests'] as $hook) {
+        wp_clear_scheduled_hook($hook);
+    }
+    $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '\_transient\_noksha\_%' OR option_name LIKE '\_transient\_timeout\_noksha\_%'");
+
+    // Orders, pages and settings stay unless the store asked for them to go
+    // (Settings > Advanced), so deleting the plugin by mistake loses nothing.
+    $settings = get_option('noksha_settings', []);
+    if (empty($settings['remove_data'])) {
+        if ($blog_id > 0) {
+            restore_current_blog();
+        }
+        return;
+    }
+
     $tables = [
         'noksha_orders',
         'noksha_order_items',
@@ -42,11 +58,11 @@ function noksha_uninstall_site(int $blog_id = 0): void {
         'noksha_activation_error',
         'noksha_ad_spend',
         'noksha_profit_costs',
+        'noksha_library',
     ] as $option) {
         delete_option($option);
     }
 
-    $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_noksha_%' OR option_name LIKE '_transient_timeout_noksha_%'");
     $wpdb->delete($wpdb->usermeta, ['meta_key' => 'noksha_locale']);
 
     if (get_role('noksha_manager')) {
@@ -61,7 +77,8 @@ function noksha_uninstall_site(int $blog_id = 0): void {
         $role->remove_cap('noksha_manage_settings');
     }
 
-    $ids = $wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_type = 'noksha_page'");
+    // Landing pages and their saved versions.
+    $ids = $wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_type IN ('noksha_page', 'noksha_version')");
     foreach ($ids as $id) {
         wp_delete_post((int) $id, true);
     }

@@ -155,7 +155,8 @@ final class AdResults {
             'to' => $to,
             'totals' => self::finish($totals),
             'sources' => $out,
-            'products' => array_slice($products, 0, 60),
+            // Every product sold, up to 500, so each can get its cost.
+            'products' => array_slice($products, 0, 500),
             'fees' => [
                 'deliveredFee' => $costs['delivered_fee'],
                 'returnFee' => $costs['return_fee'],

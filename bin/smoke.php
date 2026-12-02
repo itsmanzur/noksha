@@ -1865,6 +1865,20 @@ if (Noksha\Catalog\WcProduct::active()) {
     remove_shortcode('nk_smoke_col');
     wp_delete_post($col_page, true);
 
+    // ---- Updates and deleting the plugin ----
+    check(Noksha\Activator::code_is_current(), 'all of this version\'s code is loaded, so the upgrade can run');
+    check(Options::settings()['remove_data'] === false, 'deleting the plugin keeps the data unless the store turns that on');
+    global $wpdb;
+    $un_orders = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Orders::table());
+    $un_pages = (int) wp_count_posts('noksha_page')->publish;
+    if (!defined('WP_UNINSTALL_PLUGIN')) {
+        define('WP_UNINSTALL_PLUGIN', 'noksha/noksha.php');
+    }
+    include NOKSHA_DIR . 'uninstall.php';
+    wp_cache_flush();
+    check((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Orders::table()) === $un_orders && (int) wp_count_posts('noksha_page')->publish === $un_pages
+        && get_option('noksha_settings') !== false && get_option('noksha_db_version') === Noksha\Activator::DB_VERSION, 'with it off, uninstall keeps orders, pages and settings');
+
     // ---- Ad results ----
     $ar = Noksha\Analytics\AdResults::class;
     check($ar::source(['utm_source' => 'FB']) === 'facebook' && $ar::source(['utm_source' => 'instagram']) === 'facebook' && $ar::source(['fbclid' => 'x']) === 'facebook'
@@ -1940,7 +1954,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     $ar_line = Orders::items((int) $ar_first['id'])[0] ?? [];
     $ar_key = $ar::cost_key(['name' => $ar_line['name'] ?? '', 'product_id' => 0, 'variation_id' => 0], $ar_page);
     $ar_listed = array_column($ar_report['products'], null, 'key')[$ar_key] ?? null;
-    check($ar_listed && $ar_listed['cost'] === null && $ar_listed['qty'] >= 5, 'the products sold are listed, without a cost yet ' . $ar_key);
+    check($ar_listed && $ar_listed['cost'] === null && $ar_listed['qty'] >= 5, 'the products sold are listed, without a cost yet ' . $ar_key . ' ' . wp_json_encode($ar_listed) . ' ' . count($ar_report['products']));
     check($ar_row && $ar_row['missingCost'] === 2 && $ar_row['verdict'] === null, 'without a cost the delivered orders are flagged, and there is no verdict');
     $ar::save_costs(['items' => [$ar_key => '100'], 'deliveredFee' => 60, 'returnFee' => 50, 'codPercent' => 1]);
     $ar::save_spend('facebook', $ar_campaign, 200, 7);

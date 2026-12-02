@@ -11,3 +11,4 @@ Thumbs.db
 /vendor/
 /test-results/
 /tests/e2e/test-results/
+/dist/

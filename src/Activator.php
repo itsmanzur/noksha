@@ -51,7 +51,30 @@ final class Activator {
         self::$table_memo = [];
     }
 
+    /**
+     * False while this request still runs older Noksha code next to the new
+     * files: during an update, classes loaded before the files changed stay in
+     * memory (an old Fraud\Blacklist without migrate_from_option(), say). The
+     * upgrade then waits for the next request instead of failing.
+     */
+    public static function code_is_current(): bool {
+        foreach ([
+            [\Noksha\Fraud\Blacklist::class, 'migrate_from_option'],
+            [\Noksha\Pages\Repository::class, 'fix_duplicate_slugs'],
+            [Caps::class, 'install'],
+        ] as [$class, $method]) {
+            if (!method_exists($class, $method)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static function activate(): void {
+        if (!self::code_is_current()) {
+            // The next request runs maybe_upgrade() with the new code throughout.
+            return;
+        }
         Caps::install();
         self::migrate_event_column();
         self::install_tables();
@@ -97,6 +120,9 @@ final class Activator {
 
     public static function maybe_upgrade(): void {
         $installed = (string) get_option('noksha_db_version', '');
+        if ($installed !== self::DB_VERSION && !self::code_is_current()) {
+            return;
+        }
         if ($installed === self::DB_VERSION) {
             // Expensive SHOW COLUMNS only in admin, at most once per day.
             if (!is_admin()) {

@@ -2,7 +2,7 @@
 Contributors: noksha
 Requires at least: 6.6
 Requires PHP: 8.1
-Stable tag: 0.1.5
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -10,7 +10,32 @@ Bangladesh-first landing pages with checkout, payments, and analytics.
 
 == Description ==
 
-Build a one-page offer, take cash on delivery, bKash, Nagad, or SSLCommerz on that page, and read the sales from a branded dashboard. The admin is English and Bengali. Colors and type are style tokens.
+Noksha builds one-page offers for Bangladeshi shops: the product, the reasons to buy, reviews and the order form on one fast page, made for buyers who come from a Facebook or TikTok ad on a phone. The admin screens are in English and Bengali.
+
+= Pages =
+
+* A visual editor with ready sections: hero, benefits, reviews, FAQ, photos, video, steps, bundles, tables, columns, your own HTML, and other plugins' shortcodes.
+* Ready templates, your own saved sections and templates, version history, export and import, and Bengali and English versions of one page.
+* Sell a product you describe on the page, or one or several WooCommerce products, with their price, stock, variations and coupons kept in step.
+* Fast on slow phones: a landing page loads only Noksha's own files, and the ad pixels load after the page.
+
+= Orders =
+
+* Cash on delivery, bKash and Nagad (with transaction ID checks), and SSLCommerz.
+* An advance delivery charge before cash on delivery, a discount for paying in full, add-ons beside the form, and a one-tap offer after the order.
+* Delivery charges by district or by WooCommerce shipping zone, Bangladeshi addresses down to the upazila.
+* Fake order protection: phone checks, a one-time code for risky orders, your own blocklist, and rate limits.
+* An Orders screen with calls, notes and statuses; booking with Steadfast, Pathao and RedX, and their status updates.
+* SMS to the buyer at each step (BulkSMSBD), a link to confirm the order, an order tracking page, and a request for a review after delivery.
+* Leads: a buyer who typed a phone number and left is kept, with an optional reminder SMS.
+
+= Results =
+
+* Analytics: visits, checkouts, orders, delivery and return rates by page, district and product.
+* Ad results: what each ad source, campaign and ad brought, how many orders were delivered, returned or fake, the ad spend you enter, and the profit after product, courier and COD costs.
+* Meta Pixel and Conversions API, TikTok Pixel and Google Analytics, with the choice to count a sale only once the order is confirmed or delivered.
+
+Noksha connects to outside services only when you turn them on; see External services below.
 
 == External services ==
 
@@ -18,7 +43,7 @@ Noksha connects to the third-party services below only when the site owner turns
 
 = Meta Pixel and Meta Conversions API (Facebook) =
 
-Used to measure ad results. With a Pixel ID set, landing pages load the Pixel script from connect.facebook.net in the visitor's browser and send page view, checkout and purchase events. With a Conversions API token set, the server also sends the purchase event to graph.facebook.com when an order is placed: order value, currency, event ID, the buyer's phone, email, first and last name, district and division (all SHA-256 hashed), the buyer's IP address and browser user agent, and the _fbp/_fbc cookie values.
+Used to measure ad results. With a Pixel ID set, landing pages load the Pixel script from connect.facebook.net in the visitor's browser and send page view, checkout and purchase events. With a Conversions API token set, the server also sends the purchase event to graph.facebook.com when an order is placed (or, if the store chooses so in Settings > Tracking, once the order is confirmed or delivered): order value, currency, event ID, the buyer's phone, email, first and last name, district and division (all SHA-256 hashed), the buyer's IP address and browser user agent, and the _fbp/_fbc cookie values.
 Terms: https://www.facebook.com/legal/terms
 Privacy policy: https://www.facebook.com/privacy/policy/
 
@@ -92,14 +117,44 @@ Terms (shown on the sign-up page; no separate privacy policy is published): http
 
 == Installation ==
 
-1. Upload the `noksha` folder to `/wp-content/plugins/`.
+1. In WordPress, go to Plugins > Add New > Upload Plugin and choose the Noksha zip, or upload the `noksha` folder to `/wp-content/plugins/`.
 2. Activate Noksha.
-3. Open the Noksha menu and create a page.
+3. Open the Noksha menu. The Home screen lists the first steps: payments, a test order and the ad pixels.
+4. Pages > New page: pick a template, fill in the product, and publish.
+
+WooCommerce is optional; with it active, a page can sell your store's products.
+
+== Frequently Asked Questions ==
+
+= Do I need WooCommerce? =
+
+No. A page can sell a product you describe on the page itself. With WooCommerce active, a page can also sell your store's products, and those orders appear in WooCommerce too.
+
+= Does it work with my theme? =
+
+Landing pages use their own design and leave out the theme's header, footer and styles (and, by default, its scripts), so they look the same with any theme.
+
+= What happens to my orders if I delete the plugin? =
+
+They stay, with your pages and settings, so installing Noksha again brings them back. To remove everything, turn on Settings > Advanced > "Delete all Noksha data when the plugin is deleted" before deleting the plugin.
+
+= Which SMS and courier services are supported? =
+
+BulkSMSBD for SMS; Steadfast, Pathao and RedX for parcels. Each needs your own account with that service.
+
+= Something added by another plugin does not show on my landing page. =
+
+Landing pages load only Noksha's own scripts. Add that plugin's shortcode with a Shortcode section, which keeps every script on that page, or turn off Settings > Advanced > "Fast landing pages".
 
 == Changelog ==
 
 = Unreleased =
-* Ad results: a new screen (Grow > Ad results) shows what each ad really brought, by source (Facebook / Instagram, TikTok, Google, direct), campaign and ad, read from the UTM tags the buyer arrived with (or the click id when there are none). For each: orders, fake or cancelled, in progress, delivered, returned, the delivery rate (of the parcels that reached an end) and the money from delivered orders, over 7, 14, 30 or 90 days, plus the delivery charges lost on returns. The screen gives the URL parameters to paste into Meta and TikTok ads. Type what a campaign cost over the chosen days and the screen adds ad spend, cost per order, cost per delivered order and "back per 1 taka" (money from delivered orders for each taka of ads); a saved amount counts by share of its days in another range. Kept in the noksha_ad_spend option, removed on uninstall. With your costs (each product's cost price, or WooCommerce's Cost of goods; the courier charge per delivered and per returned parcel; the COD charge) the screen shows each campaign's profit: delivered orders less product, courier and COD charges, less the return charges, less the ad spend, and marks a campaign "Losing money" or "Making money" once 3 parcels have reached an end. Costs are kept in the noksha_profit_costs option.
+
+= 0.2.0 =
+* Deleting the plugin now keeps your orders, leads, pages and settings, so a mistaken delete loses nothing. To remove everything, turn on Settings > Advanced > "Delete all Noksha data when the plugin is deleted" first.
+* Fix: with "Delete all Noksha data" on, deleting the plugin left My sections and My templates (noksha_library) and the pages' saved versions behind; they go too now. The reminder and review tasks always stop.
+* Fix: updating from an older version could stop the site with "Call to undefined method Noksha\Fraud\Blacklist::migrate_from_option()". During the update request the old code is still in memory next to the new files; the database upgrade now waits for the next request in that case.
+* Ad results: a new screen (Grow > Ad results) shows what each ad really brought, by source (Facebook / Instagram, TikTok, Google, direct), campaign and ad, read from the UTM tags the buyer arrived with (or the click id when there are none). For each: orders, fake or cancelled, in progress, delivered, returned, the delivery rate (of the parcels that reached an end) and the money from delivered orders, over 7, 14, 30 or 90 days, plus the delivery charges lost on returns. The screen gives the URL parameters to paste into Meta and TikTok ads. Type what a campaign cost over the chosen days and the screen adds ad spend, cost per order, cost per delivered order and "back per 1 taka" (money from delivered orders for each taka of ads); a saved amount counts by share of its days in another range. Kept in the noksha_ad_spend option. With your costs (each product's cost price, or WooCommerce's Cost of goods; the courier charge per delivered and per returned parcel; the COD charge) the screen shows each campaign's profit: delivered orders less product, courier and COD charges, less the return charges, less the ad spend, and marks a campaign "Losing money" or "Making money" once 3 parcels have reached an end. Costs are kept in the noksha_profit_costs option.
 * Faster landing pages on slow phones. Landing pages now load only Noksha's own files: the theme's and other plugins' scripts (jQuery, WooCommerce cart scripts and the like), the emoji script and theme font preloads stay off. A page with a Shortcode section (also inside Columns) still loads everything. Settings > Advanced > "Fast landing pages" turns it off; the noksha_lean_page and noksha_lean_keep_scripts filters fine-tune it. The ad pixels' libraries (Meta, GA4, TikTok) now load once the page is ready, so the order form works sooner; their events wait in the queue meanwhile. Measured on Chrome's Fast 3G with a 4x slower CPU: first paint about 1 second sooner, 35 to 40 percent less to download, the order form ready 0.5 to 1.2 seconds sooner. tests/e2e/speed.js measures any page this way.
 * Ads count only real buyers, if you like: Settings > Tracking has "Count a sale for the ads (Purchase)": when the order is placed (as before), when it is confirmed (by call, the buyer's SMS link or payment), or when it is delivered. With the later two the browser fires no Purchase, and Noksha sends it to Meta through the Conversions API when the order gets there: once per order, timed at the order, never for fake or cancelled orders. This needs the Meta Pixel ID and the Conversions API token; TikTok and GA4 then get no Purchase. The order notes say when it was sent. Database version 17 (purchase_sent_at on orders; earlier orders count as sent).
 * Reviews after delivery: an "Ask for a review" SMS (Settings > SMS & OTP, off by default) goes once, 2 hours, 1 day or 3 days after an order is delivered, with a personal link ({review} also works in your own texts). The link opens a page with 1 to 5 stars, a few words, a name and an optional photo; one review per order, only after delivery. A store product's review is a WooCommerce product review from a verified buyer; a written product's is kept with the landing page. All wait for approval on the new Reviews screen, which can also show a review on the page (in its Reviews section, marked verified, with the photo). Page reviews now keep a photo. Database version 16 (delivered_at and review_asked_at on orders).

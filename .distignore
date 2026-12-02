@@ -29,3 +29,7 @@ README.md
 .cursor
 .vscode
 .idea
+.claude
+.vscode
+.idea
+test-results

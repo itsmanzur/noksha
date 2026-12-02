@@ -396,6 +396,12 @@ export function Settings({ t, locale }) {
           checked={settings.lean_pages !== false}
           onChange={(v) => patch({ lean_pages: v })}
         />
+        <Toggle
+          label={t('settings.removeData')}
+          help={t('settings.removeDataHelp')}
+          checked={Boolean(settings.remove_data)}
+          onChange={(v) => patch({ remove_data: v })}
+        />
         <div className="nk-screen-actions">
           <Button variant="secondary" onClick={() => { window.location.hash = '#/payments'; }}>{t('nav.payments')}</Button>
           <Button variant="secondary" onClick={() => { window.location.hash = '#/brand'; }}>{t('nav.brand')}</Button>
