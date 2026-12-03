@@ -116,6 +116,7 @@ final class Activator {
         flush_rewrite_rules(false);
         wp_clear_scheduled_hook(\Noksha\Leads\Reminders::HOOK);
         wp_clear_scheduled_hook(\Noksha\Reviews\Reviews::HOOK);
+        wp_clear_scheduled_hook(\Noksha\Support\CronWatch::HOOK);
     }
 
     public static function maybe_upgrade(): void {

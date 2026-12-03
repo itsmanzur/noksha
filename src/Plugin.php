@@ -41,5 +41,6 @@ final class Plugin {
         \Noksha\Front\TrackOrder::register();
         \Noksha\Leads\Reminders::register();
         \Noksha\Reviews\Reviews::register();
+        \Noksha\Support\CronWatch::register();
     }
 }

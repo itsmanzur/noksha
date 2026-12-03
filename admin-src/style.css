@@ -3033,6 +3033,13 @@ a.nk-btn-ghost {
 .nk-golive-banner span {
   flex: 1;
 }
+.nk-golive-banner.is-warn {
+  background: #fffbeb;
+  color: #92400e;
+}
+.nk-cron-steps li {
+  margin-bottom: 10px;
+}
 
 .nk-note-warn {
   margin: 12px 0 0;

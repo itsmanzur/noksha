@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from '@wordpress/element';
 import { CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
 import { api } from '../api';
-import { Button, Card, EmptyState, Skeleton } from '../ui';
+import { Button, Card, CopyField, EmptyState, Skeleton } from '../ui';
 
 const ICONS = { ok: CheckCircle2, warn: AlertTriangle, fail: XCircle };
 
@@ -92,9 +92,34 @@ export function GoLive({ t, go }) {
               })}
             </ul>
           </Card>
+          {data.cron?.state === 'late' && data.cron.jobs.length > 0 ? <CronHelp t={t} cron={data.cron} /> : null}
         </>
       ) : null}
     </div>
+  );
+}
+
+/** How to let the host run WordPress's tasks on time, shown when they are late. */
+function CronHelp({ t, cron }) {
+  return (
+    <Card title={t('cron.title')}>
+      <p>{t(cron.silent >= 30 ? 'cron.silent' : 'cron.gaps').replace('{minutes}', String(cron.silent >= 30 ? cron.silent : cron.worst))}</p>
+      <p className="nk-muted">{t('cron.why')}</p>
+      <ol className="nk-cron-steps">
+        <li>{t('cron.step1')}</li>
+        <li>
+          {t('cron.step2')}
+          <CopyField label={t('cron.command')} value={cron.command} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} />
+        </li>
+        {!cron.disabled ? (
+          <li>
+            {t('cron.step3')}
+            <CopyField label="wp-config.php" value={cron.define} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} />
+          </li>
+        ) : null}
+      </ol>
+      <p className="nk-muted">{t(cron.disabled ? 'cron.disabledHelp' : 'cron.after')}</p>
+    </Card>
   );
 }
 
@@ -104,15 +129,28 @@ export function GoLiveBanner({ t, go }) {
   useEffect(() => {
     api('go-live').then(setData).catch(() => {});
   }, []);
-  if (!data || (data.ready && !data.sandbox)) {
+  if (!data) {
     return null;
   }
   const fails = data.checks.filter((check) => check.state === 'fail').length;
+  const blocked = !data.ready || data.sandbox;
+  const late = data.cron?.state === 'late' && data.cron.jobs.length > 0;
   return (
-    <div className="nk-golive-banner" role="status">
-      <XCircle size={18} aria-hidden="true" />
-      <span>{t('golive.banner').replace('{fail}', String(fails))}</span>
-      <Button size="sm" onClick={() => go('go-live')}>{t('golive.open')}</Button>
-    </div>
+    <>
+      {blocked ? (
+        <div className="nk-golive-banner" role="status">
+          <XCircle size={18} aria-hidden="true" />
+          <span>{t('golive.banner').replace('{fail}', String(fails))}</span>
+          <Button size="sm" onClick={() => go('go-live')}>{t('golive.open')}</Button>
+        </div>
+      ) : null}
+      {late ? (
+        <div className="nk-golive-banner is-warn" role="status">
+          <AlertTriangle size={18} aria-hidden="true" />
+          <span>{t('cron.banner')}</span>
+          <Button size="sm" variant="secondary" onClick={() => go('go-live')}>{t('golive.fix')}</Button>
+        </div>
+      ) : null}
+    </>
   );
 }

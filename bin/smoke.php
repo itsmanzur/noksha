@@ -1926,6 +1926,47 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(in_array(rest_do_request(new WP_REST_Request('GET', '/noksha/v1/go-live'))->get_status(), [401, 403], true), 'only the shop can read the checklist');
     wp_set_current_user($gl_user);
 
+    // ---- Scheduled tasks running late ----
+    $cw = Noksha\Support\CronWatch::class;
+    $cw_before = get_option($cw::OPTION);
+    $cw::ensure_scheduled(); // the uninstall check above cleared it
+    check((bool) wp_next_scheduled($cw::HOOK), 'the heartbeat task is scheduled');
+    $cw_now = time();
+    $cw_set = static function (array $value) use ($cw): void {
+        update_option($cw::OPTION, $value, false);
+    };
+    $cw_set(['started' => $cw_now - 600, 'last' => $cw_now - 300, 'gaps' => []]);
+    check($cw::status($cw_now)['state'] === 'new', 'watched for ten minutes: too early to say');
+    $cw_set(['started' => $cw_now - DAY_IN_SECONDS, 'last' => $cw_now - 300, 'gaps' => []]);
+    check($cw::status($cw_now)['state'] === 'ok', 'regular beats: on time');
+    $cw_set(['started' => $cw_now - DAY_IN_SECONDS, 'last' => $cw_now - 2 * HOUR_IN_SECONDS, 'gaps' => []]);
+    $cw_s = $cw::status($cw_now);
+    check($cw_s['state'] === 'late' && $cw_s['silent'] === 120, 'two hours without a beat: late');
+    $cw_set(['started' => $cw_now - DAY_IN_SECONDS, 'last' => $cw_now - 3 * HOUR_IN_SECONDS, 'gaps' => []]);
+    $cw::beat($cw_now);
+    $cw_s = $cw::status($cw_now);
+    check($cw_s['state'] === 'late' && $cw_s['worst'] === 180 && $cw_s['silent'] === 0, 'running again, but a long wait in the last day is remembered');
+    check($cw::status($cw_now + 25 * HOUR_IN_SECONDS)['silent'] > 30, 'and the memory of the gap is only a day long');
+    $cw_set(['started' => $cw_now - 3 * DAY_IN_SECONDS, 'last' => $cw_now - 600, 'gaps' => [[$cw_now - 2 * DAY_IN_SECONDS, 7200]]]);
+    check($cw::status($cw_now)['state'] === 'ok', 'a gap older than a day no longer counts');
+    $cw_set(['started' => $cw_now, 'last' => 0, 'gaps' => []]);
+    $cw::beat($cw_now + 600);
+    check($cw::status($cw_now + 600)['silent'] === 0, 'the first beat is recorded');
+    check(str_contains($cw::status()['command'], 'wp-cron.php') && str_contains($cw::status()['define'], 'DISABLE_WP_CRON'), 'with the cron command and the config line to copy');
+    $cw_settings = ['sms' => ['enabled' => true, 'events' => ['abandoned' => ['enabled' => true]]]];
+    add_filter('option_noksha_settings', $cw_f = static function ($value) use (&$cw_settings) {
+        return array_replace_recursive($value, $cw_settings);
+    });
+    $cw_set(['started' => $cw_now - DAY_IN_SECONDS, 'last' => $cw_now - 2 * HOUR_IN_SECONDS, 'gaps' => []]);
+    $cw_report = array_column(Noksha\Admin\GoLive::report()['checks'], 'state', 'id');
+    check(($cw_report['cron'] ?? '') === 'warn', 'go live warns when a reminder SMS is on and tasks are late');
+    $cw_settings = ['sms' => ['enabled' => false], 'gateways' => ['manual_bkash' => ['auto_verify' => false], 'manual_nagad' => ['auto_verify' => false]]];
+    check(!isset(array_column(Noksha\Admin\GoLive::report()['checks'], 'state', 'id')['cron']), 'and says nothing when no task needs to be on time');
+    remove_filter('option_noksha_settings', $cw_f);
+    if ($cw_before !== false) {
+        update_option($cw::OPTION, $cw_before, false);
+    }
+
     // ---- Ad results ----
     $ar = Noksha\Analytics\AdResults::class;
     check($ar::source(['utm_source' => 'FB']) === 'facebook' && $ar::source(['utm_source' => 'instagram']) === 'facebook' && $ar::source(['fbclid' => 'x']) === 'facebook'

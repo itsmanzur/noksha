@@ -69,6 +69,21 @@ test.describe('editor: WooCommerce product', () => {
     expect(errors, 'no JavaScript errors in the editor').toEqual([]);
   });
 
+  test('go live: late scheduled tasks show a warning and how to fix them', async ({ page }, testInfo) => {
+    await page.route('**/noksha/v1/go-live*', async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.cron = { state: 'late', worst: 180, silent: 0, jobs: ['reminders'], disabled: false, command: '*/5 * * * * wget -q -O /dev/null "https://example.com/wp-cron.php"', define: "define('DISABLE_WP_CRON', true);" };
+      await route.fulfill({ response, json: data });
+    });
+    await page.goto(`${fixture.adminUrl}#/`);
+    await expect(page.getByText(/may be late/)).toBeVisible({ timeout: 20000 });
+    await page.goto(`${fixture.adminUrl}#/go-live`);
+    await expect(page.getByText('once waited 180 minutes')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('input[value*="wp-cron.php"]')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('cron-late.png'), fullPage: true });
+  });
+
   test('go live: the checklist, its fix buttons, and the top bar button', async ({ page }, testInfo) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));

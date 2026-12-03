@@ -16,7 +16,7 @@ final class GoLive {
      * admin app), and the facts the message shows. Fails stop real orders or
      * payments; warnings cost sales or tracking.
      *
-     * @return array{ready:bool, sandbox:bool, checks:list<array{id:string,state:string,fix:string,facts:array<string,mixed>}>}
+     * @return array{ready:bool, sandbox:bool, checks:list<array{id:string,state:string,fix:string,facts:array<string,mixed>}>, cron:array<string,mixed>}
      */
     public static function report(): array {
         $settings = Options::settings();
@@ -109,6 +109,12 @@ final class GoLive {
             $add('purchase_later', 'fail', 'settings/tracking');
         }
 
+        // Reminder SMS, review SMS and wallet checks need WordPress's tasks to run on time.
+        $cron = \Noksha\Support\CronWatch::status();
+        if ($cron['jobs'] !== []) {
+            $add('cron', $cron['state'] === 'late' ? 'warn' : 'ok', '', ['minutes' => $cron['worst']]);
+        }
+
         // A page to sell from.
         $published = (int) (wp_count_posts(PostType::TYPE)->publish ?? 0);
         $add('pages', $published > 0 ? 'ok' : 'fail', 'pages', ['count' => $published]);
@@ -120,6 +126,7 @@ final class GoLive {
             'ready' => !in_array('fail', $states, true),
             'sandbox' => !empty($settings['sandbox']),
             'checks' => $checks,
+            'cron' => $cron,
         ];
     }
 }
