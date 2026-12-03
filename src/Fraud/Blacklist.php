@@ -64,7 +64,7 @@ final class Blacklist {
         }
         if (\Noksha\Activator::has_table('blacklist')) {
             global $wpdb;
-            return (int) $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . self::table() . ' WHERE phone = %s LIMIT 1', $phone)) > 0;
+            return (int) $wpdb->get_var($wpdb->prepare('SELECT id FROM %i WHERE phone = %s LIMIT 1', self::table(), $phone)) > 0;
         }
         foreach (self::all() as $row) {
             if (($row['phone'] ?? '') === $phone) {

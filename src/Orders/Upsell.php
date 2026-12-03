@@ -152,7 +152,8 @@ final class Upsell {
     private static function claim(int $order_id, string $answer): bool {
         global $wpdb;
         return (int) $wpdb->query($wpdb->prepare(
-            'UPDATE ' . Repository::table() . " SET upsell = %s WHERE id = %d AND upsell = ''",
+            "UPDATE %i SET upsell = %s WHERE id = %d AND upsell = ''",
+            Repository::table(),
             $answer,
             $order_id
         )) === 1;
@@ -167,7 +168,8 @@ final class Upsell {
         global $wpdb;
         $since = wp_date('Y-m-d H:i:s', current_time('timestamp') - $days * DAY_IN_SECONDS);
         $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT upsell, COUNT(*) AS n FROM ' . Repository::table() . " WHERE page_id = %d AND created_at >= %s AND upsell <> '' GROUP BY upsell",
+            "SELECT upsell, COUNT(*) AS n FROM %i WHERE page_id = %d AND created_at >= %s AND upsell <> '' GROUP BY upsell",
+            Repository::table(),
             $page_id,
             $since
         ), ARRAY_A);

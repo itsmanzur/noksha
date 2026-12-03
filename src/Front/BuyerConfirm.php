@@ -159,7 +159,7 @@ final class BuyerConfirm {
         return '<!doctype html><html lang="' . ($lang === 'bn' ? 'bn' : 'en') . '"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
             . '<title>' . $store . '</title>'
-            . '<link rel="stylesheet" href="' . esc_url(NOKSHA_URL . 'assets/fonts.css') . '">'
+            . \Noksha\Pages\Renderer::asset_tags(['noksha-fonts'], [])
             . '<style>' . Tokens::css(Tokens::merge(null)) . self::STYLE . '</style></head>'
             . '<body><main><p class="store">' . $store . '</p>' . $body . '</main></body></html>';
     }

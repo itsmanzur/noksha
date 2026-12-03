@@ -410,8 +410,8 @@ final class WcProduct {
             'orderby' => 'date',
             'order' => 'DESC',
             'fields' => 'ids',
+            // get_posts() leaves other plugins' query filters out by default.
             'no_found_rows' => true,
-            'suppress_filters' => true,
         ];
         $term = trim($term);
         if ($term !== '') {

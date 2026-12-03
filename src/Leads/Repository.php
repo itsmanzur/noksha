@@ -17,7 +17,8 @@ final class Repository {
         global $wpdb;
         $now = current_time('mysql');
         $existing = $wpdb->get_var($wpdb->prepare(
-            'SELECT id FROM ' . self::table() . ' WHERE page_id = %d AND phone = %s AND converted = 0 ORDER BY id DESC LIMIT 1',
+            'SELECT id FROM %i WHERE page_id = %d AND phone = %s AND converted = 0 ORDER BY id DESC LIMIT 1',
+            self::table(),
             $page_id,
             $phone
         ));
@@ -44,7 +45,8 @@ final class Repository {
     public static function mark_converted(int $page_id, string $phone, int $order_id = 0): void {
         global $wpdb;
         $wpdb->query($wpdb->prepare(
-            'UPDATE ' . self::table() . ' SET converted = 1, order_id = %d, updated_at = %s WHERE page_id = %d AND phone = %s AND converted = 0',
+            'UPDATE %i SET converted = 1, order_id = %d, updated_at = %s WHERE page_id = %d AND phone = %s AND converted = 0',
+            self::table(),
             $order_id,
             current_time('mysql'),
             $page_id,
@@ -63,10 +65,11 @@ final class Repository {
         $page = max(1, (int) ($args['page'] ?? 1));
         $per_page = max(1, min(100, (int) ($args['per_page'] ?? 50)));
         $offset = ($page - 1) * $per_page;
-        $total = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . self::table() . ' WHERE converted = 0');
+        $total = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE converted = 0', self::table()));
         $rows = $wpdb->get_results(
             $wpdb->prepare(
-                'SELECT * FROM ' . self::table() . ' WHERE converted = 0 ORDER BY updated_at DESC LIMIT %d OFFSET %d',
+                'SELECT * FROM %i WHERE converted = 0 ORDER BY updated_at DESC LIMIT %d OFFSET %d',
+                self::table(),
                 $per_page,
                 $offset
             ),

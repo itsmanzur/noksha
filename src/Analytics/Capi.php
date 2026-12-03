@@ -49,7 +49,8 @@ final class Capi {
         // Marked first: one Purchase per order, whatever happens next.
         global $wpdb;
         $marked = $wpdb->query($wpdb->prepare(
-            'UPDATE ' . \Noksha\Orders\Repository::table() . ' SET purchase_sent_at = %s WHERE id = %d AND purchase_sent_at IS NULL',
+            'UPDATE %i SET purchase_sent_at = %s WHERE id = %d AND purchase_sent_at IS NULL',
+            \Noksha\Orders\Repository::table(),
             current_time('mysql'),
             (int) $order['id']
         ));

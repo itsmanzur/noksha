@@ -2,6 +2,7 @@
 Contributors: noksha
 Requires at least: 6.6
 Requires PHP: 8.1
+Tested up to: 7.1
 Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -149,6 +150,8 @@ Landing pages load only Noksha's own scripts. Add that plugin's shortcode with a
 == Changelog ==
 
 = Unreleased =
+* WordPress Plugin Check reports no errors. Database queries now pass table and column names through %i placeholders and are each one fixed SQL string (the order list filters switch parts on and off with empty values instead of building the SQL in pieces); the editor preview, the buyer's confirm page and the packing slip load Noksha's files through WordPress (wp_print_styles, wp_print_scripts). "Tested up to" is in the readme.
+* Fix: Ad results asked WooCommerce for a product's Cost of goods even when that feature is off, which wrote a notice to the debug log on every report.
 * Easier on laptops: Noksha's menu and top bar stay in view while a screen scrolls; under 1440 px wide the menu shows icons only (a dot marks waiting orders and leads; opening it is remembered for that screen size); a new full screen button in the top bar hides the WordPress menu on Noksha's screens; rows of 4 or 6 figures split evenly; order numbers and amounts no longer break across lines. On a 1366 px laptop the working area grows from 974 to 1142 px, or 1302 px in full screen.
 
 = 0.2.0 =

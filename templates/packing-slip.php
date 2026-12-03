@@ -156,7 +156,7 @@ $render_label = static function (array $order) use ($store_name, $money, $format
 <head>
   <meta charset="utf-8">
   <title><?php echo esc_html($orders[0]['number'] ?? __('Packing slip', 'noksha')); ?></title>
-  <link rel="stylesheet" href="<?php echo esc_url(NOKSHA_URL . 'assets/fonts.css'); ?>">
+  <?php echo \Noksha\Pages\Renderer::asset_tags(['noksha-fonts'], []); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- tags printed by WordPress for Noksha's own registered file. ?>
   <style>
     @page { margin: 10mm; }
     * { box-sizing: border-box; }

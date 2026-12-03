@@ -845,7 +845,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         }
     }
     $show_html = Renderer::article($show_payload, false);
-    check((bool) preg_match('/<section class="[^"]*nk-only-desktop[^"]*"/', $show_html), 'the page marks the section for larger screens only');
+    check((bool) preg_match('/<section [^>]*class="[^"]*nk-only-desktop[^"]*"/', $show_html), 'the page marks the section for larger screens only');
 
     // ---- Live words in text: {price}, {product} ... ----
     Pages::forget_cached($wc_page);

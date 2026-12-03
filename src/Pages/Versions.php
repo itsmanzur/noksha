@@ -178,7 +178,6 @@ final class Versions {
             'post_parent' => $page_id,
             'numberposts' => $limit,
             'orderby' => ['date' => 'DESC', 'ID' => 'DESC'],
-            'suppress_filters' => true,
             'no_found_rows' => true,
         ]);
     }

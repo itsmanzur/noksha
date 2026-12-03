@@ -219,14 +219,14 @@ final class Repository {
 
     public static function find(int $id): ?array {
         global $wpdb;
-        $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table() . ' WHERE id = %d', $id), ARRAY_A);
+        $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE id = %d', self::table(), $id), ARRAY_A);
         return is_array($row) ? $row : null;
     }
 
     public static function find_by_number(string $number): ?array {
         global $wpdb;
         $row = $wpdb->get_row(
-            $wpdb->prepare('SELECT * FROM ' . self::table() . ' WHERE order_number = %s', $number),
+            $wpdb->prepare('SELECT * FROM %i WHERE order_number = %s', self::table(), $number),
             ARRAY_A
         );
         return is_array($row) ? $row : null;
@@ -235,7 +235,7 @@ final class Repository {
     public static function items(int $order_id): array {
         global $wpdb;
         $rows = $wpdb->get_results(
-            $wpdb->prepare('SELECT name, qty, price, product_id, variation_id FROM ' . self::items_table() . ' WHERE order_id = %d', $order_id),
+            $wpdb->prepare('SELECT name, qty, price, product_id, variation_id FROM %i WHERE order_id = %d', self::items_table(), $order_id),
             ARRAY_A
         );
         return is_array($rows) ? $rows : [];
@@ -244,7 +244,7 @@ final class Repository {
     public static function payment(int $order_id): ?array {
         global $wpdb;
         $row = $wpdb->get_row(
-            $wpdb->prepare('SELECT * FROM ' . self::payments_table() . ' WHERE order_id = %d ORDER BY id DESC LIMIT 1', $order_id),
+            $wpdb->prepare('SELECT * FROM %i WHERE order_id = %d ORDER BY id DESC LIMIT 1', self::payments_table(), $order_id),
             ARRAY_A
         );
         return is_array($row) ? $row : null;
@@ -253,7 +253,8 @@ final class Repository {
     public static function phone_count(string $phone, string $since): int {
         global $wpdb;
         return (int) $wpdb->get_var($wpdb->prepare(
-            'SELECT COUNT(*) FROM ' . self::table() . ' WHERE phone = %s AND created_at >= %s AND status <> %s',
+            'SELECT COUNT(*) FROM %i WHERE phone = %s AND created_at >= %s AND status <> %s',
+            self::table(),
             $phone,
             $since,
             'cancelled'
@@ -270,8 +271,8 @@ final class Repository {
         global $wpdb;
         $since = wp_date('Y-m-d H:i:s', current_time('timestamp') - max(1, $days) * DAY_IN_SECONDS);
         $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT customer_name, district_name, created_at FROM ' . self::table()
-            . " WHERE page_id = %d AND created_at >= %s AND status NOT IN ('cancelled', 'fake', 'returned') ORDER BY created_at DESC LIMIT %d",
+            "SELECT customer_name, district_name, created_at FROM %i WHERE page_id = %d AND created_at >= %s AND status NOT IN ('cancelled', 'fake', 'returned') ORDER BY created_at DESC LIMIT %d",
+            self::table(),
             $page_id,
             $since,
             $limit
@@ -300,12 +301,19 @@ final class Repository {
     }
 
     /**
-     * Shared WHERE builder for list, export and tab counts.
+     * The values for the list, export and tab-count filter, in the order of this WHERE clause
+     * (each query writes it out in full, so the SQL stays one fixed string):
+     *
+     *   (%s = '' OR status = %s) AND (%s = '' OR payment_method = %s)
+     *   AND created_at >= %s AND created_at <= %s
+     *   AND (%s = '' OR customer_name LIKE %s OR phone LIKE %s OR order_number LIKE %s OR trx_id LIKE %s)
+     *
+     * An empty filter value turns its part off.
      *
      * @param array{search?:string,status?:string,from?:string,to?:string,payment_method?:string} $args
-     * @return array{0:string,1:array<int,string>} Clause and prepare() params.
+     * @return list<string>
      */
-    private static function build_where(array $args, bool $with_status = true): array {
+    private static function filter_values(array $args, bool $with_status = true): array {
         global $wpdb;
         $search = sanitize_text_field((string) ($args['search'] ?? ''));
         $status = sanitize_key((string) ($args['status'] ?? ''));
@@ -313,30 +321,11 @@ final class Repository {
         $from = sanitize_text_field((string) ($args['from'] ?? ''));
         $to = sanitize_text_field((string) ($args['to'] ?? ''));
 
-        $where = ['1=1'];
-        $params = [];
-        if ($with_status && $status !== '' && in_array($status, self::STATUSES, true)) {
-            $where[] = 'status = %s';
-            $params[] = $status;
-        }
-        if ($method !== '') {
-            $where[] = 'payment_method = %s';
-            $params[] = $method;
-        }
-        if ($from !== '' && preg_match('/^\d{4}-\d{2}-\d{2}/', $from)) {
-            $where[] = 'created_at >= %s';
-            $params[] = substr($from, 0, 10) . ' 00:00:00';
-        }
-        if ($to !== '' && preg_match('/^\d{4}-\d{2}-\d{2}/', $to)) {
-            $where[] = 'created_at <= %s';
-            $params[] = substr($to, 0, 10) . ' 23:59:59';
-        }
-        if ($search !== '') {
-            $like = '%' . $wpdb->esc_like($search) . '%';
-            $where[] = '(customer_name LIKE %s OR phone LIKE %s OR order_number LIKE %s OR trx_id LIKE %s)';
-            array_push($params, $like, $like, $like, $like);
-        }
-        return [implode(' AND ', $where), $params];
+        $status = $with_status && in_array($status, self::STATUSES, true) ? $status : '';
+        $from = preg_match('/^\d{4}-\d{2}-\d{2}/', $from) ? substr($from, 0, 10) . ' 00:00:00' : '1000-01-01 00:00:00';
+        $to = preg_match('/^\d{4}-\d{2}-\d{2}/', $to) ? substr($to, 0, 10) . ' 23:59:59' : '9999-12-31 23:59:59';
+        $like = '%' . $wpdb->esc_like($search) . '%';
+        return [$status, $status, $method, $method, $from, $to, $search, $like, $like, $like, $like];
     }
 
     /**
@@ -347,13 +336,22 @@ final class Repository {
         $page = max(1, (int) ($args['page'] ?? 1));
         $per_page = max(1, min(100, (int) ($args['per_page'] ?? 50)));
         $offset = ($page - 1) * $per_page;
-        [$clause, $params] = self::build_where($args);
-        $total_sql = 'SELECT COUNT(*) FROM ' . self::table() . ' WHERE ' . $clause;
-        $total = $params === []
-            ? (int) $wpdb->get_var($total_sql)
-            : (int) $wpdb->get_var($wpdb->prepare($total_sql, $params));
-        $sql = 'SELECT * FROM ' . self::table() . ' WHERE ' . $clause . ' ORDER BY id DESC LIMIT %d OFFSET %d';
-        $rows = $wpdb->get_results($wpdb->prepare($sql, array_merge($params, [$per_page, $offset])), ARRAY_A);
+        $filter = self::filter_values($args);
+        $total = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM %i WHERE (%s = '' OR status = %s) AND (%s = '' OR payment_method = %s)
+                AND created_at >= %s AND created_at <= %s
+                AND (%s = '' OR customer_name LIKE %s OR phone LIKE %s OR order_number LIKE %s OR trx_id LIKE %s)",
+            self::table(),
+            ...$filter
+        ));
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT * FROM %i WHERE (%s = '' OR status = %s) AND (%s = '' OR payment_method = %s)
+                AND created_at >= %s AND created_at <= %s
+                AND (%s = '' OR customer_name LIKE %s OR phone LIKE %s OR order_number LIKE %s OR trx_id LIKE %s)
+             ORDER BY id DESC LIMIT %d OFFSET %d",
+            self::table(),
+            ...[...$filter, $per_page, $offset]
+        ), ARRAY_A);
         return [
             'orders' => array_map([self::class, 'summary'], is_array($rows) ? $rows : []),
             'total' => $total,
@@ -448,14 +446,15 @@ final class Repository {
             return false;
         }
         global $wpdb;
-        $sql = 'SELECT id FROM ' . self::table() . ' WHERE trx_id = %s AND status <> %s';
-        $args = [$trx_id, 'cancelled'];
-        if ($except_id > 0) {
-            $sql .= ' AND id <> %d';
-            $args[] = $except_id;
-        }
-        $sql .= ' LIMIT 1';
-        return (int) $wpdb->get_var($wpdb->prepare($sql, $args)) > 0;
+        // An $except_id of 0 leaves no order out.
+        return (int) $wpdb->get_var($wpdb->prepare(
+            'SELECT id FROM %i WHERE trx_id = %s AND status <> %s AND (%d = 0 OR id <> %d) LIMIT 1',
+            self::table(),
+            $trx_id,
+            'cancelled',
+            $except_id,
+            $except_id
+        )) > 0;
     }
 
     public static function bulk_status(array $ids, string $status): int {
@@ -488,13 +487,19 @@ final class Repository {
         global $wpdb;
         $limit = max(1, min(5000, (int) ($args['limit'] ?? 5000)));
         $chunk = 500;
-        [$clause, $params] = self::build_where($args);
+        $filter = self::filter_values($args);
         $out = [];
         $offset = 0;
         while ($offset < $limit) {
             $take = min($chunk, $limit - $offset);
-            $sql = 'SELECT * FROM ' . self::table() . ' WHERE ' . $clause . ' ORDER BY id DESC LIMIT %d OFFSET %d';
-            $rows = $wpdb->get_results($wpdb->prepare($sql, array_merge($params, [$take, $offset])), ARRAY_A);
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT * FROM %i WHERE (%s = '' OR status = %s) AND (%s = '' OR payment_method = %s)
+                    AND created_at >= %s AND created_at <= %s
+                    AND (%s = '' OR customer_name LIKE %s OR phone LIKE %s OR order_number LIKE %s OR trx_id LIKE %s)
+                 ORDER BY id DESC LIMIT %d OFFSET %d",
+                self::table(),
+                ...[...$filter, $take, $offset]
+            ), ARRAY_A);
             if (!is_array($rows) || $rows === []) {
                 break;
             }
@@ -517,11 +522,14 @@ final class Repository {
      */
     public static function counts(array $args = []): array {
         global $wpdb;
-        [$clause, $params] = self::build_where($args, false);
-        $sql = 'SELECT status, COUNT(*) AS total FROM ' . self::table() . ' WHERE ' . $clause . ' GROUP BY status';
-        $rows = $params === []
-            ? $wpdb->get_results($sql, ARRAY_A)
-            : $wpdb->get_results($wpdb->prepare($sql, $params), ARRAY_A);
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT status, COUNT(*) AS total FROM %i WHERE (%s = '' OR status = %s) AND (%s = '' OR payment_method = %s)
+                AND created_at >= %s AND created_at <= %s
+                AND (%s = '' OR customer_name LIKE %s OR phone LIKE %s OR order_number LIKE %s OR trx_id LIKE %s)
+             GROUP BY status",
+            self::table(),
+            ...self::filter_values($args, false)
+        ), ARRAY_A);
 
         $out = [
             'all' => 0,

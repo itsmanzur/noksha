@@ -59,7 +59,8 @@ final class Tracker {
             return;
         }
         $have = $wpdb->get_col($wpdb->prepare(
-            'SELECT event_name FROM ' . self::table() . ' WHERE page_id = %d AND session_id = %s AND event_name LIKE %s',
+            'SELECT event_name FROM %i WHERE page_id = %d AND session_id = %s AND event_name LIKE %s',
+            self::table(),
             $page_id,
             $session,
             'r:%'
@@ -88,12 +89,14 @@ final class Tracker {
         $start = wp_date('Y-m-d 00:00:00', current_time('timestamp') - ($days - 1) * DAY_IN_SECONDS);
         $table = self::table();
         $visits = (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(DISTINCT session_id) FROM {$table} WHERE page_id = %d AND event_name = 'page_view' AND created_at >= %s AND session_id <> ''",
+            "SELECT COUNT(DISTINCT session_id) FROM %i WHERE page_id = %d AND event_name = 'page_view' AND created_at >= %s AND session_id <> ''",
+            $table,
             $page_id,
             $start
         ));
         $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT event_name, COUNT(DISTINCT session_id) sessions FROM {$table} WHERE page_id = %d AND event_name LIKE %s AND created_at >= %s GROUP BY event_name",
+            'SELECT event_name, COUNT(DISTINCT session_id) sessions FROM %i WHERE page_id = %d AND event_name LIKE %s AND created_at >= %s GROUP BY event_name',
+            $table,
             $page_id,
             'r:%',
             $start
@@ -116,7 +119,8 @@ final class Tracker {
             return;
         }
         $found = $wpdb->get_var($wpdb->prepare(
-            'SELECT id FROM ' . self::table() . ' WHERE page_id = %d AND event_name = %s AND session_id = %s LIMIT 1',
+            'SELECT id FROM %i WHERE page_id = %d AND event_name = %s AND session_id = %s LIMIT 1',
+            self::table(),
             $page_id,
             $event,
             $session
@@ -133,7 +137,7 @@ final class Tracker {
             return $has;
         }
         global $wpdb;
-        $has = (bool) $wpdb->get_var("SHOW COLUMNS FROM " . self::table() . " LIKE 'variant'");
+        $has = (bool) $wpdb->get_var($wpdb->prepare('SHOW COLUMNS FROM %i LIKE %s', self::table(), 'variant'));
         return $has;
     }
 
@@ -186,12 +190,13 @@ final class Tracker {
 
     private static function funnel_before(string $start, string $end): array {
         global $wpdb;
-        $statuses = self::status_sql();
         $row = $wpdb->get_row($wpdb->prepare(
-            'SELECT COUNT(*) orders, COALESCE(SUM(total),0) revenue, SUM(CASE WHEN payment_method = %s THEN 1 ELSE 0 END) cod FROM ' . Orders::table() . " WHERE created_at >= %s AND created_at < %s AND status IN ($statuses)",
+            'SELECT COUNT(*) orders, COALESCE(SUM(total),0) revenue, SUM(CASE WHEN payment_method = %s THEN 1 ELSE 0 END) cod FROM %i WHERE created_at >= %s AND created_at < %s AND status IN (%s,%s,%s,%s,%s,%s,%s)',
             'cod',
+            Orders::table(),
             $start,
-            $end
+            $end,
+            ...Orders::COUNTABLE
         ), ARRAY_A);
         $orders = (int) ($row['orders'] ?? 0);
         $visits = self::stage_sessions_between('page_view', $start, $end);
@@ -209,43 +214,45 @@ final class Tracker {
 
     private static function stage_sessions_between(string $event, string $start, string $end): int {
         global $wpdb;
-        $statuses = self::status_sql();
-        $sql = 'SELECT session_id FROM ' . self::table() . ' WHERE event_name = %s AND created_at >= %s AND created_at < %s AND session_id <> %s'
-            . ' UNION SELECT session_id FROM ' . Orders::table() . " WHERE created_at >= %s AND created_at < %s AND session_id <> %s AND status IN ($statuses)";
         return (int) $wpdb->get_var($wpdb->prepare(
-            $sql,
+            'SELECT COUNT(*) FROM (SELECT session_id FROM %i WHERE event_name = %s AND created_at >= %s AND created_at < %s AND session_id <> %s'
+            . ' UNION SELECT session_id FROM %i WHERE created_at >= %s AND created_at < %s AND session_id <> %s AND status IN (%s,%s,%s,%s,%s,%s,%s)) AS sessions',
+            self::table(),
             $event,
             $start,
             $end,
             '',
+            Orders::table(),
             $start,
             $end,
-            ''
+            '',
+            ...Orders::COUNTABLE
         ));
     }
 
     private static function buyer_sessions_between(string $start, string $end): int {
         global $wpdb;
-        $statuses = self::status_sql();
         return (int) $wpdb->get_var($wpdb->prepare(
-            'SELECT COUNT(DISTINCT session_id) FROM ' . Orders::table() . " WHERE created_at >= %s AND created_at < %s AND session_id <> %s AND status IN ($statuses)",
+            'SELECT COUNT(DISTINCT session_id) FROM %i WHERE created_at >= %s AND created_at < %s AND session_id <> %s AND status IN (%s,%s,%s,%s,%s,%s,%s)',
+            Orders::table(),
             $start,
             $end,
-            ''
+            '',
+            ...Orders::COUNTABLE
         ));
     }
 
     private static function cod_open_balance(): array {
         global $wpdb;
-        $row = $wpdb->get_row(
+        $row = $wpdb->get_row($wpdb->prepare(
             "SELECT COUNT(*) open_count,
                 COALESCE(SUM(COALESCE(NULLIF(collect_amount, 0), total)), 0) unsettled
-             FROM " . Orders::table() . "
+             FROM %i
              WHERE payment_method = 'cod'
                AND IFNULL(cod_settled, 0) = 0
                AND status IN ('confirmed','paid','shipped','delivered')",
-            ARRAY_A
-        );
+            Orders::table()
+        ), ARRAY_A);
         return [
             'unsettled' => (float) ($row['unsettled'] ?? 0),
             'open' => (int) ($row['open_count'] ?? 0),
@@ -258,19 +265,22 @@ final class Tracker {
         if (!in_array($column, $allowed, true)) {
             return [];
         }
-        $table = Orders::table();
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT
-                CASE WHEN {$column} = '' OR {$column} IS NULL THEN '—' ELSE {$column} END AS label,
+                CASE WHEN %i = '' OR %i IS NULL THEN '—' ELSE %i END AS label,
                 COUNT(*) placed,
                 SUM(CASE WHEN status IN ('confirmed','paid','shipped','delivered') THEN 1 ELSE 0 END) confirmed,
                 SUM(CASE WHEN status IN ('shipped','delivered','returned') THEN 1 ELSE 0 END) shipped,
                 SUM(CASE WHEN status = 'returned' THEN 1 ELSE 0 END) returned
-             FROM {$table}
+             FROM %i
              WHERE created_at >= %s AND status <> 'cancelled'
              GROUP BY label
              ORDER BY placed DESC
              LIMIT 12",
+            $column,
+            $column,
+            $column,
+            Orders::table(),
             $start
         ), ARRAY_A);
         $out = [];
@@ -293,18 +303,18 @@ final class Tracker {
 
     private static function ops_by_page(string $start): array {
         global $wpdb;
-        $table = Orders::table();
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT page_id,
                 COUNT(*) placed,
                 SUM(CASE WHEN status IN ('confirmed','paid','shipped','delivered') THEN 1 ELSE 0 END) confirmed,
                 SUM(CASE WHEN status IN ('shipped','delivered','returned') THEN 1 ELSE 0 END) shipped,
                 SUM(CASE WHEN status = 'returned' THEN 1 ELSE 0 END) returned
-             FROM {$table}
+             FROM %i
              WHERE created_at >= %s AND status <> 'cancelled'
              GROUP BY page_id
              ORDER BY placed DESC
              LIMIT 12",
+            Orders::table(),
             $start
         ), ARRAY_A);
         $out = [];
@@ -335,11 +345,13 @@ final class Tracker {
         global $wpdb;
         $out = ['a' => ['visits' => 0, 'orders' => 0], 'b' => ['visits' => 0, 'orders' => 0]];
         $visits = $wpdb->get_results($wpdb->prepare(
-            "SELECT variant, COUNT(DISTINCT session_id) visits FROM " . self::table() . " WHERE event_name = 'page_view' AND created_at >= %s AND variant IN ('a','b') GROUP BY variant",
+            "SELECT variant, COUNT(DISTINCT session_id) visits FROM %i WHERE event_name = 'page_view' AND created_at >= %s AND variant IN ('a','b') GROUP BY variant",
+            self::table(),
             $start
         ), ARRAY_A);
         $orders = $wpdb->get_results($wpdb->prepare(
-            "SELECT variant, COUNT(*) orders FROM " . Orders::table() . " WHERE created_at >= %s AND status <> 'cancelled' AND variant IN ('a','b') GROUP BY variant",
+            "SELECT variant, COUNT(*) orders FROM %i WHERE created_at >= %s AND status <> 'cancelled' AND variant IN ('a','b') GROUP BY variant",
+            Orders::table(),
             $start
         ), ARRAY_A);
         foreach ((array) $visits as $row) {
@@ -358,8 +370,9 @@ final class Tracker {
                 COALESCE(SUM(COALESCE(NULLIF(collect_amount, 0), total)),0) expected,
                 COALESCE(SUM(CASE WHEN IFNULL(cod_settled, 0) = 1 THEN COALESCE(cod_received, NULLIF(collect_amount, 0), total) ELSE 0 END),0) received,
                 COALESCE(SUM(CASE WHEN IFNULL(cod_settled, 0) = 0 THEN COALESCE(NULLIF(collect_amount, 0), total) ELSE 0 END),0) unsettled
-             FROM " . Orders::table() . "
+             FROM %i
              WHERE payment_method = 'cod' AND created_at >= %s AND status IN ('shipped','delivered','paid','confirmed')",
+            Orders::table(),
             $start
         ), ARRAY_A);
         return [
@@ -380,20 +393,25 @@ final class Tracker {
         if ($ids === []) {
             return $empty;
         }
-        $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+        // One query per kind for the whole list, one %d placeholder per page id.
         $visits = $wpdb->get_results($wpdb->prepare(
-            'SELECT page_id, COUNT(*) visits FROM ('
-            . 'SELECT page_id, session_id FROM ' . self::table() . " WHERE event_name = 'page_view' AND session_id <> '' AND page_id IN ($placeholders) "
-            . 'UNION SELECT page_id, session_id FROM ' . Orders::table() . " WHERE status <> 'cancelled' AND session_id <> '' AND page_id IN ($placeholders)"
-            . ') AS sessions GROUP BY page_id',
-            ...array_merge($ids, $ids)
+            "SELECT page_id, COUNT(*) visits FROM (
+                SELECT page_id, session_id FROM %i WHERE event_name = 'page_view' AND session_id <> '' AND page_id IN (" . implode(',', array_fill(0, count($ids), '%d')) . ")
+                UNION SELECT page_id, session_id FROM %i WHERE status <> 'cancelled' AND session_id <> '' AND page_id IN (" . implode(',', array_fill(0, count($ids), '%d')) . ')
+             ) AS sessions GROUP BY page_id',
+            self::table(),
+            ...$ids,
+            ...[Orders::table()],
+            ...$ids
         ), ARRAY_A);
         $orders = $wpdb->get_results($wpdb->prepare(
-            'SELECT page_id, COUNT(*) orders FROM ' . Orders::table() . " WHERE status <> 'cancelled' AND page_id IN ($placeholders) GROUP BY page_id",
+            "SELECT page_id, COUNT(*) orders FROM %i WHERE status <> 'cancelled' AND page_id IN (" . implode(',', array_fill(0, count($ids), '%d')) . ') GROUP BY page_id',
+            Orders::table(),
             ...$ids
         ), ARRAY_A);
         $buyers = $wpdb->get_results($wpdb->prepare(
-            'SELECT page_id, COUNT(DISTINCT session_id) buyers FROM ' . Orders::table() . " WHERE status <> 'cancelled' AND session_id <> '' AND page_id IN ($placeholders) GROUP BY page_id",
+            "SELECT page_id, COUNT(DISTINCT session_id) buyers FROM %i WHERE status <> 'cancelled' AND session_id <> '' AND page_id IN (" . implode(',', array_fill(0, count($ids), '%d')) . ') GROUP BY page_id',
+            Orders::table(),
             ...$ids
         ), ARRAY_A);
         foreach ((array) $visits as $row) {
@@ -410,11 +428,12 @@ final class Tracker {
 
     private static function totals(string $start): array {
         global $wpdb;
-        $statuses = self::status_sql();
         $row = $wpdb->get_row($wpdb->prepare(
-            'SELECT COUNT(*) orders, COALESCE(SUM(total),0) revenue, SUM(CASE WHEN payment_method = %s THEN 1 ELSE 0 END) cod FROM ' . Orders::table() . " WHERE created_at >= %s AND status IN ($statuses)",
+            'SELECT COUNT(*) orders, COALESCE(SUM(total),0) revenue, SUM(CASE WHEN payment_method = %s THEN 1 ELSE 0 END) cod FROM %i WHERE created_at >= %s AND status IN (%s,%s,%s,%s,%s,%s,%s)',
             'cod',
-            $start
+            Orders::table(),
+            $start,
+            ...Orders::COUNTABLE
         ), ARRAY_A);
         $orders = (int) ($row['orders'] ?? 0);
         $visits = self::stage_sessions('page_view', $start);
@@ -430,11 +449,12 @@ final class Tracker {
 
     private static function funnel(string $start): array {
         global $wpdb;
-        $statuses = self::status_sql();
         $row = $wpdb->get_row($wpdb->prepare(
-            'SELECT COUNT(*) orders, COALESCE(SUM(total),0) revenue, SUM(CASE WHEN payment_method = %s THEN 1 ELSE 0 END) cod FROM ' . Orders::table() . " WHERE created_at >= %s AND status IN ($statuses)",
+            'SELECT COUNT(*) orders, COALESCE(SUM(total),0) revenue, SUM(CASE WHEN payment_method = %s THEN 1 ELSE 0 END) cod FROM %i WHERE created_at >= %s AND status IN (%s,%s,%s,%s,%s,%s,%s)',
             'cod',
-            $start
+            Orders::table(),
+            $start,
+            ...Orders::COUNTABLE
         ), ARRAY_A);
         $orders = (int) ($row['orders'] ?? 0);
         $cod = (int) ($row['cod'] ?? 0);
@@ -461,10 +481,11 @@ final class Tracker {
 
     private static function series(string $start, int $days): array {
         global $wpdb;
-        $statuses = self::status_sql();
         $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT DATE(created_at) day, COUNT(*) orders, COALESCE(SUM(total),0) revenue FROM ' . Orders::table() . " WHERE created_at >= %s AND status IN ($statuses) GROUP BY DATE(created_at)",
-            $start
+            'SELECT DATE(created_at) day, COUNT(*) orders, COALESCE(SUM(total),0) revenue FROM %i WHERE created_at >= %s AND status IN (%s,%s,%s,%s,%s,%s,%s) GROUP BY DATE(created_at)',
+            Orders::table(),
+            $start,
+            ...Orders::COUNTABLE
         ), ARRAY_A);
         $map = [];
         foreach ((array) $rows as $row) {
@@ -488,10 +509,11 @@ final class Tracker {
 
     private static function top_pages(string $start): array {
         global $wpdb;
-        $statuses = self::status_sql();
         $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT page_id, COUNT(*) orders, COALESCE(SUM(total),0) revenue FROM ' . Orders::table() . " WHERE created_at >= %s AND status IN ($statuses) GROUP BY page_id ORDER BY revenue DESC LIMIT 5",
-            $start
+            'SELECT page_id, COUNT(*) orders, COALESCE(SUM(total),0) revenue FROM %i WHERE created_at >= %s AND status IN (%s,%s,%s,%s,%s,%s,%s) GROUP BY page_id ORDER BY revenue DESC LIMIT 5',
+            Orders::table(),
+            $start,
+            ...Orders::COUNTABLE
         ), ARRAY_A);
         $pages = [];
         foreach ((array) $rows as $row) {
@@ -510,33 +532,36 @@ final class Tracker {
 
     private static function stage_sessions(string $event, string $start, int $page_id = 0): int {
         global $wpdb;
-        $statuses = self::status_sql();
-        $sql = 'SELECT session_id FROM ' . self::table() . ' WHERE event_name = %s AND created_at >= %s AND session_id <> %s';
-        $args = [$event, $start, ''];
-        if ($page_id > 0) {
-            $sql .= ' AND page_id = %d';
-            $args[] = $page_id;
-        }
-        $sql .= ' UNION SELECT session_id FROM ' . Orders::table() . " WHERE created_at >= %s AND session_id <> %s AND status IN ($statuses)";
-        $args[] = $start;
-        $args[] = '';
-        if ($page_id > 0) {
-            $sql .= ' AND page_id = %d';
-            $args[] = $page_id;
-        }
-        return (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM (' . $sql . ') AS sessions', $args));
+        // A page id of 0 means every page.
+        return (int) $wpdb->get_var($wpdb->prepare(
+            'SELECT COUNT(*) FROM (SELECT session_id FROM %i WHERE event_name = %s AND created_at >= %s AND session_id <> %s AND (%d = 0 OR page_id = %d)'
+            . ' UNION SELECT session_id FROM %i WHERE created_at >= %s AND session_id <> %s AND (%d = 0 OR page_id = %d) AND status IN (%s,%s,%s,%s,%s,%s,%s)) AS sessions',
+            self::table(),
+            $event,
+            $start,
+            '',
+            $page_id,
+            $page_id,
+            Orders::table(),
+            $start,
+            '',
+            $page_id,
+            $page_id,
+            ...Orders::COUNTABLE
+        ));
     }
 
     private static function buyer_sessions(string $start, int $page_id = 0): int {
         global $wpdb;
-        $statuses = self::status_sql();
-        $sql = 'SELECT COUNT(DISTINCT session_id) FROM ' . Orders::table() . " WHERE created_at >= %s AND session_id <> %s AND status IN ($statuses)";
-        $args = [$start, ''];
-        if ($page_id > 0) {
-            $sql .= ' AND page_id = %d';
-            $args[] = $page_id;
-        }
-        return (int) $wpdb->get_var($wpdb->prepare($sql, $args));
+        return (int) $wpdb->get_var($wpdb->prepare(
+            'SELECT COUNT(DISTINCT session_id) FROM %i WHERE created_at >= %s AND session_id <> %s AND (%d = 0 OR page_id = %d) AND status IN (%s,%s,%s,%s,%s,%s,%s)',
+            Orders::table(),
+            $start,
+            '',
+            $page_id,
+            $page_id,
+            ...Orders::COUNTABLE
+        ));
     }
 
     /**
@@ -548,16 +573,17 @@ final class Tracker {
      */
     public static function by_product(string $start, int $limit = 20): array {
         global $wpdb;
-        $items = Orders::items_table();
-        $orders = Orders::table();
-        $statuses = self::status_sql();
         $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT i.order_id, i.name, i.qty, i.price, i.product_id, i.variation_id, o.page_id,
-                ((SELECT COALESCE(SUM(earlier.qty), 0) FROM {$items} earlier WHERE earlier.order_id = i.order_id AND earlier.id < i.id) < o.qty) AS is_main
-             FROM {$items} i
-             INNER JOIN {$orders} o ON o.id = i.order_id
-             WHERE o.created_at >= %s AND o.status IN ($statuses)",
-            $start
+            'SELECT i.order_id, i.name, i.qty, i.price, i.product_id, i.variation_id, o.page_id,
+                ((SELECT COALESCE(SUM(earlier.qty), 0) FROM %i earlier WHERE earlier.order_id = i.order_id AND earlier.id < i.id) < o.qty) AS is_main
+             FROM %i i
+             INNER JOIN %i o ON o.id = i.order_id
+             WHERE o.created_at >= %s AND o.status IN (%s,%s,%s,%s,%s,%s,%s)',
+            Orders::items_table(),
+            Orders::items_table(),
+            Orders::table(),
+            $start,
+            ...Orders::COUNTABLE
         ), ARRAY_A);
 
         $products = [];

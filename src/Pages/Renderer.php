@@ -72,10 +72,35 @@ final class Renderer {
         return $payload;
     }
 
+    /**
+     * Noksha's own style and script files, registered with WordPress, and the tags
+     * WordPress prints for them: for the pages Noksha writes whole (the editor's
+     * preview, the buyer's confirm page, the packing slip), which have no wp_head().
+     *
+     * @param string[] $styles  Handles: noksha-fonts, noksha-landing.
+     * @param string[] $scripts Handles: noksha-landing.
+     */
+    public static function asset_tags(array $styles, array $scripts): string {
+        if (!wp_style_is('noksha-fonts', 'registered')) {
+            wp_register_style('noksha-fonts', NOKSHA_URL . 'assets/fonts.css', [], NOKSHA_VERSION);
+        }
+        if (!wp_style_is('noksha-landing', 'registered')) {
+            wp_register_style('noksha-landing', NOKSHA_URL . 'assets/landing.css', ['noksha-fonts'], NOKSHA_VERSION);
+        }
+        if (!wp_script_is('noksha-landing', 'registered')) {
+            wp_register_script('noksha-landing', NOKSHA_URL . 'assets/landing.js', [], NOKSHA_VERSION, ['strategy' => 'defer']);
+        }
+        ob_start();
+        if ($styles !== []) {
+            wp_print_styles($styles);
+        }
+        if ($scripts !== []) {
+            wp_print_scripts($scripts);
+        }
+        return (string) ob_get_clean();
+    }
+
     public static function document(array $payload, bool $preview): string {
-        $css = esc_url(NOKSHA_URL . 'assets/landing.css');
-        $js = esc_url(NOKSHA_URL . 'assets/landing.js');
-        $fonts = esc_url(NOKSHA_URL . 'assets/fonts.css');
         $tokens = Tokens::merge(is_array($payload['tokens'] ?? null) ? $payload['tokens'] : null);
         $style = Tokens::css($tokens);
         $config = wp_json_encode(self::script_config($payload, $preview));
@@ -87,14 +112,13 @@ final class Renderer {
         return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<title>' . $title . '</title>'
             . $seo['html']
-            . '<link rel="stylesheet" href="' . $fonts . '">'
-            . '<link rel="stylesheet" href="' . $css . '">'
+            . self::asset_tags(['noksha-landing'], [])
             . '<style>' . $style . '</style>'
             . ($code['css'] !== '' ? '<style id="noksha-custom-css">' . $code['css'] . '</style>' : '')
             . '</head><body class="noksha-landing-body">'
             . $article
             . '<script>window.nokshaFront = ' . $config . ';</script>'
-            . '<script src="' . $js . '" defer></script>'
+            . self::asset_tags([], ['noksha-landing'])
             // The seller's scripts run on the real page, not inside the editor.
             . ($preview ? '' : self::script_tags($code['js']))
             . '</body></html>';

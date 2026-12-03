@@ -492,7 +492,7 @@ final class Activator {
             }
         }
         if ($missing !== []) {
-            throw new \RuntimeException('Noksha could not create ' . implode(', ', $missing) . '.');
+            throw new \RuntimeException(esc_html('Noksha could not create ' . implode(', ', $missing) . '.'));
         }
     }
 }

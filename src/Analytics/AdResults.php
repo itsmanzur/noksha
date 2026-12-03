@@ -329,7 +329,8 @@ final class AdResults {
     /** WooCommerce's Cost of goods for a product, when the shop uses it. */
     private static function store_cost(array $line): ?float {
         $id = (int) ($line['variation_id'] ?? 0) ?: (int) ($line['product_id'] ?? 0);
-        if ($id <= 0 || !function_exists('wc_get_product')) {
+        // Only when the shop turned on WooCommerce's Cost of goods: asking otherwise logs a notice.
+        if ($id <= 0 || !function_exists('wc_get_product') || get_option('woocommerce_feature_cost_of_goods_sold_enabled') !== 'yes') {
             return null;
         }
         $product = wc_get_product($id);
