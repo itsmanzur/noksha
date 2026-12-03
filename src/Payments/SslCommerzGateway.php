@@ -19,6 +19,7 @@ final class SslCommerzGateway implements Gateway {
     public function start(array $order, array $input): array {
         $secrets = Options::secrets();
         if ($secrets['sslcommerz_store_id'] === '' || $secrets['sslcommerz_store_passwd'] === '') {
+            self::log_failure($order, 'not_configured');
             return ['error' => 'sslcommerz_not_configured'];
         }
         $settings = Options::settings();
@@ -56,12 +57,14 @@ final class SslCommerzGateway implements Gateway {
             'body' => $body,
         ]);
         if (is_wp_error($response)) {
+            self::log_failure($order, 'unreachable', $response->get_error_message());
             return ['error' => 'sslcommerz_failed'];
         }
         $decoded = json_decode((string) wp_remote_retrieve_body($response), true);
         $url = is_array($decoded) ? (string) ($decoded['GatewayPageURL'] ?? '') : '';
         $status = is_array($decoded) ? strtoupper((string) ($decoded['status'] ?? '')) : '';
         if ($status !== 'SUCCESS' || $url === '' || !wp_http_validate_url($url)) {
+            self::log_failure($order, 'refused', is_array($decoded) ? (string) ($decoded['failedreason'] ?? $status) : '');
             return ['error' => 'sslcommerz_failed'];
         }
         return [
@@ -89,6 +92,10 @@ final class SslCommerzGateway implements Gateway {
         }
         $val_id = sanitize_text_field((string) $request->get_param('val_id'));
         if ($result === 'fail' || $val_id === '' || !$this->verify($val_id, $order)) {
+            // A declined card is the buyer's matter; a "success" that does not check out is the shop's.
+            if ($result === 'success' && $order['status'] !== 'paid') {
+                self::log_failure($order, 'not_validated');
+            }
             Repository::update_payment((int) $order['id'], ['status' => 'failed']);
             return add_query_arg('nk_payment', 'failed', $page);
         }
@@ -109,6 +116,7 @@ final class SslCommerzGateway implements Gateway {
             return 200;
         }
         if (!$this->verify($val_id, $order)) {
+            self::log_failure($order, 'not_validated');
             return 400;
         }
         $this->mark_paid($order, $val_id);
@@ -168,9 +176,11 @@ final class SslCommerzGateway implements Gateway {
                 $val_id,
                 (string) $order['status']
             ));
+            self::log_failure($order, 'closed_order', $val_id);
             do_action('noksha_payment_on_closed_order', $id, $val_id, (string) $order['status']);
             return;
         }
+        \Noksha\Support\Failures::resolve('sslcommerz', $id);
         Repository::update($id, [
             'status' => 'paid',
             'trx_id' => $val_id,
@@ -185,6 +195,14 @@ final class SslCommerzGateway implements Gateway {
             $page = \Noksha\Pages\Repository::document((int) $fresh['page_id']);
             \Noksha\Analytics\Capi::maybe_purchase($fresh, $page['offer'] ?? []);
         }
+    }
+
+    private static function log_failure(array $order, string $code, string $detail = ''): void {
+        \Noksha\Support\Failures::add('sslcommerz', $code, [
+            'order_id' => (int) ($order['id'] ?? 0),
+            'order' => (string) ($order['order_number'] ?? ''),
+            'detail' => $detail,
+        ]);
     }
 
     private function order_from_request(\WP_REST_Request $request): ?array {

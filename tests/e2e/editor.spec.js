@@ -89,7 +89,7 @@ test.describe('editor: WooCommerce product', () => {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${fixture.adminUrl}#/`);
     // Home says what is missing, and the Sandbox button opens the checklist too.
-    await expect(page.locator('.nk-golive-banner')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('.nk-golive-banner', { hasText: 'real orders' })).toBeVisible({ timeout: 20000 });
     await page.locator('.nk-mode-pill').click();
     await expect(page.getByRole('heading', { name: 'Go live' })).toBeVisible();
     await expect(page.locator('.nk-golive-summary')).toBeVisible();
@@ -102,6 +102,39 @@ test.describe('editor: WooCommerce product', () => {
     // A settings tab opens straight from a link.
     await page.goto(`${fixture.adminUrl}#/settings/sms`);
     await expect(page.locator('.nk-settings-nav button.is-active')).toHaveText('SMS & OTP', { timeout: 20000 });
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
+  test('failure log: entries, the SMS balance, opening the order, dismissing', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const now = Math.floor(Date.now() / 1000);
+    const rows = [
+      { id: 'aaaaaaaaaaaaaaaa', type: 'sms', code: '1007', context: 'placed', order_id: 5, order: 'NK-5', phone: '01711000000', detail: '{"response_code":1007}', count: 3, time: now - 600 },
+      { id: 'bbbbbbbbbbbbbbbb', type: 'courier', code: 'courier_failed', context: 'steadfast', order_id: 0, order: '', phone: '', detail: '', count: 1, time: now - 7200 },
+    ];
+    let left = rows;
+    await page.route(/noksha(\/|%2F)v1(\/|%2F)failures/, (route) => {
+      if (route.request().method() === 'DELETE') {
+        left = left.slice(1);
+      }
+      route.fulfill({ json: { rows: left, mode: 'blind', balance: { state: 'low', balance: 45, low: 100, checked: now, error: '' } } });
+    });
+    await page.goto(`${fixture.adminUrl}#/log`);
+    await expect(page.getByRole('heading', { name: 'Failure log' })).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('.nk-log-item')).toHaveCount(2);
+    await expect(page.getByText('Not enough SMS balance.')).toBeVisible();
+    await expect(page.locator('.nk-log-balance')).toContainText('Low');
+    await page.screenshot({ path: testInfo.outputPath('failure-log.png'), fullPage: true });
+    await page.getByRole('tab', { name: /Courier booking/ }).click();
+    await expect(page.locator('.nk-log-item')).toHaveCount(1);
+    await page.getByRole('tab', { name: /All/ }).click();
+    await page.locator('.nk-log-item').first().getByRole('button', { name: 'Dismiss' }).click();
+    await expect(page.locator('.nk-log-item')).toHaveCount(1);
+    left = rows;
+    await page.getByRole('button', { name: 'Refresh' }).click();
+    await page.getByRole('button', { name: 'Open order' }).click();
+    await expect(page).toHaveURL(/#\/orders\/5/);
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
 

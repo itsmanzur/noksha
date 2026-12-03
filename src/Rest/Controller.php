@@ -264,6 +264,41 @@ final class Controller {
             'callback' => static fn (): array => \Noksha\Admin\GoLive::report(),
             'permission_callback' => [$this, 'can_manage'],
         ]);
+        // What did not go through, and the money left for SMS.
+        register_rest_route('noksha/v1', '/failures', [
+            [
+                'methods' => 'GET',
+                'callback' => function (): array {
+                    \Noksha\Notify\SmsBalance::refresh_if_due();
+                    return $this->failure_report();
+                },
+                'permission_callback' => [$this, 'can_manage'],
+            ],
+            [
+                'methods' => 'DELETE',
+                'callback' => function (): array {
+                    \Noksha\Support\Failures::clear();
+                    return $this->failure_report();
+                },
+                'permission_callback' => [$this, 'can_manage'],
+            ],
+        ]);
+        register_rest_route('noksha/v1', '/failures/(?P<id>[a-f0-9]{16})', [
+            'methods' => 'DELETE',
+            'callback' => function (\WP_REST_Request $request): array {
+                \Noksha\Support\Failures::dismiss((string) $request['id']);
+                return $this->failure_report();
+            },
+            'permission_callback' => [$this, 'can_manage'],
+        ]);
+        register_rest_route('noksha/v1', '/failures/balance', [
+            'methods' => 'POST',
+            'callback' => function (): array {
+                \Noksha\Notify\SmsBalance::refresh();
+                return $this->failure_report();
+            },
+            'permission_callback' => [$this, 'can_manage'],
+        ]);
         register_rest_route('noksha/v1', '/ad-results', [
             'methods' => 'GET',
             'callback' => static fn (\WP_REST_Request $request): array => \Noksha\Analytics\AdResults::report((int) $request->get_param('range')),
@@ -344,6 +379,15 @@ final class Controller {
         $params = $this->params($request);
         $theme = Prefs::persist_theme((string) ($params['theme'] ?? Prefs::theme()));
         return ['theme' => $theme];
+    }
+
+    /** @return array{rows:list<array<string,mixed>>,balance:array<string,mixed>,mode:string} */
+    private function failure_report(): array {
+        return [
+            'rows' => \Noksha\Support\Failures::all(),
+            'balance' => \Noksha\Notify\SmsBalance::status(),
+            'mode' => \Noksha\Notify\Sms::mode(),
+        ];
     }
 
     public function get_shell(): array {

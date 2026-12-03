@@ -135,8 +135,23 @@ export function GoLiveBanner({ t, go }) {
   const fails = data.checks.filter((check) => check.state === 'fail').length;
   const blocked = !data.ready || data.sandbox;
   const late = data.cron?.state === 'late' && data.cron.jobs.length > 0;
+  const money = data.balance?.state;
   return (
     <>
+      {money === 'empty' || money === 'low' ? (
+        <div className={'nk-golive-banner' + (money === 'low' ? ' is-warn' : '')} role="status">
+          <AlertTriangle size={18} aria-hidden="true" />
+          <span>{t('log.banner.' + money)}</span>
+          <Button size="sm" variant="secondary" onClick={() => go('log')}>{t('log.open')}</Button>
+        </div>
+      ) : null}
+      {data.failures > 0 ? (
+        <div className="nk-golive-banner is-warn" role="status">
+          <AlertTriangle size={18} aria-hidden="true" />
+          <span>{t('log.banner.failures').replace('{n}', String(data.failures))}</span>
+          <Button size="sm" variant="secondary" onClick={() => go('log')}>{t('log.open')}</Button>
+        </div>
+      ) : null}
       {blocked ? (
         <div className="nk-golive-banner" role="status">
           <XCircle size={18} aria-hidden="true" />

@@ -16,7 +16,7 @@ final class GoLive {
      * admin app), and the facts the message shows. Fails stop real orders or
      * payments; warnings cost sales or tracking.
      *
-     * @return array{ready:bool, sandbox:bool, checks:list<array{id:string,state:string,fix:string,facts:array<string,mixed>}>, cron:array<string,mixed>}
+     * @return array{ready:bool, sandbox:bool, checks:list<array{id:string,state:string,fix:string,facts:array<string,mixed>}>, cron:array<string,mixed>, balance:array<string,mixed>, failures:int}
      */
     public static function report(): array {
         $settings = Options::settings();
@@ -75,6 +75,11 @@ final class GoLive {
             $add('sms_off', 'warn', 'settings/sms');
         }
 
+        $balance = \Noksha\Notify\SmsBalance::status();
+        if (in_array($balance['state'], ['ok', 'low', 'empty'], true)) {
+            $add('sms_balance', ['ok' => 'ok', 'low' => 'warn', 'empty' => 'fail'][$balance['state']], 'log', ['balance' => (int) floor((float) $balance['balance'])]);
+        }
+
         // Couriers: each one that is on needs its login, and status updates need the webhook secret.
         $couriers = (array) ($settings['couriers'] ?? []);
         $courier_keys = [
@@ -127,6 +132,8 @@ final class GoLive {
             'sandbox' => !empty($settings['sandbox']),
             'checks' => $checks,
             'cron' => $cron,
+            'balance' => $balance,
+            'failures' => \Noksha\Support\Failures::recent(),
         ];
     }
 }

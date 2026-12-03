@@ -42,5 +42,7 @@ final class Plugin {
         \Noksha\Leads\Reminders::register();
         \Noksha\Reviews\Reviews::register();
         \Noksha\Support\CronWatch::register();
+        \Noksha\Support\Failures::register();
+        \Noksha\Notify\SmsBalance::register();
     }
 }

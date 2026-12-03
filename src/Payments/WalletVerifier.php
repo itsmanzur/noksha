@@ -75,6 +75,7 @@ final class WalletVerifier {
             ];
         }
 
+        \Noksha\Support\Failures::resolve('wallet', $order_id);
         // An advance confirms the order; the courier still collects the rest.
         Orders::update($order_id, $advance > 0
             ? ['status' => 'confirmed', 'trx_verified' => 1]
@@ -130,14 +131,26 @@ final class WalletVerifier {
         if (empty($result['ok']) || !empty($result['terminal'])) {
             if (!empty($result['terminal'])) {
                 Orders::add_note($order_id, 'Wallet auto-verify stopped: ' . (string) ($result['message'] ?? 'mismatch'));
+                self::log_failure($order, 'mismatch', $result);
             }
             return;
         }
         $next = $attempt + 1;
         if ($next > count(self::RETRY_DELAYS)) {
+            self::log_failure($order, 'not_confirmed', $result);
             return;
         }
         self::schedule_attempt($order_id, $next);
+    }
+
+    /** Automatic checking gave up: someone has to look at this payment. */
+    private static function log_failure(array $order, string $code, array $result): void {
+        \Noksha\Support\Failures::add('wallet', $code, [
+            'order_id' => (int) $order['id'],
+            'order' => (string) ($order['order_number'] ?? ''),
+            'context' => self::method_of($order),
+            'detail' => (string) ($result['message'] ?? ''),
+        ]);
     }
 
     private static function schedule_attempt(int $order_id, int $attempt): void {

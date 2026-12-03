@@ -76,7 +76,7 @@ final class Otp {
         $message = $lang === 'bn'
             ? "আপনার Noksha OTP: {$code}. কাউকে বলবেন না।"
             : "Your Noksha OTP: {$code}. Do not share it.";
-        Sms::send($phone, $message);
+        Sms::send($phone, $message, ['context' => 'otp']);
         return ['ok' => true, 'ttl' => $ttl];
     }
 

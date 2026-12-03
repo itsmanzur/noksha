@@ -1967,6 +1967,104 @@ if (Noksha\Catalog\WcProduct::active()) {
         update_option($cw::OPTION, $cw_before, false);
     }
 
+    // ---- Failure log ----
+    $fl = Noksha\Support\Failures::class;
+    $sb = Noksha\Notify\SmsBalance::class;
+    $sms_class = Noksha\Notify\Sms::class;
+    $fl_before = get_option($fl::OPTION);
+    $sb_before = get_option($sb::OPTION);
+    $fl::clear();
+    $sb::forget();
+    $fl_answer = '{"response_code":1007,"error_message":"Balance Insufficient"}';
+    $fl_calls = [];
+    add_filter('pre_http_request', $fl_catch = static function ($pre, $args, $url) use (&$fl_answer, &$fl_calls) {
+        if (str_contains((string) $url, 'bulksmsbd.net')) {
+            $fl_calls[] = ['url' => (string) $url, 'blocking' => $args['blocking']];
+            // A send that does not wait never sees the answer.
+            if ($fl_answer === null && $args['blocking']) {
+                return new WP_Error('http_request_failed', 'timed out with key SECRETKEY123');
+            }
+            return ['headers' => [], 'body' => (string) $fl_answer, 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => []];
+        }
+        return $pre;
+    }, 10, 3);
+    add_filter('option_noksha_settings', $fl_s = static function ($value) {
+        $value['sms']['enabled'] = true;
+        $value['sms']['low_balance'] = 100;
+        return $value;
+    });
+    add_filter('option_noksha_secrets', $fl_k = static function ($value) {
+        return array_replace((array) $value, ['sms_api_key' => 'SECRETKEY123']);
+    });
+    check($sms_class::mode() === 'wait', 'a command line or scheduled task waits for the SMS provider');
+    $fl_sent = $sms_class::send('01711000000', 'hello', ['context' => 'placed', 'order_id' => 999001, 'order' => 'NK-1']);
+    $fl_rows = $fl::all();
+    check(!$fl_sent && count($fl_rows) === 1 && $fl_rows[0]['code'] === '1007' && $fl_rows[0]['phone'] === '01711000000' && $fl_rows[0]['order'] === 'NK-1', 'a refusal inside an HTTP 200 answer is a failed SMS, with its order');
+    check($sb::status()['state'] === 'empty', 'a refusal for lack of money marks the balance as used up');
+    $sms_class::send('01711000000', 'hello', ['context' => 'placed', 'order_id' => 999001, 'order' => 'NK-1']);
+    check(count($fl::all()) === 1 && $fl::all()[0]['count'] === 2, 'the same failure again only counts up');
+    $fl_answer = '{"response_code":202}';
+    check($sms_class::send('01711000000', 'hello') && count($fl::all()) === 1, 'an accepted SMS adds nothing');
+    $fl_answer = null;
+    $fl_calls = [];
+    foreach (range(1, 5) as $n) {
+        $sms_class::send('0171100000' . $n, 'hello', ['context' => 'abandoned']);
+    }
+    $fl_codes = array_count_values(array_column($fl::all(), 'code'));
+    check(($fl_codes['request_failed'] ?? 0) === 3 && ($fl_codes['not_checked'] ?? 0) === 2 && !$fl_calls[4]['blocking'], 'a provider that does not answer is waited for three times, then not');
+    check(!str_contains(wp_json_encode($fl::all()), 'SECRETKEY123'), 'saved keys never reach the log');
+    add_filter('noksha_sms_mode', $fl_after = static fn () => 'after');
+    (new ReflectionProperty($sms_class, 'unanswered'))->setValue(null, 0);
+    $fl_answer = '{"response_code":1032}';
+    $fl_calls = [];
+    $fl_queued = $sms_class::send('01711000009', 'hello', ['context' => 'otp']);
+    $fl_early = count($fl_calls);
+    $sms_class::flush();
+    check($fl_queued && $fl_early === 0 && count($fl_calls) === 1 && $fl_calls[0]['blocking'] && $fl::all()[0]['code'] === '1032', 'on a web request the SMS goes after the page, and its answer is still read');
+    remove_filter('noksha_sms_mode', $fl_after);
+    $fl_answer = '{"response_code":1011}';
+    check(!$sms_class::send_test('01711000000')['ok'], 'the test SMS button reports a refusal');
+    $fl_answer = '{"response_code":202,"balance":"45.50"}';
+    check($sb::refresh()['state'] === 'low' && $sb::status()['balance'] === 45.5 && str_ends_with(end($fl_calls)['url'], '/api/getBalanceApi'), 'a balance under the limit is low; the key is not in the address');
+    $fl_answer = '5000';
+    check($sb::refresh()['state'] === 'ok', 'a bare number is read as the balance');
+    $fl_answer = '{"response_code":1011}';
+    $fl_unread = $sb::refresh();
+    check($fl_unread['state'] === 'unknown' && $fl_unread['error'] === '1011', 'a refused balance question leaves it unknown');
+    $fl_gl = array_column(Noksha\Admin\GoLive::report()['checks'], 'state', 'id');
+    check(!isset($fl_gl['sms_balance']), 'go live says nothing about an unknown balance');
+    $fl_answer = '{"balance":0}';
+    $sb::refresh();
+    $fl_report = Noksha\Admin\GoLive::report();
+    check(array_column($fl_report['checks'], 'state', 'id')['sms_balance'] === 'fail' && $fl_report['failures'] > 0, 'go live fails on a used up balance and counts the failures');
+    $fl::clear();
+    $fl::add('courier', 'courier_failed', ['order_id' => 999002, 'context' => 'steadfast', 'detail' => '<b>no</b>']);
+    $fl::add('wallet', 'mismatch', ['order_id' => 999002, 'context' => 'manual_bkash']);
+    $fl::add('nonsense', 'x');
+    check(count($fl::all()) === 2 && $fl::all()[1]['detail'] === 'no', 'courier and wallet failures are kept as plain text');
+    do_action('noksha_order_status_changed', 999002, 'pending', 'confirmed');
+    check(array_column($fl::all(), 'type') === ['courier'], 'confirming the order by hand settles the wallet failure');
+    do_action('noksha_order_status_changed', 999002, 'confirmed', 'shipped');
+    check($fl::all() === [], 'shipping it settles the courier failure');
+    foreach (range(1, 105) as $n) {
+        $fl::add('sms', '1007', ['phone' => '0171' . $n]);
+    }
+    $fl::add('courier', 'courier_failed', ['order_id' => 999003]);
+    check(count($fl::all()) === 101, 'each kind keeps its own last hundred');
+    $fl_user = get_current_user_id();
+    wp_set_current_user((int) get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0]);
+    $fl_req = new WP_REST_Request('DELETE', '/noksha/v1/failures/' . $fl::all()[0]['id']);
+    check(count(rest_do_request($fl_req)->get_data()['rows']) === 100, 'one entry can be dismissed');
+    check(rest_do_request(new WP_REST_Request('DELETE', '/noksha/v1/failures'))->get_data()['rows'] === [], 'the log can be cleared');
+    wp_set_current_user(0);
+    check(in_array(rest_do_request(new WP_REST_Request('GET', '/noksha/v1/failures'))->get_status(), [401, 403], true), 'only the shop can read the log');
+    wp_set_current_user($fl_user);
+    remove_filter('pre_http_request', $fl_catch, 10);
+    remove_filter('option_noksha_settings', $fl_s);
+    remove_filter('option_noksha_secrets', $fl_k);
+    $fl_before === false ? delete_option($fl::OPTION) : update_option($fl::OPTION, $fl_before, false);
+    $sb_before === false ? delete_option($sb::OPTION) : update_option($sb::OPTION, $sb_before, false);
+
     // ---- Ad results ----
     $ar = Noksha\Analytics\AdResults::class;
     check($ar::source(['utm_source' => 'FB']) === 'facebook' && $ar::source(['utm_source' => 'instagram']) === 'facebook' && $ar::source(['fbclid' => 'x']) === 'facebook'

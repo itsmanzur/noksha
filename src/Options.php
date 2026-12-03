@@ -69,6 +69,8 @@ final class Options {
                 'review_delay' => 24,
                 // Minutes after a visitor left before the reminder SMS.
                 'reminder_delay' => 60,
+                // Warn when the money left at the SMS provider (taka) falls below this.
+                'low_balance' => 100,
             ],
             'woocommerce' => [
                 // Send WooCommerce's own emails for orders placed on a landing page.
@@ -283,6 +285,7 @@ final class Options {
                 'reminder_delay' => in_array((int) ($sms['reminder_delay'] ?? $current['sms']['reminder_delay'] ?? 60), \Noksha\Leads\Reminders::DELAYS, true)
                     ? (int) ($sms['reminder_delay'] ?? $current['sms']['reminder_delay'] ?? 60)
                     : 60,
+                'low_balance' => max(0, min(100000, (int) ($sms['low_balance'] ?? $current['sms']['low_balance'] ?? 100))),
                 'events' => self::sms_events($sms['events'] ?? null, $current['sms']['events'] ?? []),
             ],
             'woocommerce' => [
@@ -312,6 +315,7 @@ final class Options {
             $secrets = [];
         }
         $secrets = array_merge(self::default_secrets(), $secrets);
+        $old_sms_key = (string) ($secrets['sms_api_key'] ?? '');
         $locked = self::locked_secrets();
         $clear = [];
         if (isset($input['clear_secrets']) && is_array($input['clear_secrets'])) {
@@ -340,6 +344,9 @@ final class Options {
                 : sanitize_text_field($value);
         }
         update_option(self::SECRETS, $secrets, false);
+        if ((string) ($secrets['sms_api_key'] ?? '') !== $old_sms_key) {
+            \Noksha\Notify\SmsBalance::forget();
+        }
 
         $onboarding = self::onboarding();
         if (!empty($next['gateways']['cod']['enabled'])

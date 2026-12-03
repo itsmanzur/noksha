@@ -60,6 +60,8 @@ function noksha_uninstall_site(int $blog_id = 0): void {
         'noksha_profit_costs',
         'noksha_library',
         'noksha_cron',
+        'noksha_failures',
+        'noksha_sms_balance',
     ] as $option) {
         delete_option($option);
     }

@@ -325,6 +325,13 @@ export function Settings({ t, locale }) {
           value={String(settings.sms?.otp_ttl ?? 300)}
           onChange={(e) => patch({ sms: { ...(settings.sms || {}), otp_ttl: Number(e.target.value) || 300 } })}
         />
+        <Input
+          type="number"
+          min="0"
+          label={t('sms.lowBalance')}
+          value={String(settings.sms?.low_balance ?? 100)}
+          onChange={(e) => patch({ sms: { ...(settings.sms || {}), low_balance: Math.max(0, Number(e.target.value) || 0) } })}
+        />
         <h3 style={{ margin: '20px 0 4px' }}>{t('sms.testTitle')}</h3>
         <p className="nk-muted" style={{ margin: 0 }}>{t('sms.testHelp')}</p>
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
