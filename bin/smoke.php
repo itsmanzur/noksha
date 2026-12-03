@@ -1967,6 +1967,20 @@ if (Noksha\Catalog\WcProduct::active()) {
         update_option($cw::OPTION, $cw_before, false);
     }
 
+    // ---- An old start-up error does not stay ----
+    $se_user = get_current_user_id();
+    $se_show = static function (): string {
+        ob_start();
+        noksha_activation_notice();
+        return (string) ob_get_clean();
+    };
+    update_option('noksha_activation_error', 'Something broke', false);
+    wp_set_current_user(0);
+    check($se_show() === '' && get_option('noksha_activation_error') === 'Something broke', 'a visitor neither sees nor uses up a start-up error');
+    wp_set_current_user((int) get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0]);
+    check(str_contains($se_show(), 'Noksha: Something broke') && $se_show() === '', 'an administrator sees it once, and it does not stay');
+    wp_set_current_user($se_user);
+
     // ---- Failure log ----
     $fl = Noksha\Support\Failures::class;
     $sb = Noksha\Notify\SmsBalance::class;
