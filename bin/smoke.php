@@ -1879,6 +1879,53 @@ if (Noksha\Catalog\WcProduct::active()) {
     check((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Orders::table()) === $un_orders && (int) wp_count_posts('noksha_page')->publish === $un_pages
         && get_option('noksha_settings') !== false && get_option('noksha_db_version') === Noksha\Activator::DB_VERSION, 'with it off, uninstall keeps orders, pages and settings');
 
+    // ---- Go live ----
+    $gl = Noksha\Admin\GoLive::class;
+    $gl_state = static function (array $report): array {
+        return array_column($report['checks'], 'state', 'id');
+    };
+    $gl_settings = [];
+    $gl_secrets = [];
+    add_filter('option_noksha_settings', $gl_s = static function ($value) use (&$gl_settings) {
+        return array_replace_recursive($value, $gl_settings);
+    });
+    add_filter('option_noksha_secrets', $gl_k = static function ($value) use (&$gl_secrets) {
+        return array_replace((array) $value, $gl_secrets);
+    });
+    $gl_settings = [
+        'sandbox' => true,
+        'gateways' => ['cod' => ['enabled' => true], 'manual_bkash' => ['enabled' => true, 'number' => '', 'auto_verify' => true], 'manual_nagad' => ['enabled' => false], 'sslcommerz' => ['enabled' => true]],
+        'sms' => ['enabled' => true],
+        'couriers' => ['steadfast' => ['enabled' => true], 'pathao' => ['enabled' => true, 'store_id' => ''], 'redx' => ['enabled' => false]],
+        'pixels' => ['meta' => '123', 'meta_test' => 'TEST1', 'purchase_when' => 'confirmed'],
+    ];
+    $gl_secrets = ['sms_api_key' => '', 'sslcommerz_store_id' => '', 'sslcommerz_store_passwd' => '', 'steadfast_api_key' => '', 'steadfast_secret_key' => '', 'courier_webhook_secret' => '', 'meta_capi_token' => '', 'bkash_app_key' => '', 'pathao_client_id' => 'x', 'pathao_client_secret' => 'x', 'pathao_username' => 'x', 'pathao_password' => 'x'];
+    $gl_bad = $gl::report();
+    $gl_s1 = $gl_state($gl_bad);
+    check(!$gl_bad['ready'] && $gl_bad['sandbox'] && $gl_bad['checks'][0]['state'] === 'fail', 'go live: not ready while things are missing, the red ones first');
+    check($gl_s1['sandbox'] === 'fail' && $gl_s1['wallet_number_bkash'] === 'fail' && $gl_s1['wallet_api_bkash'] === 'fail' && !isset($gl_s1['wallet_number_nagad']) && $gl_s1['sslcommerz'] === 'fail', 'test mode, a bKash with no number or API keys, SSLCommerz with no keys; Nagad off is not checked');
+    check($gl_s1['sms_key'] === 'fail' && $gl_s1['courier_steadfast'] === 'fail' && $gl_s1['courier_pathao'] === 'fail' && !isset($gl_s1['courier_redx']) && $gl_s1['courier_webhook'] === 'warn', 'SMS with no key, couriers with no keys or store, and no webhook secret');
+    check($gl_s1['meta_test'] === 'fail' && $gl_s1['purchase_later'] === 'fail' && $gl_s1['pixels'] === 'ok', 'a Meta test code left in, and later counting without the Conversions API');
+    $gl_settings = [
+        'sandbox' => false,
+        'gateways' => ['cod' => ['enabled' => true], 'manual_bkash' => ['enabled' => true, 'number' => '01711000000', 'auto_verify' => false], 'manual_nagad' => ['enabled' => false], 'sslcommerz' => ['enabled' => false]],
+        'sms' => ['enabled' => true],
+        'couriers' => ['steadfast' => ['enabled' => true], 'pathao' => ['enabled' => false], 'redx' => ['enabled' => false]],
+        'pixels' => ['meta' => '123', 'meta_test' => '', 'purchase_when' => 'confirmed'],
+    ];
+    $gl_secrets = ['sms_api_key' => 'k', 'steadfast_api_key' => 'k', 'steadfast_secret_key' => 'k', 'courier_webhook_secret' => 'k', 'meta_capi_token' => 'k'];
+    $gl_s2 = $gl_state($gl::report());
+    check($gl_s2['sandbox'] === 'ok' && $gl_s2['wallet_number_bkash'] === 'ok' && !isset($gl_s2['wallet_api_bkash']) && $gl_s2['sms_key'] === 'ok' && $gl_s2['courier_steadfast'] === 'ok' && $gl_s2['courier_webhook'] === 'ok' && !isset($gl_s2['meta_test']) && !isset($gl_s2['purchase_later']), 'with the keys in, those checks pass');
+    $gl_settings = ['sms' => ['enabled' => false], 'gateways' => ['cod' => ['enabled' => false], 'manual_bkash' => ['enabled' => false], 'manual_nagad' => ['enabled' => false], 'sslcommerz' => ['enabled' => false]]];
+    $gl_s3 = $gl_state($gl::report());
+    check($gl_s3['sms_off'] === 'warn' && $gl_s3['payments_on'] === 'fail', 'SMS off is a warning; no way to pay stops orders');
+    remove_filter('option_noksha_settings', $gl_s);
+    remove_filter('option_noksha_secrets', $gl_k);
+    $gl_user = get_current_user_id();
+    wp_set_current_user(0);
+    check(in_array(rest_do_request(new WP_REST_Request('GET', '/noksha/v1/go-live'))->get_status(), [401, 403], true), 'only the shop can read the checklist');
+    wp_set_current_user($gl_user);
+
     // ---- Ad results ----
     $ar = Noksha\Analytics\AdResults::class;
     check($ar::source(['utm_source' => 'FB']) === 'facebook' && $ar::source(['utm_source' => 'instagram']) === 'facebook' && $ar::source(['fbclid' => 'x']) === 'facebook'

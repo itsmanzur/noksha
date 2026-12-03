@@ -258,6 +258,12 @@ final class Controller {
             'callback' => static fn (\WP_REST_Request $request): array => Tracker::reach_report((int) $request->get_param('page_id'), (int) $request->get_param('range')),
             'permission_callback' => [$this, 'can_manage'],
         ]);
+        // Before real orders: what is still set for testing, or missing.
+        register_rest_route('noksha/v1', '/go-live', [
+            'methods' => 'GET',
+            'callback' => static fn (): array => \Noksha\Admin\GoLive::report(),
+            'permission_callback' => [$this, 'can_manage'],
+        ]);
         register_rest_route('noksha/v1', '/ad-results', [
             'methods' => 'GET',
             'callback' => static fn (\WP_REST_Request $request): array => \Noksha\Analytics\AdResults::report((int) $request->get_param('range')),

@@ -69,6 +69,27 @@ test.describe('editor: WooCommerce product', () => {
     expect(errors, 'no JavaScript errors in the editor').toEqual([]);
   });
 
+  test('go live: the checklist, its fix buttons, and the top bar button', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(`${fixture.adminUrl}#/`);
+    // Home says what is missing, and the Sandbox button opens the checklist too.
+    await expect(page.locator('.nk-golive-banner')).toBeVisible({ timeout: 20000 });
+    await page.locator('.nk-mode-pill').click();
+    await expect(page.getByRole('heading', { name: 'Go live' })).toBeVisible();
+    await expect(page.locator('.nk-golive-summary')).toBeVisible();
+    const sandbox = page.locator('.nk-golive-item', { hasText: 'Test mode is on' });
+    await expect(sandbox).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('go-live.png'), fullPage: true });
+    // A fix button opens the right place: test mode lives in Payments & couriers.
+    await sandbox.getByRole('button', { name: 'Fix' }).click();
+    await expect(page).toHaveURL(/#\/payments/);
+    // A settings tab opens straight from a link.
+    await page.goto(`${fixture.adminUrl}#/settings/sms`);
+    await expect(page.locator('.nk-settings-nav button.is-active')).toHaveText('SMS & OTP', { timeout: 20000 });
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
   test('laptop screen: icon menu, menus stay in view, full screen', async ({ page }, testInfo) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));

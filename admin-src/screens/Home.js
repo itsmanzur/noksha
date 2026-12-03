@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
+import { GoLiveBanner } from './GoLive';
 import {
   Badge,
   Button,
@@ -141,6 +142,7 @@ function ComboChart({ series, avgOrderValue, t }) {
   );
 }
 
+
 export function Home({ t, go, locale }) {
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
@@ -264,6 +266,8 @@ export function Home({ t, go, locale }) {
           <DateRangePicker value={range} onChange={setRange} presets={datePresets} />
         </div>
       </header>
+
+      <GoLiveBanner t={t} go={go} />
 
       {showChecklist ? (
         <Card

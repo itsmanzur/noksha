@@ -42,7 +42,11 @@ export function Settings({ t, locale }) {
   const [error, setError] = useState('');
   const [settings, setSettings] = useState(null);
   const [baseline, setBaseline] = useState('');
-  const [tab, setTab] = useState('general');
+  // A link can open a tab: #/settings/sms
+  const [tab, setTab] = useState(() => {
+    const wanted = (window.location.hash.split('/')[2] || '').toLowerCase();
+    return TABS.some((item) => item.id === wanted) ? wanted : 'general';
+  });
   const [capiToken, setCapiToken] = useState('');
   const [smsKey, setSmsKey] = useState('');
   const [uiFont, setUiFont] = useState(readUiFont);

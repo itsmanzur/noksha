@@ -19,6 +19,7 @@ import {
   Monitor,
   Maximize2,
   Minimize2,
+  Rocket,
 } from 'lucide-react';
 import { api, tokenStyle } from './api';
 
@@ -44,6 +45,7 @@ import { Editor } from './screens/Editor';
 import { Orders } from './screens/Orders';
 import { Leads } from './screens/Leads';
 import { Ads } from './screens/Ads';
+import { GoLive } from './screens/GoLive';
 import { Reviews } from './screens/Reviews';
 import { Analytics } from './screens/Analytics';
 import { Payments } from './screens/Payments';
@@ -77,6 +79,7 @@ const NAV_GROUPS = [
       { id: 'payments', icon: CreditCard },
       { id: 'brand', icon: Palette },
       { id: 'settings', icon: SettingsIcon },
+      { id: 'go-live', icon: Rocket },
     ],
   },
 ];
@@ -398,6 +401,7 @@ function ShellApp() {
   else if (section === 'reviews') screen = <Reviews t={t} locale={locale} go={go} />;
   else if (section === 'analytics') screen = <Analytics t={t} locale={locale} />;
   else if (section === 'ads') screen = <Ads t={t} locale={locale} />;
+  else if (section === 'go-live') screen = <GoLive t={t} go={go} />;
   else if (section === 'payments') screen = <Payments t={t} onSandbox={setSandbox} locale={locale} />;
   else if (section === 'brand') screen = <Brand t={t} onPreview={setTokens} locale={locale} />;
   else if (section === 'settings') screen = <Settings t={t} locale={locale} />;
@@ -496,7 +500,8 @@ function ShellApp() {
           <button
             type="button"
             className={sandbox ? 'nk-mode-pill is-sandbox' : 'nk-mode-pill'}
-            onClick={() => go('payments')}
+            onClick={() => go('go-live')}
+            title={t('golive.title')}
           >
             {sandbox ? t('top.sandbox') : t('top.live')}
           </button>
