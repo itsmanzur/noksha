@@ -5,6 +5,13 @@
     return;
   }
 
+  /* 100vw includes the scrollbar; wide/full sections and colour bands use --nk-vw to stay centred on what is visible. */
+  function viewportWidth() {
+    document.documentElement.style.setProperty('--nk-vw', document.documentElement.clientWidth + 'px');
+  }
+  viewportWidth();
+  window.addEventListener('resize', viewportWidth);
+
   var lang = cfg.lang === 'bn' ? 'bn' : 'en';
   var strings = cfg.strings || {};
 

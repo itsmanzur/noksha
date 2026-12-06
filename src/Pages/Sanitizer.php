@@ -179,10 +179,12 @@ final class Sanitizer {
 
     public const BACKGROUNDS = ['none', 'soft', 'warm', 'dark', 'brand', 'gradient'];
 
-    public const SPACINGS = ['compact', 'normal', 'roomy'];
+    public const SPACINGS = ['none', 'compact', 'normal', 'roomy'];
     public const SHOWS = ['all', 'mobile', 'desktop'];
     public const WHENS = ['always', 'sale', 'not_sale', 'in_stock', 'sold_out', 'dates'];
     public const SIZES = ['sm', 'md', 'lg', 'xl'];
+    /** How wide a section is next to the page column: narrow, the column itself, wider than it, or edge to edge. */
+    public const WIDTHS = ['narrow', 'normal', 'wide', 'full'];
     public const RATIOS = ['auto', 'square', '4-3', '16-9', '3-4'];
     public const FITS = ['cover', 'contain'];
     public const ROUNDS = ['none', 'md', 'lg', 'full'];
@@ -199,7 +201,7 @@ final class Sanitizer {
         $raw = is_array($raw) ? $raw : [];
         if (in_array($type, self::SINGLE_TYPES, true)) {
             // The order form and WhatsApp button show everywhere.
-            return ['layout' => '', 'bg' => 'none', 'space' => 'normal', 'size' => 'md', 'ratio' => 'auto', 'fit' => 'cover', 'round' => 'md', 'show' => 'all', 'when' => 'always', 'from' => '', 'to' => ''];
+            return ['layout' => '', 'bg' => 'none', 'space' => 'normal', 'size' => 'md', 'width' => 'normal', 'ratio' => 'auto', 'fit' => 'cover', 'round' => 'md', 'show' => 'all', 'when' => 'always', 'from' => '', 'to' => ''];
         }
         $layouts = self::LAYOUTS[$type] ?? [];
         $layout = sanitize_key((string) ($raw['layout'] ?? ''));
@@ -224,6 +226,7 @@ final class Sanitizer {
             'bg' => $bg,
             'space' => $space,
             'size' => $pick('size', self::SIZES, 'md'),
+            'width' => $pick('width', self::WIDTHS, 'normal'),
             'ratio' => $image ? $pick('ratio', self::RATIOS, 'auto') : 'auto',
             'fit' => $image ? $pick('fit', self::FITS, 'cover') : 'cover',
             'round' => $image ? $pick('round', self::ROUNDS, 'md') : 'md',

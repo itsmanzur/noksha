@@ -1142,7 +1142,7 @@
   z-index: -1;
   inset-block: 0;
   left: 50%;
-  width: 100vw;
+  width: var(--nk-vw, 100vw);
   transform: translateX(-50%);
   background: var(--nk-band);
 }
@@ -1193,10 +1193,26 @@
   color: var(--noksha-color-brand);
 }
 
+/* Section width: narrow sits inside the column; wide and full break out of it, centred on the screen. */
+.nk-width-narrow { max-width: 760px; margin-inline: auto; }
+.nk-width-wide,
+.nk-width-full {
+  --nk-w: min(var(--nk-w-max), var(--nk-vw, 100vw));
+  width: var(--nk-w);
+  max-width: none;
+  margin-inline: calc(50% - var(--nk-w) / 2);
+  padding-inline: 16px;
+}
+.nk-width-wide { --nk-w-max: 1440px; }
+.nk-width-full { --nk-w-max: var(--nk-vw, 100vw); padding-inline: 0; }
+
 .nk-space-compact { padding-block: calc(var(--noksha-space, 16px) * 0.5); }
 .nk-space-roomy { padding-block: calc(var(--noksha-space, 16px) * 3.5); }
 .nk-has-band.nk-space-compact { padding-block: calc(var(--noksha-space, 16px) * 1.1); }
 .nk-has-band.nk-space-roomy { padding-block: calc(var(--noksha-space, 16px) * 4); }
+/* No space above or below: sections and bands meet edge to edge. */
+.nk-space-none,
+.nk-has-band.nk-space-none { margin-block: 0; padding-block: 0; }
 
 /* Hero: centered (always stacked). */
 .nk-hero.nk-layout-center {

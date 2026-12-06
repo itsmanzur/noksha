@@ -1434,10 +1434,11 @@ const STYLE_LAYOUTS = {
   gallery: ['slider', 'grid'],
 };
 const STYLE_BACKGROUNDS = ['none', 'soft', 'warm', 'dark', 'brand', 'gradient'];
-const STYLE_SPACINGS = ['compact', 'normal', 'roomy'];
+const STYLE_SPACINGS = ['none', 'compact', 'normal', 'roomy'];
 const STYLE_SHOWS = ['all', 'mobile', 'desktop'];
 const STYLE_WHENS = ['always', 'sale', 'not_sale', 'in_stock', 'sold_out', 'dates'];
 const STYLE_SIZES = ['sm', 'md', 'lg', 'xl'];
+const STYLE_WIDTHS = ['narrow', 'normal', 'wide', 'full'];
 const STYLE_SIZE_SCALE = { sm: 0.88, md: 1, lg: 1.15, xl: 1.3 };
 const STYLE_RATIOS = ['auto', 'square', '4-3', '16-9', '3-4'];
 const STYLE_FITS = ['cover', 'contain'];
@@ -1980,6 +1981,7 @@ function StyleFields({ t, section, onChange }) {
   const bg = STYLE_BACKGROUNDS.includes(style.bg) ? style.bg : 'none';
   const space = STYLE_SPACINGS.includes(style.space) ? style.space : 'normal';
   const size = STYLE_SIZES.includes(style.size) ? style.size : 'md';
+  const width = STYLE_WIDTHS.includes(style.width) ? style.width : 'normal';
   const ratio = STYLE_RATIOS.includes(style.ratio) ? style.ratio : 'auto';
   const fit = STYLE_FITS.includes(style.fit) ? style.fit : 'cover';
   const round = STYLE_ROUNDS.includes(style.round) ? style.round : 'md';
@@ -2035,6 +2037,9 @@ function StyleFields({ t, section, onChange }) {
       {when !== 'always' ? <p className="nk-help">{t('look.whenHelp')}</p> : null}
       <Field label={t('look.spacing')}>
         <Choice label={t('look.spacing')} value={space} options={STYLE_SPACINGS.map((key) => [key, t('look.space.' + key)])} onChange={(value) => onChange({ space: value })} />
+      </Field>
+      <Field label={t('look.width')} help={t('look.widthHelp')}>
+        <Choice label={t('look.width')} value={width} options={STYLE_WIDTHS.map((key) => [key, t('look.width.' + key)])} onChange={(value) => onChange({ width: value })} />
       </Field>
       <Field label={t('look.textSize')} help={t('look.textSizeHint').replace('{range}', headingRange(section.type, size))}>
         <Choice label={t('look.textSize')} value={size} options={STYLE_SIZES.map((key) => [key, t('look.size.' + key)])} onChange={(value) => onChange({ size: value })} />

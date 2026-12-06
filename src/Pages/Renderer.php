@@ -505,7 +505,7 @@ final class Renderer {
         if ($show === 'mobile' || $show === 'desktop') {
             $classes[] = 'nk-only-' . $show;
         }
-        foreach (['size' => 'md', 'ratio' => 'auto', 'fit' => 'cover', 'round' => 'md'] as $key => $default) {
+        foreach (['size' => 'md', 'width' => 'normal', 'ratio' => 'auto', 'fit' => 'cover', 'round' => 'md'] as $key => $default) {
             $value = sanitize_key((string) ($style[$key] ?? $default));
             if ($value !== '' && $value !== $default) {
                 $classes[] = 'nk-' . $key . '-' . $value;
