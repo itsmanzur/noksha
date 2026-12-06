@@ -3,7 +3,7 @@ Contributors: noksha
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.2.0
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -149,7 +149,7 @@ Landing pages load only Noksha's own scripts. Add that plugin's shortcode with a
 
 == Changelog ==
 
-= Unreleased =
+= 0.3.0 =
 * Section space: the Look panel's Spacing has a new None choice: no margin or padding above or below, so sections and colour bands meet edge to edge.
 * Section width: every section's Look panel has a Width choice: Narrow (760 px), Normal (the page column), Wide (up to 1440 px, 16 px each side) or Full width (edge to edge, no side space). Wide and Full go past the column on large screens and look the same on phones. Colour bands and these widths now follow the visible width, so a scrollbar no longer pushes them off centre.
 * Go live: a new screen (Setup > Go live, also the Sandbox / Live button in the top bar) checks what still stands in the way of real orders: test mode, HTTPS, permalinks, the time zone, error messages shown on pages, the store name, the payments that are on (bKash and Nagad numbers, their API keys for automatic checks, SSLCommerz keys), SMS, each courier's login and the webhook secret, the ad pixels (a Meta test event code still set, counting sales later without the Conversions API token), and a published page. Red stops real orders or payments, yellow costs sales or tracking; each has a button to where it is fixed. Home shows a short line while something is red or test mode is on.
