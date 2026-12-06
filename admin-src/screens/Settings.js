@@ -14,6 +14,7 @@ import {
   Textarea,
   Toggle,
 } from '../ui';
+import { PrivacyTools } from './PrivacyTools';
 
 const SMS_EVENTS = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled', 'abandoned', 'review'];
 
@@ -22,6 +23,7 @@ const TABS = [
   { id: 'tracking', labelKey: 'settings.tabTracking' },
   { id: 'sms', labelKey: 'settings.tabSms' },
   { id: 'fraud', labelKey: 'settings.tabFraud' },
+  { id: 'privacy', labelKey: 'settings.tabPrivacy' },
   { id: 'advanced', labelKey: 'settings.tabAdvanced' },
 ];
 
@@ -426,6 +428,8 @@ export function Settings({ t, locale }) {
         />
       </Card>
     );
+  } else if (tab === 'privacy') {
+    panel = <PrivacyTools t={t} locale={locale} />;
   } else {
     panel = (
       <Card className="nk-settings-card" title={t('settings.tabAdvanced')}>

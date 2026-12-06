@@ -70,6 +70,16 @@ final class Failures {
         delete_option(self::OPTION);
     }
 
+    /** Taken out when a buyer's data is erased. */
+    public static function forget(array $phones, array $order_ids): void {
+        $phones = array_filter(array_map(static fn ($phone) => preg_replace('/[^\d+]/', '', (string) $phone), $phones));
+        $rows = self::stored();
+        $left = array_filter($rows, static fn ($row) => !($row['phone'] !== '' && in_array($row['phone'], $phones, true)) && !($row['order_id'] > 0 && in_array($row['order_id'], $order_ids, true)));
+        if (count($left) !== count($rows)) {
+            self::save($left);
+        }
+    }
+
     /** An order's failures of this kind are over. */
     public static function resolve(string $type, int $order_id): void {
         $rows = self::stored();

@@ -1981,6 +1981,98 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(str_contains($se_show(), 'Noksha: Something broke') && $se_show() === '', 'an administrator sees it once, and it does not stay');
     wp_set_current_user($se_user);
 
+    // ---- A buyer's data: find, copy, erase ----
+    $pd = Noksha\Privacy\PersonalData::class;
+    global $wpdb;
+    $pd_orders = Orders::table();
+    $pd_phone = '01711990011';
+    $pd_other = '01711990022';
+    $wpdb->query("DELETE FROM {$pd_orders} WHERE order_number LIKE 'NKPRIV-%'"); // phpcs:ignore
+    $pd_now = current_time('mysql');
+    $pd_row = static fn (string $number, string $status, string $phone, string $email) => [
+        'order_number' => $number, 'status' => $status, 'customer_name' => 'Rahim Uddin', 'phone' => $phone, 'email' => $email,
+        'district_name' => 'Dhaka', 'address' => 'House 5, Road 7', 'total' => 1250, 'customer_note' => 'Call after 5pm',
+        'attribution' => '{"utm_source":"facebook","cip":"203.0.113.9","cua":"TestBrowser/1.0"}', 'session_id' => 'sess-priv',
+        'extra' => '[{"label":"Size","value":"XL"}]', 'created_at' => $pd_now, 'updated_at' => $pd_now,
+    ];
+    $wpdb->insert($pd_orders, $pd_row('NKPRIV-1', 'delivered', $pd_phone, 'rahim@example.com'));
+    $pd_id1 = (int) $wpdb->insert_id;
+    $wpdb->insert($pd_orders, $pd_row('NKPRIV-2', 'pending', $pd_phone, 'rahim@example.com'));
+    $pd_id2 = (int) $wpdb->insert_id;
+    $wpdb->insert($pd_orders, $pd_row('NKPRIV-3', 'delivered', $pd_phone, ''));
+    $pd_id3 = (int) $wpdb->insert_id;
+    $wpdb->insert($pd_orders, $pd_row('NKPRIV-4', 'delivered', $pd_other, 'other@example.com'));
+    $pd_id4 = (int) $wpdb->insert_id;
+    $wpdb->insert(Orders::payments_table(), ['order_id' => $pd_id1, 'gateway' => 'sslcommerz', 'raw_response' => '{"cus_name":"Rahim Uddin"}', 'created_at' => $pd_now, 'updated_at' => $pd_now]);
+    Orders::add_note($pd_id1, 'Rahim asked to deliver to the office');
+    $wpdb->insert(Noksha\Leads\Repository::table(), ['page_id' => 0, 'phone' => $pd_phone, 'name' => 'Rahim', 'created_at' => $pd_now, 'updated_at' => $pd_now]);
+    $wpdb->insert(Noksha\Leads\Repository::table(), ['page_id' => 0, 'phone' => $pd_other, 'name' => 'Someone else', 'created_at' => $pd_now, 'updated_at' => $pd_now]);
+    $pd_review = wp_insert_comment(['comment_post_ID' => 1, 'comment_author' => 'Rahim', 'comment_content' => 'Good cloth', 'comment_type' => 'review', 'comment_approved' => 1]);
+    update_comment_meta($pd_review, '_noksha_order', $pd_id1);
+    Noksha\Support\Failures::add('sms', '1007', ['phone' => $pd_phone, 'order_id' => $pd_id1]);
+    Noksha\Support\Failures::add('sms', '1007', ['phone' => $pd_other]);
+
+    $pd_by_email = $pd::find('Rahim@Example.com', '');
+    check(array_column($pd_by_email['orders'], 'order_number') === ['NKPRIV-1', 'NKPRIV-2'] && count($pd_by_email['leads']) === 1 && $pd_by_email['leads'][0]['phone'] === $pd_phone, 'by email: that email\'s orders, and the unfinished orders on their phone; not another buyer');
+    $pd_by_phone = $pd::find('', '+880 1711-990011');
+    check(array_column($pd_by_phone['orders'], 'order_number') === ['NKPRIV-1', 'NKPRIV-2', 'NKPRIV-3'], 'by phone, written any way: also the order that has no email');
+    check($pd::find('', '')['orders'] === [] && $pd::find('not an email', '')['orders'] === [], 'nothing typed finds nothing');
+    check($pd::resolve('NKPRIV-3') === ['email' => '', 'phone' => $pd_phone] && $pd::resolve('a@b.com')['email'] === 'a@b.com', 'an order number leads to its phone; an @ is an email');
+
+    $pd_groups = $pd::export($pd_by_phone);
+    $pd_text = wp_json_encode($pd_groups);
+    check(count($pd_groups) === 5 && str_contains($pd_text, '203.0.113.9') && str_contains($pd_text, 'House 5') && str_contains($pd_text, 'facebook') && str_contains($pd_text, 'Good cloth') && str_contains($pd_text, 'Size'), 'the copy has the orders, the unfinished order, the review, the address, IP and campaign');
+    $pd_wp = $pd::wp_export('rahim@example.com');
+    check($pd_wp['done'] && count($pd_wp['data']) === 4 && isset(apply_filters('wp_privacy_personal_data_exporters', [])['noksha']) && isset(apply_filters('wp_privacy_personal_data_erasers', [])['noksha']), 'WordPress\'s own export tool includes Noksha');
+
+    $pd_done = $pd::wp_erase('rahim@example.com');
+    check($pd_done['items_removed'] && $pd_done['items_retained'] && count($pd_done['messages']) === 1 && str_contains($pd_done['messages'][0], 'NKPRIV-2'), 'erasing keeps the open order and says so');
+    $pd_one = Orders::find($pd_id1);
+    check($pd_one['customer_name'] === '[erased]' && $pd_one['phone'] === '' && $pd_one['email'] === '' && $pd_one['address'] === '' && $pd_one['customer_note'] === '' && $pd_one['attribution'] === '' && $pd_one['session_id'] === '' && $pd_one['extra'] === '', 'a finished order loses every personal detail');
+    check((float) $pd_one['total'] === 1250.0 && $pd_one['status'] === 'delivered' && $pd_one['district_name'] === 'Dhaka' && $pd_one['order_number'] === 'NKPRIV-1', 'and keeps what the books and reports need');
+    check(Orders::notes($pd_id1) !== [] && count(Orders::notes($pd_id1)) === 1 && Orders::notes($pd_id1)[0]['note'] === 'Personal data erased.', 'its notes are replaced by one line saying so');
+    // get_var() answers null for an empty text, so the row itself is read.
+    $pd_pay = $wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE order_id = %d', Orders::payments_table(), $pd_id1), ARRAY_A);
+    check(is_array($pd_pay) && $pd_pay['raw_response'] === '' && $pd_pay['gateway'] === 'sslcommerz', 'the payment replies are cleared');
+    check(Orders::find($pd_id2)['customer_name'] === 'Rahim Uddin' && Orders::find($pd_id2)['phone'] === $pd_phone, 'the open order is untouched');
+    check((int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE phone = %s', Noksha\Leads\Repository::table(), $pd_phone)) === 0 && (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE phone = %s', Noksha\Leads\Repository::table(), $pd_other)) === 1, 'the unfinished orders go, another buyer\'s stay');
+    $pd_comment = get_comment($pd_review);
+    check($pd_comment->comment_author === 'Anonymous' && $pd_comment->comment_content === 'Good cloth', 'the review keeps its words and loses the name');
+    check(array_column(Noksha\Support\Failures::all(), 'phone') === [$pd_other], 'the failure log forgets this buyer, not others');
+    check(Orders::find($pd_id4)['customer_name'] === 'Rahim Uddin' && Orders::find($pd_id3)['customer_name'] === 'Rahim Uddin', 'an order not asked for stays; a phone-only order is not reached by an email request');
+
+    $pd_again = $pd::erase($pd::find('', $pd_phone));
+    check($pd_again['removed'] === 1 && $pd_again['retained'] === 1, 'erasing by phone takes the phone-only order and again keeps the open one');
+    $wpdb->update($pd_orders, ['status' => 'cancelled'], ['id' => $pd_id2]);
+    check($pd::erase($pd::find('rahim@example.com', ''))['removed'] === 1 && Orders::find($pd_id2)['phone'] === '', 'once the order is closed it can be erased too');
+
+    $pd_user = get_current_user_id();
+    $pd_admin = (int) get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0];
+    wp_set_current_user($pd_admin);
+    $pd_req = new WP_REST_Request('POST', '/noksha/v1/privacy/find');
+    $pd_req->set_param('query', 'NKPRIV-4');
+    $pd_sum = rest_do_request($pd_req)->get_data();
+    check(count($pd_sum['orders']) === 1 && $pd_sum['orders'][0]['erasable'] && $pd_sum['leads'] === 1, 'the screen finds a buyer by order number');
+    $pd_req = new WP_REST_Request('POST', '/noksha/v1/privacy/export');
+    $pd_req->set_param('query', $pd_other);
+    check(count(rest_do_request($pd_req)->get_data()['groups']) === 2, 'and downloads a copy');
+    $pd_req = new WP_REST_Request('POST', '/noksha/v1/privacy/erase');
+    $pd_req->set_param('query', $pd_other);
+    $pd_out = rest_do_request($pd_req)->get_data();
+    check($pd_out['removed'] === 2 && $pd_out['summary']['orders'] === [] && Orders::find($pd_id4)['email'] === '', 'and erases');
+    wp_set_current_user(0);
+    check(in_array(rest_do_request(new WP_REST_Request('POST', '/noksha/v1/privacy/erase'))->get_status(), [401, 403], true), 'only the shop owner can erase');
+    wp_set_current_user($pd_user);
+    $pd_policy = wp_json_encode(array_map(static fn () => 1, [])) . (new ReflectionMethod(Noksha\Admin\Privacy::class, 'content'))->invoke(new Noksha\Admin\Privacy());
+    check(str_contains($pd_policy, 'Delivery problems'), 'the suggested policy text mentions the failure log');
+
+    $wpdb->query("DELETE FROM {$pd_orders} WHERE order_number LIKE 'NKPRIV-%'"); // phpcs:ignore
+    $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE order_id IN (%d, %d, %d, %d)', Orders::notes_table(), $pd_id1, $pd_id2, $pd_id3, $pd_id4));
+    $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE order_id IN (%d, %d, %d, %d)', Orders::payments_table(), $pd_id1, $pd_id2, $pd_id3, $pd_id4));
+    $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE name IN (%s, %s)', Noksha\Leads\Repository::table(), 'Rahim', 'Someone else'));
+    wp_delete_comment($pd_review, true);
+    Noksha\Support\Failures::clear();
+
     // ---- Failure log ----
     $fl = Noksha\Support\Failures::class;
     $sb = Noksha\Notify\SmsBalance::class;

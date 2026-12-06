@@ -3052,6 +3052,29 @@ a.nk-btn-ghost {
   margin: 0 0 8px;
   font-size: 1.25em;
 }
+.nk-privacy-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.nk-privacy-search > :first-child {
+  flex: 1 1 260px;
+}
+.nk-privacy-orders {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.nk-privacy-orders li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--nk-border);
+}
 .nk-log-list {
   margin: 0;
 }

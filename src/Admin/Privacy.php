@@ -54,6 +54,10 @@ final class Privacy {
                 __('Phone numbers linked to fake or abusive orders may be added to a block list so further orders from them can be refused.', 'noksha'),
             ],
             [
+                __('Delivery problems', 'noksha'),
+                __('When a text message, courier booking or payment check fails, the shop keeps a short note of it, with the order number and phone number, for 30 days so the team can sort it out.', 'noksha'),
+            ],
+            [
                 __('How long we keep it', 'noksha'),
                 __('[Edit this: state how long you keep orders, incomplete orders and block-list entries, for example for as long as needed for accounting and delivery disputes.] You can ask us to see or delete the data we hold about you.', 'noksha'),
             ],

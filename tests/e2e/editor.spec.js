@@ -138,6 +138,29 @@ test.describe('editor: WooCommerce product', () => {
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
 
+  test('privacy: find a buyer by order number, see what is held', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route(/noksha(\/|%2F)v1(\/|%2F)privacy(\/|%2F)find/, (route) => route.fulfill({
+      json: { orders: [
+        { id: 1, number: 'NK-1', status: 'delivered', date: '2026-12-01 10:00:00', total: 1250, erasable: true },
+        { id: 2, number: 'NK-2', status: 'pending', date: '2026-12-02 10:00:00', total: 900, erasable: false },
+      ], leads: 1, reviews: 0, blocked: false },
+    }));
+    await page.goto(`${fixture.adminUrl}#/settings/privacy`);
+    await expect(page.locator('.nk-settings-nav button.is-active')).toHaveText('Privacy', { timeout: 20000 });
+    await page.getByLabel('Phone number, email or order number').fill('NK-1');
+    await page.getByRole('button', { name: 'Find' }).click();
+    await expect(page.locator('.nk-privacy-orders li')).toHaveCount(2);
+    await expect(page.getByText('still open')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Erase personal data' })).toBeEnabled();
+    await page.screenshot({ path: testInfo.outputPath('privacy.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Erase personal data' }).click();
+    await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
   test('laptop screen: icon menu, menus stay in view, full screen', async ({ page }, testInfo) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));

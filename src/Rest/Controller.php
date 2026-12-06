@@ -299,6 +299,14 @@ final class Controller {
             },
             'permission_callback' => [$this, 'can_manage'],
         ]);
+        // One buyer's data: find, copy, erase. By email, phone number or order number.
+        foreach (['find' => 'privacy_find', 'export' => 'privacy_export', 'erase' => 'privacy_erase'] as $path => $callback) {
+            register_rest_route('noksha/v1', '/privacy/' . $path, [
+                'methods' => 'POST',
+                'callback' => [$this, $callback],
+                'permission_callback' => [$this, 'can_settings'],
+            ]);
+        }
         register_rest_route('noksha/v1', '/ad-results', [
             'methods' => 'GET',
             'callback' => static fn (\WP_REST_Request $request): array => \Noksha\Analytics\AdResults::report((int) $request->get_param('range')),
@@ -388,6 +396,25 @@ final class Controller {
             'balance' => \Noksha\Notify\SmsBalance::status(),
             'mode' => \Noksha\Notify\Sms::mode(),
         ];
+    }
+
+    private function privacy_found(\WP_REST_Request $request): array {
+        $who = \Noksha\Privacy\PersonalData::resolve((string) $request->get_param('query'));
+        return \Noksha\Privacy\PersonalData::find($who['email'], $who['phone']);
+    }
+
+    public function privacy_find(\WP_REST_Request $request): array {
+        return \Noksha\Privacy\PersonalData::summary($this->privacy_found($request));
+    }
+
+    public function privacy_export(\WP_REST_Request $request): array {
+        return ['groups' => \Noksha\Privacy\PersonalData::export($this->privacy_found($request))];
+    }
+
+    public function privacy_erase(\WP_REST_Request $request): array {
+        $found = $this->privacy_found($request);
+        $result = \Noksha\Privacy\PersonalData::erase($found);
+        return $result + ['summary' => \Noksha\Privacy\PersonalData::summary($this->privacy_found($request))];
     }
 
     public function get_shell(): array {
