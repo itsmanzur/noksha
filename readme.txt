@@ -3,7 +3,7 @@ Contributors: noksha
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -149,7 +149,7 @@ Landing pages load only Noksha's own scripts. Add that plugin's shortcode with a
 
 == Changelog ==
 
-= Unreleased =
+= 0.3.1 =
 * Easier section editing: name any section (a name box at the top of its panel, or double-click it in the list; only you see the name); the Look panel is split into Appearance, Image and When to show, and the last one stays closed until used; Copy look and Paste look carry a section's background, spacing, width, text size and image style to other sections.
 
 = 0.3.0 =
