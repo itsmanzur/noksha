@@ -1981,6 +1981,52 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(str_contains($se_show(), 'Noksha: Something broke') && $se_show() === '', 'an administrator sees it once, and it does not stay');
     wp_set_current_user($se_user);
 
+    // ---- Old data cleanup ----
+    $cl = Noksha\Support\Cleanup::class;
+    global $wpdb;
+    $cl_events = Noksha\Analytics\Tracker::table();
+    $cl_leads = Noksha\Leads\Repository::table();
+    $cl_ago = static fn (int $days): string => wp_date('Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS);
+    $wpdb->query("DELETE FROM {$cl_events} WHERE session_id LIKE 'nkcl-%'"); // phpcs:ignore
+    $wpdb->query("DELETE FROM {$cl_leads} WHERE name LIKE 'NKCL %'"); // phpcs:ignore
+    foreach ([['old', 200], ['mid', 100], ['new', 5]] as [$cl_tag, $cl_days]) {
+        $wpdb->insert($cl_events, ['page_id' => 0, 'event_name' => 'page_view', 'session_id' => 'nkcl-' . $cl_tag, 'created_at' => $cl_ago($cl_days)]);
+        $wpdb->insert($cl_leads, ['page_id' => 0, 'phone' => '01711880000', 'name' => 'NKCL ' . $cl_tag, 'created_at' => $cl_ago($cl_days), 'updated_at' => $cl_ago($cl_days)]);
+    }
+    $cl_orders = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Orders::table());
+    $cl_has = static fn (string $table, string $column, string $like): int => (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE %i LIKE %s', $table, $column, $like));
+    check($cl::days() === ['events' => 180, 'leads' => 180], 'by default page views and unfinished orders are kept 180 days');
+    $cl_before = $cl::status();
+    check($cl_before['pending']['events'] >= 1 && $cl_before['pending']['leads'] >= 1, 'the screen can say how much is due');
+    $cl_ran = $cl::run();
+    check($cl_ran['events'] >= 1 && $cl_ran['leads'] >= 1 && $cl_has($cl_events, 'session_id', 'nkcl-old') === 0 && $cl_has($cl_leads, 'name', 'NKCL old') === 0, 'a run removes what is older than the limit');
+    check($cl_has($cl_events, 'session_id', 'nkcl-mid') === 1 && $cl_has($cl_events, 'session_id', 'nkcl-new') === 1 && $cl_has($cl_leads, 'name', 'NKCL mid') === 1 && $cl_has($cl_leads, 'name', 'NKCL new') === 1, 'and keeps what is newer');
+    check((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Orders::table()) === $cl_orders, 'orders are never touched');
+    check($cl::status()['last']['events'] === $cl_ran['events'] && $cl::status()['pending'] === ['events' => 0, 'leads' => 0], 'the last run is remembered and nothing is left due');
+    add_filter('option_noksha_settings', $cl_s = static function ($value) {
+        $value['cleanup'] = ['events_days' => 90, 'leads_days' => 0];
+        return $value;
+    });
+    $cl_90 = $cl::run();
+    check($cl_90['events'] >= 1 && $cl_has($cl_events, 'session_id', 'nkcl-mid') === 0 && $cl_has($cl_events, 'session_id', 'nkcl-new') === 1 && $cl_has($cl_leads, 'name', 'NKCL mid') === 1 && $cl_90['leads'] === 0, '90 days takes the 100-day-old page view; "for ever" leaves the unfinished orders alone');
+    remove_filter('option_noksha_settings', $cl_s);
+    $cl_saved = Options::update_settings(['cleanup' => ['events_days' => 7, 'leads_days' => 365]]);
+    check($cl_saved['cleanup'] === ['events_days' => 180, 'leads_days' => 365], 'a limit that is not on the list becomes the default');
+    Options::update_settings(['cleanup' => ['events_days' => 180, 'leads_days' => 180]]);
+    $cl::ensure_scheduled();
+    check((bool) wp_next_scheduled($cl::HOOK) && wp_get_schedule($cl::HOOK) === 'daily', 'the cleanup is a daily task');
+    check((bool) $wpdb->get_row("SHOW INDEX FROM {$cl_events} WHERE Key_name = 'created_at'"), 'page views have an index on their date');
+    $cl_user = get_current_user_id();
+    wp_set_current_user((int) get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0]);
+    $wpdb->insert($cl_events, ['page_id' => 0, 'event_name' => 'page_view', 'session_id' => 'nkcl-old', 'created_at' => $cl_ago(400)]);
+    check(rest_do_request(new WP_REST_Request('GET', '/noksha/v1/cleanup'))->get_data()['pending']['events'] >= 1, 'REST: the due figures');
+    check(rest_do_request(new WP_REST_Request('POST', '/noksha/v1/cleanup/run'))->get_data()['last']['events'] >= 1 && $cl_has($cl_events, 'session_id', 'nkcl-old') === 0, 'REST: clean now');
+    wp_set_current_user(0);
+    check(in_array(rest_do_request(new WP_REST_Request('POST', '/noksha/v1/cleanup/run'))->get_status(), [401, 403], true), 'only the shop owner can clean');
+    wp_set_current_user($cl_user);
+    $wpdb->query("DELETE FROM {$cl_events} WHERE session_id LIKE 'nkcl-%'"); // phpcs:ignore
+    $wpdb->query("DELETE FROM {$cl_leads} WHERE name LIKE 'NKCL %'"); // phpcs:ignore
+
     // ---- A buyer's data: find, copy, erase ----
     $pd = Noksha\Privacy\PersonalData::class;
     global $wpdb;

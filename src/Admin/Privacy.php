@@ -59,7 +59,7 @@ final class Privacy {
             ],
             [
                 __('How long we keep it', 'noksha'),
-                __('[Edit this: state how long you keep orders, incomplete orders and block-list entries, for example for as long as needed for accounting and delivery disputes.] You can ask us to see or delete the data we hold about you.', 'noksha'),
+                __('Page views and unfinished orders are deleted automatically after the number of days set in the plugin settings. [Edit this: state how long you keep orders and block-list entries, for example for as long as needed for accounting and delivery disputes.] You can ask us to see or delete the data we hold about you.', 'noksha'),
             ],
         ];
 

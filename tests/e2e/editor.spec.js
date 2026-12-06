@@ -161,6 +161,24 @@ test.describe('editor: WooCommerce product', () => {
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
 
+  test('old data: the limits, what is due, clean now asks first', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route(/noksha(\/|%2F)v1(\/|%2F)cleanup/, (route) => route.fulfill({
+      json: { days: { events: 180, leads: 180 }, pending: { events: 1200, leads: 30 }, last: { time: Math.floor(Date.now() / 1000) - 3600, events: 5, leads: 1 } },
+    }));
+    await page.goto(`${fixture.adminUrl}#/settings/advanced`);
+    await expect(page.getByRole('heading', { name: 'Old data' })).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText(/1,200 page views and 30 unfinished orders/)).toBeVisible();
+    await page.getByLabel('Keep page views for').selectOption('365');
+    await expect(page.getByText('Unsaved changes')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('old-data.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Clean now' }).click();
+    await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
   test('laptop screen: icon menu, menus stay in view, full screen', async ({ page }, testInfo) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));

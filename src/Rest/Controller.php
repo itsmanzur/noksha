@@ -307,6 +307,20 @@ final class Controller {
                 'permission_callback' => [$this, 'can_settings'],
             ]);
         }
+        // Old page-view records and unfinished orders: what is due, and clean now.
+        register_rest_route('noksha/v1', '/cleanup', [
+            'methods' => 'GET',
+            'callback' => static fn (): array => \Noksha\Support\Cleanup::status(),
+            'permission_callback' => [$this, 'can_settings'],
+        ]);
+        register_rest_route('noksha/v1', '/cleanup/run', [
+            'methods' => 'POST',
+            'callback' => static function (): array {
+                \Noksha\Support\Cleanup::run();
+                return \Noksha\Support\Cleanup::status();
+            },
+            'permission_callback' => [$this, 'can_settings'],
+        ]);
         register_rest_route('noksha/v1', '/ad-results', [
             'methods' => 'GET',
             'callback' => static fn (\WP_REST_Request $request): array => \Noksha\Analytics\AdResults::report((int) $request->get_param('range')),
