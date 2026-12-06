@@ -149,6 +149,9 @@ Landing pages load only Noksha's own scripts. Add that plugin's shortcode with a
 
 == Changelog ==
 
+= Unreleased =
+* Easier section editing: name any section (a name box at the top of its panel, or double-click it in the list; only you see the name); the Look panel is split into Appearance, Image and When to show, and the last one stays closed until used; Copy look and Paste look carry a section's background, spacing, width, text size and image style to other sections.
+
 = 0.3.0 =
 * Section space: the Look panel's Spacing has a new None choice: no margin or padding above or below, so sections and colour bands meet edge to edge.
 * Section width: every section's Look panel has a Width choice: Narrow (760 px), Normal (the page column), Wide (up to 1440 px, 16 px each side) or Full width (edge to edge, no side space). Wide and Full go past the column on large screens and look the same on phones. Colour bands and these widths now follow the visible width, so a scrollbar no longer pushes them off centre.

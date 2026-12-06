@@ -15,6 +15,7 @@ export function EditorSectionList({
   onToggle,
   onDuplicate,
   onRemove,
+  onRename,
   onReorder,
   onAdd,
   onOpenSettings,
@@ -23,6 +24,27 @@ export function EditorSectionList({
   const [over, setOver] = useState(-1);
   const sections = page.sections;
   const [reach, setReach] = useState(null);
+  const [renaming, setRenaming] = useState('');
+  const [draft, setDraft] = useState('');
+  const clickTimer = useRef(0);
+
+  // One click opens the section; a double click renames it instead, so the open waits a moment.
+  function openSoon(id) {
+    window.clearTimeout(clickTimer.current);
+    clickTimer.current = window.setTimeout(() => onOpen(id), 220);
+  }
+  function startRename(item) {
+    window.clearTimeout(clickTimer.current);
+    setDraft(item.name || '');
+    setRenaming(item.id);
+  }
+  function finishRename(item, save) {
+    setRenaming('');
+    if (save && draft.trim() !== (item.name || '')) {
+      onRename(item.id, draft.trim());
+    }
+  }
+  useEffect(() => () => window.clearTimeout(clickTimer.current), []);
 
   // How far visitors scrolled over the last 30 days; empty until the page has had visits.
   useEffect(() => {
@@ -84,11 +106,32 @@ export function EditorSectionList({
               }}
             >
               <span className="nk-grip" title={t('editor.dragHint')}><Icon name="grip" size={16} /></span>
-              <button type="button" className="nk-block-main" onClick={() => onOpen(item.id)}>
+              {renaming === item.id ? (
+                <div className="nk-block-main is-renaming">
+                  <span className="nk-block-icon"><Icon name={SECTION_ICONS[item.type]} /></span>
+                  <input
+                    className="nk-rename"
+                    type="text"
+                    autoFocus
+                    maxLength={60}
+                    value={draft}
+                    placeholder={t('section.' + item.type)}
+                    aria-label={t('prop.sectionName')}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onBlur={() => finishRename(item, true)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') finishRename(item, true);
+                      if (event.key === 'Escape') finishRename(item, false);
+                    }}
+                  />
+                </div>
+              ) : (
+              <button type="button" className="nk-block-main" title={t('editor.renameHint')} onClick={() => openSoon(item.id)} onDoubleClick={() => startRename(item)}>
                 <span className="nk-block-icon"><Icon name={SECTION_ICONS[item.type]} /></span>
                 <span className="nk-block-text">
                   <strong>
-                    {t('section.' + item.type)}
+                    {item.name || t('section.' + item.type)}
+                    {item.name ? <em className="nk-tag">{t('section.' + item.type)}</em> : null}
                     {item.hidden ? <em className="nk-tag">{t('editor.hiddenTag')}</em> : null}
                     {!item.hidden && item.style && (item.style.show === 'mobile' || item.style.show === 'desktop')
                       ? <em className="nk-tag">{t('look.show.' + item.style.show)}</em>
@@ -103,6 +146,7 @@ export function EditorSectionList({
                   ) : null}
                 </span>
               </button>
+              )}
               <span className="nk-block-tools">
                 <IconButton icon="up" label={t('editor.up')} disabled={index === 0} onClick={() => onReorder(index, index - 1)} />
                 <IconButton icon="down" label={t('editor.down')} disabled={index === sections.length - 1} onClick={() => onReorder(index, index + 1)} />

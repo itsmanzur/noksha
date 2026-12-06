@@ -974,6 +974,39 @@ a.nk-btn-ghost {
   margin-top: 14px;
 }
 
+.nk-look-tools {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.nk-fold {
+  border-top: 1px solid var(--nk-ed-line);
+  padding: 4px 0 12px;
+}
+
+.nk-fold > summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 700;
+  font-size: calc(0.85rem * var(--nk-ui-scale, 1));
+}
+
+.nk-fold > .nk-ed-field,
+.nk-fold > .nk-field {
+  margin-top: 12px;
+}
+
+.nk-rename {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid var(--nk-brand, #0f766e);
+  border-radius: 6px;
+}
+
 .nk-swatches {
   display: flex;
   flex-wrap: wrap;

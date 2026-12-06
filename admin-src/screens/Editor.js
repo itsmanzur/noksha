@@ -627,6 +627,12 @@ export function Editor({ t, id, go }) {
     )));
   }
 
+  function renameSection(sectionId, name) {
+    setSections((sections) => sections.map((section) => (
+      section.id === sectionId ? { ...section, name } : section
+    )));
+  }
+
   function patchSectionStyle(sectionId, style) {
     setSections((sections) => sections.map((section) => (
       section.id === sectionId ? { ...section, style: { ...(section.style || {}), ...style } } : section
@@ -920,6 +926,7 @@ export function Editor({ t, id, go }) {
                   onToggle={toggleHidden}
                   onDuplicate={duplicateSection}
                   onRemove={removeSection}
+                  onRename={renameSection}
                   onReorder={reorder}
                   onAdd={() => setAddOpen(true)}
                   onOpenSettings={() => openSettings(settingsTab)}
@@ -938,6 +945,7 @@ export function Editor({ t, id, go }) {
                   onTranslation={setTranslation}
                   onPatchSection={patchSection}
                   onPatchStyle={patchSectionStyle}
+                  onRename={renameSection}
                   onOpenSettings={openSettings}
                   onToggleHidden={toggleHidden}
                   onRemoveSection={removeSection}
@@ -1084,6 +1092,7 @@ function EditorInspector({
   onTranslation,
   onPatchSection,
   onPatchStyle,
+  onRename,
   onOpenSettings,
   onToggleHidden,
   onRemoveSection,
@@ -1132,11 +1141,19 @@ function EditorInspector({
           </button>
           <h2>
             <span className="nk-head-icon"><Icon name={SECTION_ICONS[section.type]} /></span>
-            {t('section.' + section.type)}
+            {section.name || t('section.' + section.type)}
           </h2>
           <p className="nk-muted">{t('sectionHelp.' + section.type)}</p>
         </div>
         <div className="nk-panel-body">
+          <TextField
+            label={t('prop.sectionName')}
+            help={t('prop.sectionNameHelp')}
+            value={section.name}
+            maxLength={60}
+            placeholder={t('section.' + section.type)}
+            onChange={(name) => onRename(section.id, name)}
+          />
           {section.hidden ? (
             <p className="nk-note"><Icon name="eyeOff" size={16} /> {t('editor.hiddenNote')}</p>
           ) : null}
@@ -1163,7 +1180,7 @@ function EditorInspector({
                 onEditForm={() => setFormOpen(true)}
                 offer={page.offer}
               />
-              <StyleFields t={t} section={section} onChange={(style) => onPatchStyle(section.id, style)} />
+              <StyleFields key={section.id} t={t} section={section} onChange={(style) => onPatchStyle(section.id, style)} />
               <SaveToLibrary
                 key={'save-' + section.id}
                 t={t}
@@ -1971,6 +1988,9 @@ function SaveToLibrary({ t, label, help, defaultName, onSave }) {
   );
 }
 
+/** The last copied section look (background, spacing, width, text size, image style); kept while the editor is open. */
+let lookClip = null;
+
 function StyleFields({ t, section, onChange }) {
   if (SINGLE_TYPES.includes(section.type)) {
     return null;
@@ -1988,65 +2008,58 @@ function StyleFields({ t, section, onChange }) {
   const show = STYLE_SHOWS.includes(style.show) ? style.show : 'all';
   const when = STYLE_WHENS.includes(style.when) ? style.when : 'always';
   const hasImage = STYLE_IMAGE_TYPES.includes(section.type);
+  const [, refresh] = useState(0);
+  function copyLook() {
+    lookClip = { bg, space, size, width, ratio, fit, round };
+    refresh((n) => n + 1);
+  }
+  function pasteLook() {
+    if (lookClip) onChange({ ...lookClip });
+  }
   return (
     <div className="nk-style-box">
       <h3 className="nk-group-title">{t('look.title')}</h3>
-      {layouts.length > 1 ? (
-        <Field label={t('look.layout')}>
-          <Choice label={t('look.layout')} value={layout} options={layouts.map((key) => [key, t('look.layout.' + key)])} onChange={(value) => onChange({ layout: value })} />
+      <div className="nk-look-tools">
+        <button type="button" className="nk-btn-ghost" onClick={copyLook}>{t('look.copy')}</button>
+        <button type="button" className="nk-btn-ghost" disabled={!lookClip} title={t('look.pasteHelp')} onClick={pasteLook}>{t('look.paste')}</button>
+      </div>
+      <details className="nk-fold" open>
+        <summary>{t('look.groupLook')}</summary>
+        {layouts.length > 1 ? (
+          <Field label={t('look.layout')}>
+            <Choice label={t('look.layout')} value={layout} options={layouts.map((key) => [key, t('look.layout.' + key)])} onChange={(value) => onChange({ layout: value })} />
+          </Field>
+        ) : null}
+        <Field label={t('look.background')}>
+          <div className="nk-swatches" role="radiogroup" aria-label={t('look.background')}>
+            {STYLE_BACKGROUNDS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={bg === key}
+                title={t('look.bg.' + key)}
+                className={`nk-swatch nk-swatch-${key}${bg === key ? ' is-active' : ''}`}
+                onClick={() => onChange({ bg: key })}
+              >
+                <span className="nk-sr">{t('look.bg.' + key)}</span>
+              </button>
+            ))}
+          </div>
         </Field>
-      ) : null}
-      <Field label={t('look.background')}>
-        <div className="nk-swatches" role="radiogroup" aria-label={t('look.background')}>
-          {STYLE_BACKGROUNDS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              aria-checked={bg === key}
-              title={t('look.bg.' + key)}
-              className={`nk-swatch nk-swatch-${key}${bg === key ? ' is-active' : ''}`}
-              onClick={() => onChange({ bg: key })}
-            >
-              <span className="nk-sr">{t('look.bg.' + key)}</span>
-            </button>
-          ))}
-        </div>
-      </Field>
-      <Field label={t('look.show')} help={t('look.showHelp')}>
-        <Choice label={t('look.show')} value={show} options={STYLE_SHOWS.map((key) => [key, t('look.show.' + key)])} onChange={(value) => onChange({ show: value })} />
-      </Field>
-      <label className="nk-field">
-        <span>{t('look.when')}</span>
-        <select value={when} onChange={(event) => onChange({ when: event.target.value })}>
-          {STYLE_WHENS.map((key) => <option key={key} value={key}>{t('look.when.' + key)}</option>)}
-        </select>
-      </label>
-      {when === 'dates' ? (
-        <div className="nk-when-dates">
-          <label className="nk-field">
-            <span>{t('look.from')}</span>
-            <input type="datetime-local" value={style.from || ''} onChange={(event) => onChange({ from: event.target.value })} />
-          </label>
-          <label className="nk-field">
-            <span>{t('look.to')}</span>
-            <input type="datetime-local" value={style.to || ''} onChange={(event) => onChange({ to: event.target.value })} />
-          </label>
-        </div>
-      ) : null}
-      {when !== 'always' ? <p className="nk-help">{t('look.whenHelp')}</p> : null}
-      <Field label={t('look.spacing')}>
-        <Choice label={t('look.spacing')} value={space} options={STYLE_SPACINGS.map((key) => [key, t('look.space.' + key)])} onChange={(value) => onChange({ space: value })} />
-      </Field>
-      <Field label={t('look.width')} help={t('look.widthHelp')}>
-        <Choice label={t('look.width')} value={width} options={STYLE_WIDTHS.map((key) => [key, t('look.width.' + key)])} onChange={(value) => onChange({ width: value })} />
-      </Field>
-      <Field label={t('look.textSize')} help={t('look.textSizeHint').replace('{range}', headingRange(section.type, size))}>
-        <Choice label={t('look.textSize')} value={size} options={STYLE_SIZES.map((key) => [key, t('look.size.' + key)])} onChange={(value) => onChange({ size: value })} />
-      </Field>
+        <Field label={t('look.spacing')}>
+          <Choice label={t('look.spacing')} value={space} options={STYLE_SPACINGS.map((key) => [key, t('look.space.' + key)])} onChange={(value) => onChange({ space: value })} />
+        </Field>
+        <Field label={t('look.width')} help={t('look.widthHelp')}>
+          <Choice label={t('look.width')} value={width} options={STYLE_WIDTHS.map((key) => [key, t('look.width.' + key)])} onChange={(value) => onChange({ width: value })} />
+        </Field>
+        <Field label={t('look.textSize')} help={t('look.textSizeHint').replace('{range}', headingRange(section.type, size))}>
+          <Choice label={t('look.textSize')} value={size} options={STYLE_SIZES.map((key) => [key, t('look.size.' + key)])} onChange={(value) => onChange({ size: value })} />
+        </Field>
+      </details>
       {hasImage ? (
-        <>
-          <h3 className="nk-group-title">{t('look.image')}</h3>
+        <details className="nk-fold" open>
+          <summary>{t('look.image')}</summary>
           <Field label={t('look.ratio')}>
             <Choice label={t('look.ratio')} value={ratio} options={STYLE_RATIOS.map((key) => [key, t('look.ratio.' + key)])} onChange={(value) => onChange({ ratio: value })} />
           </Field>
@@ -2056,8 +2069,33 @@ function StyleFields({ t, section, onChange }) {
           <Field label={t('look.round')}>
             <Choice label={t('look.round')} value={round} options={STYLE_ROUNDS.map((key) => [key, t('look.round.' + key)])} onChange={(value) => onChange({ round: value })} />
           </Field>
-        </>
+        </details>
       ) : null}
+      <details className="nk-fold" open={show !== 'all' || when !== 'always'}>
+        <summary>{t('look.groupWhen')}</summary>
+        <Field label={t('look.show')} help={t('look.showHelp')}>
+          <Choice label={t('look.show')} value={show} options={STYLE_SHOWS.map((key) => [key, t('look.show.' + key)])} onChange={(value) => onChange({ show: value })} />
+        </Field>
+        <label className="nk-field">
+          <span>{t('look.when')}</span>
+          <select value={when} onChange={(event) => onChange({ when: event.target.value })}>
+            {STYLE_WHENS.map((key) => <option key={key} value={key}>{t('look.when.' + key)}</option>)}
+          </select>
+        </label>
+        {when === 'dates' ? (
+          <div className="nk-when-dates">
+            <label className="nk-field">
+              <span>{t('look.from')}</span>
+              <input type="datetime-local" value={style.from || ''} onChange={(event) => onChange({ from: event.target.value })} />
+            </label>
+            <label className="nk-field">
+              <span>{t('look.to')}</span>
+              <input type="datetime-local" value={style.to || ''} onChange={(event) => onChange({ to: event.target.value })} />
+            </label>
+          </div>
+        ) : null}
+        {when !== 'always' ? <p className="nk-help">{t('look.whenHelp')}</p> : null}
+      </details>
     </div>
   );
 }

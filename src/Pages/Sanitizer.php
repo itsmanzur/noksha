@@ -391,13 +391,15 @@ final class Sanitizer {
         if ($id === '') {
             $id = 's_' . wp_generate_password(8, false, false);
         }
+        // The owner's own name for the section, shown only in the editor's list.
+        $name = self::short($section['name'] ?? '', 60);
         return [
             'id' => $id,
             'type' => $type,
             'hidden' => !empty($section['hidden']),
             'props' => $clean,
             'style' => self::style($type, $section['style'] ?? []),
-        ];
+        ] + ($name !== '' ? ['name' => $name] : []);
     }
 
     /**
