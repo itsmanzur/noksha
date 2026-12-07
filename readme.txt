@@ -3,7 +3,7 @@ Contributors: noksha
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.3.1
+Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -149,7 +149,7 @@ Landing pages load only Noksha's own scripts. Add that plugin's shortcode with a
 
 == Changelog ==
 
-= Unreleased =
+= 0.4.0 =
 * New Tabs section (up to 6 tabs, tap or arrow keys to switch) for details, specs and delivery in one place.
 * The order button stuck to the bottom of the screen can now be turned off or given its own text (Order form section). More Columns blocks: a badge, empty space, and an optional link on a picture.
 * Columns section, richer: four ready-made looks to start from (Picture + text, 3 benefits, Text + button, Video + text); space between columns (small, normal, large); an optional box around each column (outline, tinted, shadow); new blocks for a heading, an icon with title and text, a YouTube or Vimeo video and a divider line; up to 8 blocks per column. Four columns now sit two by two on tablets.
