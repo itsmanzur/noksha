@@ -179,6 +179,31 @@ test.describe('editor: WooCommerce product', () => {
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
 
+  test('the link under the title opens the link field, and can be copied', async ({ page, context }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(fixture.adminUrl).origin });
+    await page.goto(`${fixture.adminUrl}#/pages/${fixture.shipPageId}`);
+    const link = page.locator('.nk-editor-slug');
+    await expect(link).toBeVisible({ timeout: 20000 });
+    await link.click();
+    const field = page.locator('.nk-slug input');
+    await expect(field).toBeVisible();
+    await expect(field).toBeFocused();
+    await field.fill('my-own-link');
+    await expect(page.locator('.nk-editor-slug')).toHaveText('/offer/my-own-link/');
+    await page.screenshot({ path: testInfo.outputPath('link-field.png') });
+    await page.locator('.nk-editor-slug-copy').click();
+    await expect(page.locator('.nk-editor-slug-copy')).toHaveText('Copied');
+    // The test site is plain http, where the browser gives no clipboard to read back.
+    // Clicking it again after the section was closed opens it once more.
+    await page.getByText('Link & language').click();
+    await expect(field).toBeHidden();
+    await link.click();
+    await expect(field).toBeVisible();
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
   test('laptop screen: icon menu, menus stay in view, full screen', async ({ page }, testInfo) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));

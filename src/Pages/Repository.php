@@ -110,6 +110,14 @@ final class Repository {
         if ($slug === '') {
             $slug = sanitize_title($title);
         }
+        // The link follows the title while the page is a draft nobody has opened and the
+        // shop has not chosen a link of its own. After that it stays: it is shared and printed.
+        $chosen = $slug !== $post->post_name;
+        if ($chosen || $status === 'publish' || $post->post_status === 'publish') {
+            update_post_meta($id, '_noksha_slug_locked', 1);
+        } elseif ($title !== $post->post_title && !get_post_meta($id, '_noksha_slug_locked', true) && sanitize_title($title) !== '') {
+            $slug = sanitize_title($title);
+        }
         $slug = self::unique_slug($slug, $id);
         $result = wp_update_post([
             'ID' => $id,

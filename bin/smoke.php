@@ -1981,6 +1981,39 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(str_contains($se_show(), 'Noksha: Something broke') && $se_show() === '', 'an administrator sees it once, and it does not stay');
     wp_set_current_user($se_user);
 
+    // ---- The page link follows the title until it is chosen or published ----
+    $sl_id = Pages::create('single', 'en', 'Alpha offer');
+    $sl_name = static fn () => get_post_field('post_name', $sl_id);
+    $sl_save = static function (array $input) use ($sl_id, $sl_name) {
+        // The editor sends the link it holds with every save.
+        return Pages::update($sl_id, $input + ['slug' => $sl_name()]);
+    };
+    check($sl_name() === 'alpha-offer', 'a new page takes its link from its title');
+    $sl_save(['title' => 'Beta offer']);
+    check($sl_name() === 'beta-offer', 'a draft\'s link follows a new title');
+    $sl_save(['title' => 'Beta offer', 'sections' => Pages::document($sl_id)['sections']]);
+    check($sl_name() === 'beta-offer', 'saving without a new title changes nothing');
+    $sl_save(['title' => 'সরিষার তেল']);
+    check(rawurldecode($sl_name()) === 'সরিষার-তেল' || str_starts_with(rawurldecode($sl_name()), 'সরিষার-তেল'), 'a Bangla title makes a Bangla link');
+    Pages::update($sl_id, ['title' => 'সরিষার তেল', 'slug' => 'my-own-link']);
+    check($sl_name() === 'my-own-link', 'a link typed by hand is used');
+    $sl_save(['title' => 'Gamma offer']);
+    check($sl_name() === 'my-own-link', 'and then no longer follows the title');
+    $sl_other = Pages::create('single', 'en', 'Delta offer');
+    Pages::update($sl_other, ['title' => 'Delta offer', 'slug' => get_post_field('post_name', $sl_other)]);
+    Pages::update($sl_other, ['title' => 'Epsilon offer', 'slug' => get_post_field('post_name', $sl_other), 'status' => 'publish']);
+    $sl_live = get_post_field('post_name', $sl_other);
+    Pages::update($sl_other, ['title' => 'Zeta offer', 'slug' => $sl_live, 'status' => 'publish']);
+    Pages::update($sl_other, ['title' => 'Eta offer', 'slug' => $sl_live, 'status' => 'draft']);
+    check($sl_live === 'delta-offer' && get_post_field('post_name', $sl_other) === $sl_live, 'once published, the link stays, even when the page goes back to draft');
+    $sl_dup = Pages::create('single', 'en', 'Theta offer');
+    Pages::update($sl_dup, ['title' => 'Iota offer', 'slug' => get_post_field('post_name', $sl_dup)]);
+    $sl_same = Pages::create('single', 'en', 'Iota offer');
+    check(get_post_field('post_name', $sl_dup) === 'iota-offer' && get_post_field('post_name', $sl_same) === 'iota-offer-2', 'two drafts never share a link');
+    foreach ([$sl_id, $sl_other, $sl_dup, $sl_same] as $sl_page) {
+        wp_delete_post($sl_page, true);
+    }
+
     // ---- Old data cleanup ----
     $cl = Noksha\Support\Cleanup::class;
     global $wpdb;

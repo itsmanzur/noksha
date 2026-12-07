@@ -31,6 +31,7 @@ export function EditorTopBar({
   fullscreen,
   onLeave,
   onTitleChange,
+  onEditLink,
   onUndo,
   onRedo,
   onToggleFullscreen,
@@ -58,6 +59,35 @@ export function EditorTopBar({
   }, [menuOpen]);
 
   const slugPath = '/offer/' + readableUrl(page?.slug || '') + '/';
+  const [linkCopied, setLinkCopied] = useState(false);
+  // The whole address, as a buyer would open it.
+  async function copyLink() {
+    const text = page.link || window.location.origin + '/offer/' + page.slug + '/';
+    let copied = false;
+    try {
+      // Only on https; a site still on http needs the older way below.
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch (e) {
+      const box = document.createElement('textarea');
+      box.value = text;
+      box.setAttribute('readonly', '');
+      box.style.position = 'fixed';
+      box.style.opacity = '0';
+      document.body.appendChild(box);
+      box.select();
+      try {
+        copied = document.execCommand('copy');
+      } catch (error) {
+        copied = false;
+      }
+      document.body.removeChild(box);
+    }
+    if (copied) {
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2000);
+    }
+  }
 
   const publishLabel = liveStatus === 'publish'
     ? (saving ? t('editor.saving') : t('editor.update'))
@@ -87,7 +117,10 @@ export function EditorTopBar({
           placeholder={t('editor.title')}
           onChange={(event) => onTitleChange(event.target.value)}
         />
-        <span className="nk-editor-slug nk-muted" title={t('editor.slug')}>{slugPath}</span>
+        <span className="nk-editor-slug-row">
+          <button type="button" className="nk-editor-slug nk-muted" title={t('editor.slugEdit')} onClick={onEditLink}>{slugPath}</button>
+          <button type="button" className="nk-editor-slug-copy" onClick={copyLink}>{linkCopied ? t('common.copied') : t('common.copy')}</button>
+        </span>
       </div>
 
       <Badge variant={dirty ? 'danger' : 'brand'} className={`nk-editor-save-badge${dirty ? ' is-dirty' : ''}`}>{stateText}</Badge>
