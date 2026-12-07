@@ -97,7 +97,7 @@ final class Reminders {
                 continue;
             }
             $message = self::message($lead);
-            if ($message !== null && Sms::send($phone, $message)) {
+            if ($message !== null && Sms::send($phone, $message, ['context' => 'abandoned'])) {
                 $sent++;
             }
         }

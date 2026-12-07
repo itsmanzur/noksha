@@ -3066,6 +3066,79 @@ a.nk-btn-ghost {
 .nk-golive-banner span {
   flex: 1;
 }
+.nk-golive-banner.is-warn {
+  background: #fffbeb;
+  color: #92400e;
+}
+.nk-log-balance .nk-ui-badge.is-success {
+  background: #ecfdf5;
+  color: #065f46;
+}
+.nk-log-balance .nk-ui-badge.is-warning {
+  background: #fffbeb;
+  color: #92400e;
+}
+.nk-log-balance {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 1.25em;
+}
+.nk-privacy-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.nk-privacy-search > :first-child {
+  flex: 1 1 260px;
+}
+.nk-privacy-orders {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.nk-privacy-orders li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--nk-border);
+}
+.nk-log-list {
+  margin: 0;
+}
+.nk-log-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--nk-border);
+}
+.nk-log-item:first-child {
+  border-top: 0;
+}
+.nk-log-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.nk-log-text p {
+  margin: 4px 0 0;
+}
+.nk-log-text code {
+  display: block;
+  margin-top: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.nk-cron-steps li {
+  margin-bottom: 10px;
+}
 
 .nk-note-warn {
   margin: 12px 0 0;

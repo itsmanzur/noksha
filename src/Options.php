@@ -23,6 +23,8 @@ final class Options {
             // Landing pages load only Noksha's files (faster on slow phones).
             'lean_pages' => true,
             'fraud_history' => true,
+            // Days to keep page-view records and unfinished orders (0 = for ever).
+            'cleanup' => ['events_days' => 180, 'leads_days' => 180],
             // Deleting the plugin removes orders, pages and settings only when this is on.
             'remove_data' => false,
             'pixels' => [
@@ -69,6 +71,8 @@ final class Options {
                 'review_delay' => 24,
                 // Minutes after a visitor left before the reminder SMS.
                 'reminder_delay' => 60,
+                // Warn when the money left at the SMS provider (taka) falls below this.
+                'low_balance' => 100,
             ],
             'woocommerce' => [
                 // Send WooCommerce's own emails for orders placed on a landing page.
@@ -248,6 +252,7 @@ final class Options {
             'store_name' => $store_name,
             'sandbox' => array_key_exists('sandbox', $input) ? !empty($input['sandbox']) : !empty($current['sandbox']),
             'lean_pages' => array_key_exists('lean_pages', $input) ? !empty($input['lean_pages']) : ($current['lean_pages'] ?? true) !== false,
+            'cleanup' => self::cleanup($input['cleanup'] ?? null, $current['cleanup'] ?? []),
             'fraud_history' => array_key_exists('fraud_history', $input) ? !empty($input['fraud_history']) : ($current['fraud_history'] ?? true) !== false,
             'remove_data' => array_key_exists('remove_data', $input) ? !empty($input['remove_data']) : !empty($current['remove_data']),
             'pixels' => [
@@ -283,6 +288,7 @@ final class Options {
                 'reminder_delay' => in_array((int) ($sms['reminder_delay'] ?? $current['sms']['reminder_delay'] ?? 60), \Noksha\Leads\Reminders::DELAYS, true)
                     ? (int) ($sms['reminder_delay'] ?? $current['sms']['reminder_delay'] ?? 60)
                     : 60,
+                'low_balance' => max(0, min(100000, (int) ($sms['low_balance'] ?? $current['sms']['low_balance'] ?? 100))),
                 'events' => self::sms_events($sms['events'] ?? null, $current['sms']['events'] ?? []),
             ],
             'woocommerce' => [
@@ -312,6 +318,7 @@ final class Options {
             $secrets = [];
         }
         $secrets = array_merge(self::default_secrets(), $secrets);
+        $old_sms_key = (string) ($secrets['sms_api_key'] ?? '');
         $locked = self::locked_secrets();
         $clear = [];
         if (isset($input['clear_secrets']) && is_array($input['clear_secrets'])) {
@@ -340,6 +347,9 @@ final class Options {
                 : sanitize_text_field($value);
         }
         update_option(self::SECRETS, $secrets, false);
+        if ((string) ($secrets['sms_api_key'] ?? '') !== $old_sms_key) {
+            \Noksha\Notify\SmsBalance::forget();
+        }
 
         $onboarding = self::onboarding();
         if (!empty($next['gateways']['cod']['enabled'])
@@ -353,6 +363,17 @@ final class Options {
         update_option('noksha_onboarding', $onboarding, false);
 
         return self::public_settings();
+    }
+
+    /** @param mixed $input @param mixed $current */
+    private static function cleanup($input, $current): array {
+        $input = is_array($input) ? $input : [];
+        $current = is_array($current) ? $current : [];
+        $pick = static function (string $key) use ($input, $current): int {
+            $value = (int) ($input[$key] ?? $current[$key] ?? \Noksha\Support\Cleanup::DEFAULT_DAYS);
+            return in_array($value, \Noksha\Support\Cleanup::CHOICES, true) ? $value : \Noksha\Support\Cleanup::DEFAULT_DAYS;
+        };
+        return ['events_days' => $pick('events_days'), 'leads_days' => $pick('leads_days')];
     }
 
     /** @param mixed $input @param mixed $current */

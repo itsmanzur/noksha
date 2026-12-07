@@ -78,12 +78,18 @@ function noksha_activate(): void {
     }
 }
 
+/**
+ * A caught error is shown once: a fault that is still there saves it again on the
+ * next request, while an old one (a hiccup during an update) does not stay forever.
+ */
 function noksha_activation_notice(): void {
     $message = get_option('noksha_activation_error');
-    if (!is_string($message) || $message === '') {
+    // Left for someone who can act on it.
+    if (!is_string($message) || $message === '' || !current_user_can('activate_plugins')) {
         return;
     }
-    echo '<div class="notice notice-error"><p>' . esc_html($message) . '</p></div>';
+    echo '<div class="notice notice-error"><p>' . esc_html('Noksha: ' . $message) . '</p></div>';
+    delete_option('noksha_activation_error');
 }
 
 register_activation_hook(NOKSHA_FILE, 'noksha_activate');

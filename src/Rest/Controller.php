@@ -264,6 +264,63 @@ final class Controller {
             'callback' => static fn (): array => \Noksha\Admin\GoLive::report(),
             'permission_callback' => [$this, 'can_manage'],
         ]);
+        // What did not go through, and the money left for SMS.
+        register_rest_route('noksha/v1', '/failures', [
+            [
+                'methods' => 'GET',
+                'callback' => function (): array {
+                    \Noksha\Notify\SmsBalance::refresh_if_due();
+                    return $this->failure_report();
+                },
+                'permission_callback' => [$this, 'can_manage'],
+            ],
+            [
+                'methods' => 'DELETE',
+                'callback' => function (): array {
+                    \Noksha\Support\Failures::clear();
+                    return $this->failure_report();
+                },
+                'permission_callback' => [$this, 'can_manage'],
+            ],
+        ]);
+        register_rest_route('noksha/v1', '/failures/(?P<id>[a-f0-9]{16})', [
+            'methods' => 'DELETE',
+            'callback' => function (\WP_REST_Request $request): array {
+                \Noksha\Support\Failures::dismiss((string) $request['id']);
+                return $this->failure_report();
+            },
+            'permission_callback' => [$this, 'can_manage'],
+        ]);
+        register_rest_route('noksha/v1', '/failures/balance', [
+            'methods' => 'POST',
+            'callback' => function (): array {
+                \Noksha\Notify\SmsBalance::refresh();
+                return $this->failure_report();
+            },
+            'permission_callback' => [$this, 'can_manage'],
+        ]);
+        // One buyer's data: find, copy, erase. By email, phone number or order number.
+        foreach (['find' => 'privacy_find', 'export' => 'privacy_export', 'erase' => 'privacy_erase'] as $path => $callback) {
+            register_rest_route('noksha/v1', '/privacy/' . $path, [
+                'methods' => 'POST',
+                'callback' => [$this, $callback],
+                'permission_callback' => [$this, 'can_settings'],
+            ]);
+        }
+        // Old page-view records and unfinished orders: what is due, and clean now.
+        register_rest_route('noksha/v1', '/cleanup', [
+            'methods' => 'GET',
+            'callback' => static fn (): array => \Noksha\Support\Cleanup::status(),
+            'permission_callback' => [$this, 'can_settings'],
+        ]);
+        register_rest_route('noksha/v1', '/cleanup/run', [
+            'methods' => 'POST',
+            'callback' => static function (): array {
+                \Noksha\Support\Cleanup::run();
+                return \Noksha\Support\Cleanup::status();
+            },
+            'permission_callback' => [$this, 'can_settings'],
+        ]);
         register_rest_route('noksha/v1', '/ad-results', [
             'methods' => 'GET',
             'callback' => static fn (\WP_REST_Request $request): array => \Noksha\Analytics\AdResults::report((int) $request->get_param('range')),
@@ -344,6 +401,34 @@ final class Controller {
         $params = $this->params($request);
         $theme = Prefs::persist_theme((string) ($params['theme'] ?? Prefs::theme()));
         return ['theme' => $theme];
+    }
+
+    /** @return array{rows:list<array<string,mixed>>,balance:array<string,mixed>,mode:string} */
+    private function failure_report(): array {
+        return [
+            'rows' => \Noksha\Support\Failures::all(),
+            'balance' => \Noksha\Notify\SmsBalance::status(),
+            'mode' => \Noksha\Notify\Sms::mode(),
+        ];
+    }
+
+    private function privacy_found(\WP_REST_Request $request): array {
+        $who = \Noksha\Privacy\PersonalData::resolve((string) $request->get_param('query'));
+        return \Noksha\Privacy\PersonalData::find($who['email'], $who['phone']);
+    }
+
+    public function privacy_find(\WP_REST_Request $request): array {
+        return \Noksha\Privacy\PersonalData::summary($this->privacy_found($request));
+    }
+
+    public function privacy_export(\WP_REST_Request $request): array {
+        return ['groups' => \Noksha\Privacy\PersonalData::export($this->privacy_found($request))];
+    }
+
+    public function privacy_erase(\WP_REST_Request $request): array {
+        $found = $this->privacy_found($request);
+        $result = \Noksha\Privacy\PersonalData::erase($found);
+        return $result + ['summary' => \Noksha\Privacy\PersonalData::summary($this->privacy_found($request))];
     }
 
     public function get_shell(): array {

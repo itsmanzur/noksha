@@ -18,6 +18,17 @@ final class Sms {
 
     public const COURIERS = ['steadfast' => 'Steadfast', 'pathao' => 'Pathao', 'redx' => 'RedX'];
 
+    /** BulkSMSBD's answers: 202 is accepted, the rest are refusals. */
+    public const CODES = [202, 1001, 1002, 1003, 1005, 1006, 1007, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1021, 1031, 1032];
+
+    /** After this many unanswered sends in one request, stop waiting for answers. */
+    private const GIVE_UP = 3;
+
+    /** @var list<array{0:string,1:string,2:array<string,mixed>}> Waiting for the page to be sent. */
+    private static array $waiting = [];
+
+    private static int $unanswered = 0;
+
     public static function store_name(): string {
         $settings = Options::settings();
         $name = trim((string) ($settings['store_name'] ?? ''));
@@ -68,12 +79,90 @@ final class Sms {
         ];
     }
 
-    public static function send(string $phone, string $message): bool {
+    /**
+     * Whether an SMS really went is only known by waiting for the provider, which
+     * a buyer should not have to do. So: a scheduled task waits; a web request
+     * answers the visitor first and then waits, where the server can do that;
+     * otherwise the SMS is sent without waiting, and only faults seen before
+     * sending are logged.
+     *
+     * @param array{context?:string,order_id?:int,order?:string} $about For the failure log.
+     */
+    public static function send(string $phone, string $message, array $about = []): bool {
         if (empty(Options::settings()['sms']['enabled'])) {
             return false;
         }
-        $result = self::post($phone, $message, false);
-        return !empty($result['ok']);
+        $mode = self::mode();
+        if ($mode === 'after') {
+            if (self::$waiting === []) {
+                add_action('shutdown', [self::class, 'flush'], 1000);
+            }
+            self::$waiting[] = [$phone, $message, $about];
+            return true;
+        }
+        return self::deliver($phone, $message, $about, $mode === 'wait');
+    }
+
+    /** wait (for the answer now), after (the page is sent) or blind (never). */
+    public static function mode(): string {
+        if (wp_doing_cron() || (defined('WP_CLI') && WP_CLI)) {
+            $mode = 'wait';
+        } else {
+            $mode = function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request') ? 'after' : 'blind';
+        }
+        return (string) apply_filters('noksha_sms_mode', $mode);
+    }
+
+    /** Close the connection to the visitor, then send what is waiting. */
+    public static function flush(): void {
+        if (self::$waiting === []) {
+            return;
+        }
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } elseif (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+        }
+        $waiting = self::$waiting;
+        self::$waiting = [];
+        foreach ($waiting as [$phone, $message, $about]) {
+            self::deliver($phone, $message, $about, true);
+        }
+    }
+
+    private static function deliver(string $phone, string $message, array $about, bool $wait): bool {
+        // A provider that is down would hold a whole batch for many minutes.
+        $gave_up = $wait && self::$unanswered >= self::GIVE_UP;
+        $result = self::post($phone, $message, $wait && !$gave_up);
+        if (empty($result['ok'])) {
+            $code = (string) ($result['error'] ?? 'refused');
+            if ($code === 'request_failed') {
+                self::$unanswered++;
+            }
+            if ((int) ($result['code'] ?? 0) === 1007) {
+                SmsBalance::empty_now();
+            }
+            \Noksha\Support\Failures::add('sms', $code, $about + [
+                'phone' => $phone,
+                'detail' => (string) ($result['body'] ?? ''),
+            ]);
+            return false;
+        }
+        if ($gave_up) {
+            \Noksha\Support\Failures::add('sms', 'not_checked', $about + ['phone' => $phone]);
+        } elseif ($wait) {
+            self::$unanswered = 0;
+        }
+        return true;
+    }
+
+    /** The response code in the provider's answer, or 0 when there is none. */
+    public static function provider_code(string $body): int {
+        $data = json_decode(trim($body), true);
+        if (is_array($data)) {
+            return (int) ($data['response_code'] ?? 0);
+        }
+        return is_numeric($data) ? (int) $data : 0;
     }
 
     /** Synchronous send for the settings "test SMS" button; works even while sending is switched off. */
@@ -82,7 +171,7 @@ final class Sms {
         return self::post($phone, $message, true);
     }
 
-    /** @return array{ok:bool,error?:string,status?:int,body?:string} */
+    /** @return array{ok:bool,error?:string,status?:int,code?:int,body?:string} */
     private static function post(string $phone, string $message, bool $blocking): array {
         $settings = Options::settings();
         $message = trim($message);
@@ -113,11 +202,16 @@ final class Sms {
             return ['ok' => true];
         }
         $status = (int) wp_remote_retrieve_response_code($response);
+        $body = (string) wp_remote_retrieve_body($response);
+        // A refusal still comes back as HTTP 200, with its own code inside.
+        $code = self::provider_code($body);
+        $accepted = $status >= 200 && $status < 300 && ($code === 0 || $code === 202);
         return [
-            'ok' => $status >= 200 && $status < 300,
+            'ok' => $accepted,
             'status' => $status,
-            'body' => noksha_clip((string) wp_remote_retrieve_body($response), 300),
-        ];
+            'code' => $code,
+            'body' => noksha_clip($body, 300),
+        ] + ($accepted ? [] : ['error' => $code > 0 && $code !== 202 ? (string) $code : 'http_' . $status]);
     }
 
     public static function order_placed(array $order): void {
@@ -143,8 +237,13 @@ final class Sms {
     private static function notify(string $event, array $order): void {
         $message = self::message($event, $order);
         if ($message !== null) {
-            self::send((string) ($order['phone'] ?? ''), $message);
+            self::send((string) ($order['phone'] ?? ''), $message, self::about($event, $order));
         }
+    }
+
+    /** @return array{context:string,order_id:int,order:string} */
+    public static function about(string $event, array $order): array {
+        return ['context' => $event, 'order_id' => (int) ($order['id'] ?? 0), 'order' => (string) ($order['order_number'] ?? '')];
     }
 
     /**

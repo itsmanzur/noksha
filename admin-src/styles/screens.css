@@ -279,9 +279,34 @@
   outline-offset: 1px;
 }
 
+.nk-editor-slug-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 6px;
+}
 .nk-editor-slug {
   font-size: var(--nk-text-xs);
-  padding-left: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: text;
+  text-align: left;
+  font-family: inherit;
+}
+.nk-editor-slug:hover {
+  color: var(--nk-brand);
+  text-decoration: underline;
+}
+.nk-editor-slug-copy {
+  font-size: var(--nk-text-xs);
+  padding: 0 6px;
+  border: 1px solid var(--nk-border);
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
 }
 
 .nk-editor-top-actions {

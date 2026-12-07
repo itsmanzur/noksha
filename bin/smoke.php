@@ -1926,6 +1926,330 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(in_array(rest_do_request(new WP_REST_Request('GET', '/noksha/v1/go-live'))->get_status(), [401, 403], true), 'only the shop can read the checklist');
     wp_set_current_user($gl_user);
 
+    // ---- Scheduled tasks running late ----
+    $cw = Noksha\Support\CronWatch::class;
+    $cw_before = get_option($cw::OPTION);
+    $cw::ensure_scheduled(); // the uninstall check above cleared it
+    check((bool) wp_next_scheduled($cw::HOOK), 'the heartbeat task is scheduled');
+    $cw_now = time();
+    $cw_set = static function (array $value) use ($cw): void {
+        update_option($cw::OPTION, $value, false);
+    };
+    $cw_set(['started' => $cw_now - 600, 'last' => $cw_now - 300, 'gaps' => []]);
+    check($cw::status($cw_now)['state'] === 'new', 'watched for ten minutes: too early to say');
+    $cw_set(['started' => $cw_now - DAY_IN_SECONDS, 'last' => $cw_now - 300, 'gaps' => []]);
+    check($cw::status($cw_now)['state'] === 'ok', 'regular beats: on time');
+    $cw_set(['started' => $cw_now - DAY_IN_SECONDS, 'last' => $cw_now - 2 * HOUR_IN_SECONDS, 'gaps' => []]);
+    $cw_s = $cw::status($cw_now);
+    check($cw_s['state'] === 'late' && $cw_s['silent'] === 120, 'two hours without a beat: late');
+    $cw_set(['started' => $cw_now - DAY_IN_SECONDS, 'last' => $cw_now - 3 * HOUR_IN_SECONDS, 'gaps' => []]);
+    $cw::beat($cw_now);
+    $cw_s = $cw::status($cw_now);
+    check($cw_s['state'] === 'late' && $cw_s['worst'] === 180 && $cw_s['silent'] === 0, 'running again, but a long wait in the last day is remembered');
+    check($cw::status($cw_now + 25 * HOUR_IN_SECONDS)['silent'] > 30, 'and the memory of the gap is only a day long');
+    $cw_set(['started' => $cw_now - 3 * DAY_IN_SECONDS, 'last' => $cw_now - 600, 'gaps' => [[$cw_now - 2 * DAY_IN_SECONDS, 7200]]]);
+    check($cw::status($cw_now)['state'] === 'ok', 'a gap older than a day no longer counts');
+    $cw_set(['started' => $cw_now, 'last' => 0, 'gaps' => []]);
+    $cw::beat($cw_now + 600);
+    check($cw::status($cw_now + 600)['silent'] === 0, 'the first beat is recorded');
+    check(str_contains($cw::status()['command'], 'wp-cron.php') && str_contains($cw::status()['define'], 'DISABLE_WP_CRON'), 'with the cron command and the config line to copy');
+    $cw_settings = ['sms' => ['enabled' => true, 'events' => ['abandoned' => ['enabled' => true]]]];
+    add_filter('option_noksha_settings', $cw_f = static function ($value) use (&$cw_settings) {
+        return array_replace_recursive($value, $cw_settings);
+    });
+    $cw_set(['started' => $cw_now - DAY_IN_SECONDS, 'last' => $cw_now - 2 * HOUR_IN_SECONDS, 'gaps' => []]);
+    $cw_report = array_column(Noksha\Admin\GoLive::report()['checks'], 'state', 'id');
+    check(($cw_report['cron'] ?? '') === 'warn', 'go live warns when a reminder SMS is on and tasks are late');
+    $cw_settings = ['sms' => ['enabled' => false], 'gateways' => ['manual_bkash' => ['auto_verify' => false], 'manual_nagad' => ['auto_verify' => false]]];
+    check(!isset(array_column(Noksha\Admin\GoLive::report()['checks'], 'state', 'id')['cron']), 'and says nothing when no task needs to be on time');
+    remove_filter('option_noksha_settings', $cw_f);
+    if ($cw_before !== false) {
+        update_option($cw::OPTION, $cw_before, false);
+    }
+
+    // ---- An old start-up error does not stay ----
+    $se_user = get_current_user_id();
+    $se_show = static function (): string {
+        ob_start();
+        noksha_activation_notice();
+        return (string) ob_get_clean();
+    };
+    update_option('noksha_activation_error', 'Something broke', false);
+    wp_set_current_user(0);
+    check($se_show() === '' && get_option('noksha_activation_error') === 'Something broke', 'a visitor neither sees nor uses up a start-up error');
+    wp_set_current_user((int) get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0]);
+    check(str_contains($se_show(), 'Noksha: Something broke') && $se_show() === '', 'an administrator sees it once, and it does not stay');
+    wp_set_current_user($se_user);
+
+    // ---- The page link follows the title until it is chosen or published ----
+    $sl_id = Pages::create('single', 'en', 'Alpha offer');
+    $sl_name = static fn () => get_post_field('post_name', $sl_id);
+    $sl_save = static function (array $input) use ($sl_id, $sl_name) {
+        // The editor sends the link it holds with every save.
+        return Pages::update($sl_id, $input + ['slug' => $sl_name()]);
+    };
+    check($sl_name() === 'alpha-offer', 'a new page takes its link from its title');
+    $sl_save(['title' => 'Beta offer']);
+    check($sl_name() === 'beta-offer', 'a draft\'s link follows a new title');
+    $sl_save(['title' => 'Beta offer', 'sections' => Pages::document($sl_id)['sections']]);
+    check($sl_name() === 'beta-offer', 'saving without a new title changes nothing');
+    $sl_save(['title' => 'সরিষার তেল']);
+    check(rawurldecode($sl_name()) === 'সরিষার-তেল' || str_starts_with(rawurldecode($sl_name()), 'সরিষার-তেল'), 'a Bangla title makes a Bangla link');
+    Pages::update($sl_id, ['title' => 'সরিষার তেল', 'slug' => 'my-own-link']);
+    check($sl_name() === 'my-own-link', 'a link typed by hand is used');
+    $sl_save(['title' => 'Gamma offer']);
+    check($sl_name() === 'my-own-link', 'and then no longer follows the title');
+    $sl_other = Pages::create('single', 'en', 'Delta offer');
+    Pages::update($sl_other, ['title' => 'Delta offer', 'slug' => get_post_field('post_name', $sl_other)]);
+    Pages::update($sl_other, ['title' => 'Epsilon offer', 'slug' => get_post_field('post_name', $sl_other), 'status' => 'publish']);
+    $sl_live = get_post_field('post_name', $sl_other);
+    Pages::update($sl_other, ['title' => 'Zeta offer', 'slug' => $sl_live, 'status' => 'publish']);
+    Pages::update($sl_other, ['title' => 'Eta offer', 'slug' => $sl_live, 'status' => 'draft']);
+    check($sl_live === 'delta-offer' && get_post_field('post_name', $sl_other) === $sl_live, 'once published, the link stays, even when the page goes back to draft');
+    $sl_dup = Pages::create('single', 'en', 'Theta offer');
+    Pages::update($sl_dup, ['title' => 'Iota offer', 'slug' => get_post_field('post_name', $sl_dup)]);
+    $sl_same = Pages::create('single', 'en', 'Iota offer');
+    check(get_post_field('post_name', $sl_dup) === 'iota-offer' && get_post_field('post_name', $sl_same) === 'iota-offer-2', 'two drafts never share a link');
+    foreach ([$sl_id, $sl_other, $sl_dup, $sl_same] as $sl_page) {
+        wp_delete_post($sl_page, true);
+    }
+
+    // ---- Old data cleanup ----
+    $cl = Noksha\Support\Cleanup::class;
+    global $wpdb;
+    $cl_events = Noksha\Analytics\Tracker::table();
+    $cl_leads = Noksha\Leads\Repository::table();
+    $cl_ago = static fn (int $days): string => wp_date('Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS);
+    $wpdb->query("DELETE FROM {$cl_events} WHERE session_id LIKE 'nkcl-%'"); // phpcs:ignore
+    $wpdb->query("DELETE FROM {$cl_leads} WHERE name LIKE 'NKCL %'"); // phpcs:ignore
+    foreach ([['old', 200], ['mid', 100], ['new', 5]] as [$cl_tag, $cl_days]) {
+        $wpdb->insert($cl_events, ['page_id' => 0, 'event_name' => 'page_view', 'session_id' => 'nkcl-' . $cl_tag, 'created_at' => $cl_ago($cl_days)]);
+        $wpdb->insert($cl_leads, ['page_id' => 0, 'phone' => '01711880000', 'name' => 'NKCL ' . $cl_tag, 'created_at' => $cl_ago($cl_days), 'updated_at' => $cl_ago($cl_days)]);
+    }
+    $cl_orders = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Orders::table());
+    $cl_has = static fn (string $table, string $column, string $like): int => (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE %i LIKE %s', $table, $column, $like));
+    check($cl::days() === ['events' => 180, 'leads' => 180], 'by default page views and unfinished orders are kept 180 days');
+    $cl_before = $cl::status();
+    check($cl_before['pending']['events'] >= 1 && $cl_before['pending']['leads'] >= 1, 'the screen can say how much is due');
+    $cl_ran = $cl::run();
+    check($cl_ran['events'] >= 1 && $cl_ran['leads'] >= 1 && $cl_has($cl_events, 'session_id', 'nkcl-old') === 0 && $cl_has($cl_leads, 'name', 'NKCL old') === 0, 'a run removes what is older than the limit');
+    check($cl_has($cl_events, 'session_id', 'nkcl-mid') === 1 && $cl_has($cl_events, 'session_id', 'nkcl-new') === 1 && $cl_has($cl_leads, 'name', 'NKCL mid') === 1 && $cl_has($cl_leads, 'name', 'NKCL new') === 1, 'and keeps what is newer');
+    check((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Orders::table()) === $cl_orders, 'orders are never touched');
+    check($cl::status()['last']['events'] === $cl_ran['events'] && $cl::status()['pending'] === ['events' => 0, 'leads' => 0], 'the last run is remembered and nothing is left due');
+    add_filter('option_noksha_settings', $cl_s = static function ($value) {
+        $value['cleanup'] = ['events_days' => 90, 'leads_days' => 0];
+        return $value;
+    });
+    $cl_90 = $cl::run();
+    check($cl_90['events'] >= 1 && $cl_has($cl_events, 'session_id', 'nkcl-mid') === 0 && $cl_has($cl_events, 'session_id', 'nkcl-new') === 1 && $cl_has($cl_leads, 'name', 'NKCL mid') === 1 && $cl_90['leads'] === 0, '90 days takes the 100-day-old page view; "for ever" leaves the unfinished orders alone');
+    remove_filter('option_noksha_settings', $cl_s);
+    $cl_saved = Options::update_settings(['cleanup' => ['events_days' => 7, 'leads_days' => 365]]);
+    check($cl_saved['cleanup'] === ['events_days' => 180, 'leads_days' => 365], 'a limit that is not on the list becomes the default');
+    Options::update_settings(['cleanup' => ['events_days' => 180, 'leads_days' => 180]]);
+    $cl::ensure_scheduled();
+    check((bool) wp_next_scheduled($cl::HOOK) && wp_get_schedule($cl::HOOK) === 'daily', 'the cleanup is a daily task');
+    check((bool) $wpdb->get_row("SHOW INDEX FROM {$cl_events} WHERE Key_name = 'created_at'"), 'page views have an index on their date');
+    $cl_user = get_current_user_id();
+    wp_set_current_user((int) get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0]);
+    $wpdb->insert($cl_events, ['page_id' => 0, 'event_name' => 'page_view', 'session_id' => 'nkcl-old', 'created_at' => $cl_ago(400)]);
+    check(rest_do_request(new WP_REST_Request('GET', '/noksha/v1/cleanup'))->get_data()['pending']['events'] >= 1, 'REST: the due figures');
+    check(rest_do_request(new WP_REST_Request('POST', '/noksha/v1/cleanup/run'))->get_data()['last']['events'] >= 1 && $cl_has($cl_events, 'session_id', 'nkcl-old') === 0, 'REST: clean now');
+    wp_set_current_user(0);
+    check(in_array(rest_do_request(new WP_REST_Request('POST', '/noksha/v1/cleanup/run'))->get_status(), [401, 403], true), 'only the shop owner can clean');
+    wp_set_current_user($cl_user);
+    $wpdb->query("DELETE FROM {$cl_events} WHERE session_id LIKE 'nkcl-%'"); // phpcs:ignore
+    $wpdb->query("DELETE FROM {$cl_leads} WHERE name LIKE 'NKCL %'"); // phpcs:ignore
+
+    // ---- A buyer's data: find, copy, erase ----
+    $pd = Noksha\Privacy\PersonalData::class;
+    global $wpdb;
+    $pd_orders = Orders::table();
+    $pd_phone = '01711990011';
+    $pd_other = '01711990022';
+    $wpdb->query("DELETE FROM {$pd_orders} WHERE order_number LIKE 'NKPRIV-%'"); // phpcs:ignore
+    $pd_now = current_time('mysql');
+    $pd_row = static fn (string $number, string $status, string $phone, string $email) => [
+        'order_number' => $number, 'status' => $status, 'customer_name' => 'Rahim Uddin', 'phone' => $phone, 'email' => $email,
+        'district_name' => 'Dhaka', 'address' => 'House 5, Road 7', 'total' => 1250, 'customer_note' => 'Call after 5pm',
+        'attribution' => '{"utm_source":"facebook","cip":"203.0.113.9","cua":"TestBrowser/1.0"}', 'session_id' => 'sess-priv',
+        'extra' => '[{"label":"Size","value":"XL"}]', 'created_at' => $pd_now, 'updated_at' => $pd_now,
+    ];
+    $wpdb->insert($pd_orders, $pd_row('NKPRIV-1', 'delivered', $pd_phone, 'rahim@example.com'));
+    $pd_id1 = (int) $wpdb->insert_id;
+    $wpdb->insert($pd_orders, $pd_row('NKPRIV-2', 'pending', $pd_phone, 'rahim@example.com'));
+    $pd_id2 = (int) $wpdb->insert_id;
+    $wpdb->insert($pd_orders, $pd_row('NKPRIV-3', 'delivered', $pd_phone, ''));
+    $pd_id3 = (int) $wpdb->insert_id;
+    $wpdb->insert($pd_orders, $pd_row('NKPRIV-4', 'delivered', $pd_other, 'other@example.com'));
+    $pd_id4 = (int) $wpdb->insert_id;
+    $wpdb->insert(Orders::payments_table(), ['order_id' => $pd_id1, 'gateway' => 'sslcommerz', 'raw_response' => '{"cus_name":"Rahim Uddin"}', 'created_at' => $pd_now, 'updated_at' => $pd_now]);
+    Orders::add_note($pd_id1, 'Rahim asked to deliver to the office');
+    $wpdb->insert(Noksha\Leads\Repository::table(), ['page_id' => 0, 'phone' => $pd_phone, 'name' => 'Rahim', 'created_at' => $pd_now, 'updated_at' => $pd_now]);
+    $wpdb->insert(Noksha\Leads\Repository::table(), ['page_id' => 0, 'phone' => $pd_other, 'name' => 'Someone else', 'created_at' => $pd_now, 'updated_at' => $pd_now]);
+    $pd_review = wp_insert_comment(['comment_post_ID' => 1, 'comment_author' => 'Rahim', 'comment_content' => 'Good cloth', 'comment_type' => 'review', 'comment_approved' => 1]);
+    update_comment_meta($pd_review, '_noksha_order', $pd_id1);
+    Noksha\Support\Failures::add('sms', '1007', ['phone' => $pd_phone, 'order_id' => $pd_id1]);
+    Noksha\Support\Failures::add('sms', '1007', ['phone' => $pd_other]);
+
+    $pd_by_email = $pd::find('Rahim@Example.com', '');
+    check(array_column($pd_by_email['orders'], 'order_number') === ['NKPRIV-1', 'NKPRIV-2'] && count($pd_by_email['leads']) === 1 && $pd_by_email['leads'][0]['phone'] === $pd_phone, 'by email: that email\'s orders, and the unfinished orders on their phone; not another buyer');
+    $pd_by_phone = $pd::find('', '+880 1711-990011');
+    check(array_column($pd_by_phone['orders'], 'order_number') === ['NKPRIV-1', 'NKPRIV-2', 'NKPRIV-3'], 'by phone, written any way: also the order that has no email');
+    check($pd::find('', '')['orders'] === [] && $pd::find('not an email', '')['orders'] === [], 'nothing typed finds nothing');
+    check($pd::resolve('NKPRIV-3') === ['email' => '', 'phone' => $pd_phone] && $pd::resolve('a@b.com')['email'] === 'a@b.com', 'an order number leads to its phone; an @ is an email');
+
+    $pd_groups = $pd::export($pd_by_phone);
+    $pd_text = wp_json_encode($pd_groups);
+    check(count($pd_groups) === 5 && str_contains($pd_text, '203.0.113.9') && str_contains($pd_text, 'House 5') && str_contains($pd_text, 'facebook') && str_contains($pd_text, 'Good cloth') && str_contains($pd_text, 'Size'), 'the copy has the orders, the unfinished order, the review, the address, IP and campaign');
+    $pd_wp = $pd::wp_export('rahim@example.com');
+    check($pd_wp['done'] && count($pd_wp['data']) === 4 && isset(apply_filters('wp_privacy_personal_data_exporters', [])['noksha']) && isset(apply_filters('wp_privacy_personal_data_erasers', [])['noksha']), 'WordPress\'s own export tool includes Noksha');
+
+    $pd_done = $pd::wp_erase('rahim@example.com');
+    check($pd_done['items_removed'] && $pd_done['items_retained'] && count($pd_done['messages']) === 1 && str_contains($pd_done['messages'][0], 'NKPRIV-2'), 'erasing keeps the open order and says so');
+    $pd_one = Orders::find($pd_id1);
+    check($pd_one['customer_name'] === '[erased]' && $pd_one['phone'] === '' && $pd_one['email'] === '' && $pd_one['address'] === '' && $pd_one['customer_note'] === '' && $pd_one['attribution'] === '' && $pd_one['session_id'] === '' && $pd_one['extra'] === '', 'a finished order loses every personal detail');
+    check((float) $pd_one['total'] === 1250.0 && $pd_one['status'] === 'delivered' && $pd_one['district_name'] === 'Dhaka' && $pd_one['order_number'] === 'NKPRIV-1', 'and keeps what the books and reports need');
+    check(Orders::notes($pd_id1) !== [] && count(Orders::notes($pd_id1)) === 1 && Orders::notes($pd_id1)[0]['note'] === 'Personal data erased.', 'its notes are replaced by one line saying so');
+    // get_var() answers null for an empty text, so the row itself is read.
+    $pd_pay = $wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE order_id = %d', Orders::payments_table(), $pd_id1), ARRAY_A);
+    check(is_array($pd_pay) && $pd_pay['raw_response'] === '' && $pd_pay['gateway'] === 'sslcommerz', 'the payment replies are cleared');
+    check(Orders::find($pd_id2)['customer_name'] === 'Rahim Uddin' && Orders::find($pd_id2)['phone'] === $pd_phone, 'the open order is untouched');
+    check((int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE phone = %s', Noksha\Leads\Repository::table(), $pd_phone)) === 0 && (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE phone = %s', Noksha\Leads\Repository::table(), $pd_other)) === 1, 'the unfinished orders go, another buyer\'s stay');
+    $pd_comment = get_comment($pd_review);
+    check($pd_comment->comment_author === 'Anonymous' && $pd_comment->comment_content === 'Good cloth', 'the review keeps its words and loses the name');
+    check(array_column(Noksha\Support\Failures::all(), 'phone') === [$pd_other], 'the failure log forgets this buyer, not others');
+    check(Orders::find($pd_id4)['customer_name'] === 'Rahim Uddin' && Orders::find($pd_id3)['customer_name'] === 'Rahim Uddin', 'an order not asked for stays; a phone-only order is not reached by an email request');
+
+    $pd_again = $pd::erase($pd::find('', $pd_phone));
+    check($pd_again['removed'] === 1 && $pd_again['retained'] === 1, 'erasing by phone takes the phone-only order and again keeps the open one');
+    $wpdb->update($pd_orders, ['status' => 'cancelled'], ['id' => $pd_id2]);
+    check($pd::erase($pd::find('rahim@example.com', ''))['removed'] === 1 && Orders::find($pd_id2)['phone'] === '', 'once the order is closed it can be erased too');
+
+    $pd_user = get_current_user_id();
+    $pd_admin = (int) get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0];
+    wp_set_current_user($pd_admin);
+    $pd_req = new WP_REST_Request('POST', '/noksha/v1/privacy/find');
+    $pd_req->set_param('query', 'NKPRIV-4');
+    $pd_sum = rest_do_request($pd_req)->get_data();
+    check(count($pd_sum['orders']) === 1 && $pd_sum['orders'][0]['erasable'] && $pd_sum['leads'] === 1, 'the screen finds a buyer by order number');
+    $pd_req = new WP_REST_Request('POST', '/noksha/v1/privacy/export');
+    $pd_req->set_param('query', $pd_other);
+    check(count(rest_do_request($pd_req)->get_data()['groups']) === 2, 'and downloads a copy');
+    $pd_req = new WP_REST_Request('POST', '/noksha/v1/privacy/erase');
+    $pd_req->set_param('query', $pd_other);
+    $pd_out = rest_do_request($pd_req)->get_data();
+    check($pd_out['removed'] === 2 && $pd_out['summary']['orders'] === [] && Orders::find($pd_id4)['email'] === '', 'and erases');
+    wp_set_current_user(0);
+    check(in_array(rest_do_request(new WP_REST_Request('POST', '/noksha/v1/privacy/erase'))->get_status(), [401, 403], true), 'only the shop owner can erase');
+    wp_set_current_user($pd_user);
+    $pd_policy = wp_json_encode(array_map(static fn () => 1, [])) . (new ReflectionMethod(Noksha\Admin\Privacy::class, 'content'))->invoke(new Noksha\Admin\Privacy());
+    check(str_contains($pd_policy, 'Delivery problems'), 'the suggested policy text mentions the failure log');
+
+    $wpdb->query("DELETE FROM {$pd_orders} WHERE order_number LIKE 'NKPRIV-%'"); // phpcs:ignore
+    $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE order_id IN (%d, %d, %d, %d)', Orders::notes_table(), $pd_id1, $pd_id2, $pd_id3, $pd_id4));
+    $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE order_id IN (%d, %d, %d, %d)', Orders::payments_table(), $pd_id1, $pd_id2, $pd_id3, $pd_id4));
+    $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE name IN (%s, %s)', Noksha\Leads\Repository::table(), 'Rahim', 'Someone else'));
+    wp_delete_comment($pd_review, true);
+    Noksha\Support\Failures::clear();
+
+    // ---- Failure log ----
+    $fl = Noksha\Support\Failures::class;
+    $sb = Noksha\Notify\SmsBalance::class;
+    $sms_class = Noksha\Notify\Sms::class;
+    $fl_before = get_option($fl::OPTION);
+    $sb_before = get_option($sb::OPTION);
+    $fl::clear();
+    $sb::forget();
+    $fl_answer = '{"response_code":1007,"error_message":"Balance Insufficient"}';
+    $fl_calls = [];
+    add_filter('pre_http_request', $fl_catch = static function ($pre, $args, $url) use (&$fl_answer, &$fl_calls) {
+        if (str_contains((string) $url, 'bulksmsbd.net')) {
+            $fl_calls[] = ['url' => (string) $url, 'blocking' => $args['blocking']];
+            // A send that does not wait never sees the answer.
+            if ($fl_answer === null && $args['blocking']) {
+                return new WP_Error('http_request_failed', 'timed out with key SECRETKEY123');
+            }
+            return ['headers' => [], 'body' => (string) $fl_answer, 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => []];
+        }
+        return $pre;
+    }, 10, 3);
+    add_filter('option_noksha_settings', $fl_s = static function ($value) {
+        $value['sms']['enabled'] = true;
+        $value['sms']['low_balance'] = 100;
+        return $value;
+    });
+    add_filter('option_noksha_secrets', $fl_k = static function ($value) {
+        return array_replace((array) $value, ['sms_api_key' => 'SECRETKEY123']);
+    });
+    check($sms_class::mode() === 'wait', 'a command line or scheduled task waits for the SMS provider');
+    $fl_sent = $sms_class::send('01711000000', 'hello', ['context' => 'placed', 'order_id' => 999001, 'order' => 'NK-1']);
+    $fl_rows = $fl::all();
+    check(!$fl_sent && count($fl_rows) === 1 && $fl_rows[0]['code'] === '1007' && $fl_rows[0]['phone'] === '01711000000' && $fl_rows[0]['order'] === 'NK-1', 'a refusal inside an HTTP 200 answer is a failed SMS, with its order');
+    check($sb::status()['state'] === 'empty', 'a refusal for lack of money marks the balance as used up');
+    $sms_class::send('01711000000', 'hello', ['context' => 'placed', 'order_id' => 999001, 'order' => 'NK-1']);
+    check(count($fl::all()) === 1 && $fl::all()[0]['count'] === 2, 'the same failure again only counts up');
+    $fl_answer = '{"response_code":202}';
+    check($sms_class::send('01711000000', 'hello') && count($fl::all()) === 1, 'an accepted SMS adds nothing');
+    $fl_answer = null;
+    $fl_calls = [];
+    foreach (range(1, 5) as $n) {
+        $sms_class::send('0171100000' . $n, 'hello', ['context' => 'abandoned']);
+    }
+    $fl_codes = array_count_values(array_column($fl::all(), 'code'));
+    check(($fl_codes['request_failed'] ?? 0) === 3 && ($fl_codes['not_checked'] ?? 0) === 2 && !$fl_calls[4]['blocking'], 'a provider that does not answer is waited for three times, then not');
+    check(!str_contains(wp_json_encode($fl::all()), 'SECRETKEY123'), 'saved keys never reach the log');
+    add_filter('noksha_sms_mode', $fl_after = static fn () => 'after');
+    (new ReflectionProperty($sms_class, 'unanswered'))->setValue(null, 0);
+    $fl_answer = '{"response_code":1032}';
+    $fl_calls = [];
+    $fl_queued = $sms_class::send('01711000009', 'hello', ['context' => 'otp']);
+    $fl_early = count($fl_calls);
+    $sms_class::flush();
+    check($fl_queued && $fl_early === 0 && count($fl_calls) === 1 && $fl_calls[0]['blocking'] && $fl::all()[0]['code'] === '1032', 'on a web request the SMS goes after the page, and its answer is still read');
+    remove_filter('noksha_sms_mode', $fl_after);
+    $fl_answer = '{"response_code":1011}';
+    check(!$sms_class::send_test('01711000000')['ok'], 'the test SMS button reports a refusal');
+    $fl_answer = '{"response_code":202,"balance":"45.50"}';
+    check($sb::refresh()['state'] === 'low' && $sb::status()['balance'] === 45.5 && str_ends_with(end($fl_calls)['url'], '/api/getBalanceApi'), 'a balance under the limit is low; the key is not in the address');
+    $fl_answer = '5000';
+    check($sb::refresh()['state'] === 'ok', 'a bare number is read as the balance');
+    $fl_answer = '{"response_code":1011}';
+    $fl_unread = $sb::refresh();
+    check($fl_unread['state'] === 'unknown' && $fl_unread['error'] === '1011', 'a refused balance question leaves it unknown');
+    $fl_gl = array_column(Noksha\Admin\GoLive::report()['checks'], 'state', 'id');
+    check(!isset($fl_gl['sms_balance']), 'go live says nothing about an unknown balance');
+    $fl_answer = '{"balance":0}';
+    $sb::refresh();
+    $fl_report = Noksha\Admin\GoLive::report();
+    check(array_column($fl_report['checks'], 'state', 'id')['sms_balance'] === 'fail' && $fl_report['failures'] > 0, 'go live fails on a used up balance and counts the failures');
+    $fl::clear();
+    $fl::add('courier', 'courier_failed', ['order_id' => 999002, 'context' => 'steadfast', 'detail' => '<b>no</b>']);
+    $fl::add('wallet', 'mismatch', ['order_id' => 999002, 'context' => 'manual_bkash']);
+    $fl::add('nonsense', 'x');
+    check(count($fl::all()) === 2 && $fl::all()[1]['detail'] === 'no', 'courier and wallet failures are kept as plain text');
+    do_action('noksha_order_status_changed', 999002, 'pending', 'confirmed');
+    check(array_column($fl::all(), 'type') === ['courier'], 'confirming the order by hand settles the wallet failure');
+    do_action('noksha_order_status_changed', 999002, 'confirmed', 'shipped');
+    check($fl::all() === [], 'shipping it settles the courier failure');
+    foreach (range(1, 105) as $n) {
+        $fl::add('sms', '1007', ['phone' => '0171' . $n]);
+    }
+    $fl::add('courier', 'courier_failed', ['order_id' => 999003]);
+    check(count($fl::all()) === 101, 'each kind keeps its own last hundred');
+    $fl_user = get_current_user_id();
+    wp_set_current_user((int) get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0]);
+    $fl_req = new WP_REST_Request('DELETE', '/noksha/v1/failures/' . $fl::all()[0]['id']);
+    check(count(rest_do_request($fl_req)->get_data()['rows']) === 100, 'one entry can be dismissed');
+    check(rest_do_request(new WP_REST_Request('DELETE', '/noksha/v1/failures'))->get_data()['rows'] === [], 'the log can be cleared');
+    wp_set_current_user(0);
+    check(in_array(rest_do_request(new WP_REST_Request('GET', '/noksha/v1/failures'))->get_status(), [401, 403], true), 'only the shop can read the log');
+    wp_set_current_user($fl_user);
+    remove_filter('pre_http_request', $fl_catch, 10);
+    remove_filter('option_noksha_settings', $fl_s);
+    remove_filter('option_noksha_secrets', $fl_k);
+    $fl_before === false ? delete_option($fl::OPTION) : update_option($fl::OPTION, $fl_before, false);
+    $sb_before === false ? delete_option($sb::OPTION) : update_option($sb::OPTION, $sb_before, false);
+
     // ---- Ad results ----
     $ar = Noksha\Analytics\AdResults::class;
     check($ar::source(['utm_source' => 'FB']) === 'facebook' && $ar::source(['utm_source' => 'instagram']) === 'facebook' && $ar::source(['fbclid' => 'x']) === 'facebook'

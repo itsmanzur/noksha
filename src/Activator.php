@@ -8,7 +8,7 @@
 namespace Noksha;
 
 final class Activator {
-    public const DB_VERSION = '17';
+    public const DB_VERSION = '18';
 
     /** @var array<string, int> Table suffix → minimum DB version that created it. */
     private const TABLE_SINCE = [
@@ -116,6 +116,8 @@ final class Activator {
         flush_rewrite_rules(false);
         wp_clear_scheduled_hook(\Noksha\Leads\Reminders::HOOK);
         wp_clear_scheduled_hook(\Noksha\Reviews\Reviews::HOOK);
+        wp_clear_scheduled_hook(\Noksha\Support\CronWatch::HOOK);
+        wp_clear_scheduled_hook(\Noksha\Support\Cleanup::HOOK);
     }
 
     public static function maybe_upgrade(): void {
@@ -228,6 +230,10 @@ final class Activator {
         $events = $wpdb->prefix . 'noksha_events';
         $events_found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($events)));
         if ($events_found === $events && !$wpdb->get_var("SHOW COLUMNS FROM {$events} LIKE 'variant'")) {
+            return false;
+        }
+        // v18: the daily cleanup finds old records by their date.
+        if ($events_found === $events && !$wpdb->get_row("SHOW INDEX FROM {$events} WHERE Key_name = 'created_at'")) {
             return false;
         }
         return true;
@@ -438,7 +444,8 @@ final class Activator {
             created_at datetime NOT NULL,
             PRIMARY KEY  (id),
             KEY page_event (page_id, event_name, created_at),
-            KEY session_id (session_id)
+            KEY session_id (session_id),
+            KEY created_at (created_at)
         ) {$charset};
         CREATE TABLE {$leads} (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

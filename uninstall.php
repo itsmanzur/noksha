@@ -20,7 +20,7 @@ function noksha_uninstall_site(int $blog_id = 0): void {
     global $wpdb;
 
     // Scheduled tasks and short-lived caches go in any case.
-    foreach (['noksha_lead_reminders', 'noksha_review_requests'] as $hook) {
+    foreach (['noksha_lead_reminders', 'noksha_review_requests', 'noksha_heartbeat', 'noksha_cleanup'] as $hook) {
         wp_clear_scheduled_hook($hook);
     }
     $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '\_transient\_noksha\_%' OR option_name LIKE '\_transient\_timeout\_noksha\_%'");
@@ -59,6 +59,10 @@ function noksha_uninstall_site(int $blog_id = 0): void {
         'noksha_ad_spend',
         'noksha_profit_costs',
         'noksha_library',
+        'noksha_cron',
+        'noksha_failures',
+        'noksha_cleanup',
+        'noksha_sms_balance',
     ] as $option) {
         delete_option($option);
     }

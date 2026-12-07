@@ -46,6 +46,7 @@ final class Prefs {
         return [
             'needsCall' => $needs,
             'leadsToday' => $leads_today,
+            'failures' => \Noksha\Support\Failures::recent(),
         ];
     }
 }

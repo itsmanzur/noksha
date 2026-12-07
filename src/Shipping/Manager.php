@@ -56,6 +56,12 @@ final class Manager {
         }
         $result = $courier->book($order);
         if (empty($result['ok'])) {
+            \Noksha\Support\Failures::add('courier', (string) ($result['error'] ?? 'courier_failed'), [
+                'order_id' => $order_id,
+                'order' => (string) ($order['order_number'] ?? ''),
+                'context' => $courier_id,
+                'detail' => (string) ($result['raw'] ?? ''),
+            ]);
             Orders::add_note($order_id, sprintf(
                 'Booking with %s failed (%s): %s',
                 $courier_id,
@@ -67,6 +73,7 @@ final class Manager {
                 'raw' => $result['raw'] ?? '',
             ]);
         }
+        \Noksha\Support\Failures::resolve('courier', $order_id);
         // Status change fires noksha_order_status_changed → Sms::order_shipped once.
         Orders::update($order_id, [
             'status' => 'shipped',

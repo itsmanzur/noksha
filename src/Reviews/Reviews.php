@@ -264,7 +264,7 @@ final class Reviews {
                 continue;
             }
             $message = Sms::message('review', $order);
-            if ($message !== null && Sms::send((string) $order['phone'], $message)) {
+            if ($message !== null && Sms::send((string) $order['phone'], $message, Sms::about('review', $order))) {
                 $sent++;
             }
         }

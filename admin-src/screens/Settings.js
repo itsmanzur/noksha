@@ -14,6 +14,8 @@ import {
   Textarea,
   Toggle,
 } from '../ui';
+import { OldData } from './OldData';
+import { PrivacyTools } from './PrivacyTools';
 
 const SMS_EVENTS = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled', 'abandoned', 'review'];
 
@@ -22,6 +24,7 @@ const TABS = [
   { id: 'tracking', labelKey: 'settings.tabTracking' },
   { id: 'sms', labelKey: 'settings.tabSms' },
   { id: 'fraud', labelKey: 'settings.tabFraud' },
+  { id: 'privacy', labelKey: 'settings.tabPrivacy' },
   { id: 'advanced', labelKey: 'settings.tabAdvanced' },
 ];
 
@@ -325,6 +328,13 @@ export function Settings({ t, locale }) {
           value={String(settings.sms?.otp_ttl ?? 300)}
           onChange={(e) => patch({ sms: { ...(settings.sms || {}), otp_ttl: Number(e.target.value) || 300 } })}
         />
+        <Input
+          type="number"
+          min="0"
+          label={t('sms.lowBalance')}
+          value={String(settings.sms?.low_balance ?? 100)}
+          onChange={(e) => patch({ sms: { ...(settings.sms || {}), low_balance: Math.max(0, Number(e.target.value) || 0) } })}
+        />
         <h3 style={{ margin: '20px 0 4px' }}>{t('sms.testTitle')}</h3>
         <p className="nk-muted" style={{ margin: 0 }}>{t('sms.testHelp')}</p>
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
@@ -419,8 +429,11 @@ export function Settings({ t, locale }) {
         />
       </Card>
     );
+  } else if (tab === 'privacy') {
+    panel = <PrivacyTools t={t} locale={locale} />;
   } else {
     panel = (
+      <>
       <Card className="nk-settings-card" title={t('settings.tabAdvanced')}>
         <p className="nk-muted">{t('settings.advancedHelp')}</p>
         <Toggle
@@ -440,6 +453,13 @@ export function Settings({ t, locale }) {
           <Button variant="secondary" onClick={() => { window.location.hash = '#/brand'; }}>{t('nav.brand')}</Button>
         </div>
       </Card>
+      <OldData
+        t={t}
+        locale={locale}
+        cleanup={settings.cleanup || { events_days: 180, leads_days: 180 }}
+        onChange={(cleanup) => patch({ cleanup })}
+      />
+      </>
     );
   }
 

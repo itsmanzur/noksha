@@ -69,12 +69,27 @@ test.describe('editor: WooCommerce product', () => {
     expect(errors, 'no JavaScript errors in the editor').toEqual([]);
   });
 
+  test('go live: late scheduled tasks show a warning and how to fix them', async ({ page }, testInfo) => {
+    await page.route('**/noksha/v1/go-live*', async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.cron = { state: 'late', worst: 180, silent: 0, jobs: ['reminders'], disabled: false, command: '*/5 * * * * wget -q -O /dev/null "https://example.com/wp-cron.php"', define: "define('DISABLE_WP_CRON', true);" };
+      await route.fulfill({ response, json: data });
+    });
+    await page.goto(`${fixture.adminUrl}#/`);
+    await expect(page.getByText(/may be late/)).toBeVisible({ timeout: 20000 });
+    await page.goto(`${fixture.adminUrl}#/go-live`);
+    await expect(page.getByText('once waited 180 minutes')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('input[value*="wp-cron.php"]')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('cron-late.png'), fullPage: true });
+  });
+
   test('go live: the checklist, its fix buttons, and the top bar button', async ({ page }, testInfo) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${fixture.adminUrl}#/`);
     // Home says what is missing, and the Sandbox button opens the checklist too.
-    await expect(page.locator('.nk-golive-banner')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('.nk-golive-banner', { hasText: 'real orders' })).toBeVisible({ timeout: 20000 });
     await page.locator('.nk-mode-pill').click();
     await expect(page.getByRole('heading', { name: 'Go live' })).toBeVisible();
     await expect(page.locator('.nk-golive-summary')).toBeVisible();
@@ -87,6 +102,105 @@ test.describe('editor: WooCommerce product', () => {
     // A settings tab opens straight from a link.
     await page.goto(`${fixture.adminUrl}#/settings/sms`);
     await expect(page.locator('.nk-settings-nav button.is-active')).toHaveText('SMS & OTP', { timeout: 20000 });
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
+  test('failure log: entries, the SMS balance, opening the order, dismissing', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const now = Math.floor(Date.now() / 1000);
+    const rows = [
+      { id: 'aaaaaaaaaaaaaaaa', type: 'sms', code: '1007', context: 'placed', order_id: 5, order: 'NK-5', phone: '01711000000', detail: '{"response_code":1007}', count: 3, time: now - 600 },
+      { id: 'bbbbbbbbbbbbbbbb', type: 'courier', code: 'courier_failed', context: 'steadfast', order_id: 0, order: '', phone: '', detail: '', count: 1, time: now - 7200 },
+    ];
+    let left = rows;
+    await page.route(/noksha(\/|%2F)v1(\/|%2F)failures/, (route) => {
+      if (route.request().method() === 'DELETE') {
+        left = left.slice(1);
+      }
+      route.fulfill({ json: { rows: left, mode: 'blind', balance: { state: 'low', balance: 45, low: 100, checked: now, error: '' } } });
+    });
+    await page.goto(`${fixture.adminUrl}#/log`);
+    await expect(page.getByRole('heading', { name: 'Failure log' })).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('.nk-log-item')).toHaveCount(2);
+    await expect(page.getByText('Not enough SMS balance.')).toBeVisible();
+    await expect(page.locator('.nk-log-balance')).toContainText('Low');
+    await page.screenshot({ path: testInfo.outputPath('failure-log.png'), fullPage: true });
+    await page.getByRole('tab', { name: /Courier booking/ }).click();
+    await expect(page.locator('.nk-log-item')).toHaveCount(1);
+    await page.getByRole('tab', { name: /All/ }).click();
+    await page.locator('.nk-log-item').first().getByRole('button', { name: 'Dismiss' }).click();
+    await expect(page.locator('.nk-log-item')).toHaveCount(1);
+    left = rows;
+    await page.getByRole('button', { name: 'Refresh' }).click();
+    await page.getByRole('button', { name: 'Open order' }).click();
+    await expect(page).toHaveURL(/#\/orders\/5/);
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
+  test('privacy: find a buyer by order number, see what is held', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route(/noksha(\/|%2F)v1(\/|%2F)privacy(\/|%2F)find/, (route) => route.fulfill({
+      json: { orders: [
+        { id: 1, number: 'NK-1', status: 'delivered', date: '2026-12-01 10:00:00', total: 1250, erasable: true },
+        { id: 2, number: 'NK-2', status: 'pending', date: '2026-12-02 10:00:00', total: 900, erasable: false },
+      ], leads: 1, reviews: 0, blocked: false },
+    }));
+    await page.goto(`${fixture.adminUrl}#/settings/privacy`);
+    await expect(page.locator('.nk-settings-nav button.is-active')).toHaveText('Privacy', { timeout: 20000 });
+    await page.getByLabel('Phone number, email or order number').fill('NK-1');
+    await page.getByRole('button', { name: 'Find' }).click();
+    await expect(page.locator('.nk-privacy-orders li')).toHaveCount(2);
+    await expect(page.getByText('still open')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Erase personal data' })).toBeEnabled();
+    await page.screenshot({ path: testInfo.outputPath('privacy.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Erase personal data' }).click();
+    await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
+  test('old data: the limits, what is due, clean now asks first', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route(/noksha(\/|%2F)v1(\/|%2F)cleanup/, (route) => route.fulfill({
+      json: { days: { events: 180, leads: 180 }, pending: { events: 1200, leads: 30 }, last: { time: Math.floor(Date.now() / 1000) - 3600, events: 5, leads: 1 } },
+    }));
+    await page.goto(`${fixture.adminUrl}#/settings/advanced`);
+    await expect(page.getByRole('heading', { name: 'Old data' })).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText(/1,200 page views and 30 unfinished orders/)).toBeVisible();
+    await page.getByLabel('Keep page views for').selectOption('365');
+    await expect(page.getByText('Unsaved changes')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('old-data.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Clean now' }).click();
+    await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
+  test('the link under the title opens the link field, and can be copied', async ({ page, context }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(fixture.adminUrl).origin });
+    await page.goto(`${fixture.adminUrl}#/pages/${fixture.shipPageId}`);
+    const link = page.locator('.nk-editor-slug');
+    await expect(link).toBeVisible({ timeout: 20000 });
+    await link.click();
+    const field = page.locator('.nk-slug input');
+    await expect(field).toBeVisible();
+    await expect(field).toBeFocused();
+    await field.fill('my-own-link');
+    await expect(page.locator('.nk-editor-slug')).toHaveText('/offer/my-own-link/');
+    await page.screenshot({ path: testInfo.outputPath('link-field.png') });
+    await page.locator('.nk-editor-slug-copy').click();
+    await expect(page.locator('.nk-editor-slug-copy')).toHaveText('Copied');
+    // The test site is plain http, where the browser gives no clipboard to read back.
+    // Clicking it again after the section was closed opens it once more.
+    await page.getByText('Link & language').click();
+    await expect(field).toBeHidden();
+    await link.click();
+    await expect(field).toBeVisible();
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
 

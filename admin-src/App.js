@@ -20,6 +20,7 @@ import {
   Maximize2,
   Minimize2,
   Rocket,
+  TriangleAlert,
 } from 'lucide-react';
 import { api, tokenStyle } from './api';
 
@@ -46,6 +47,7 @@ import { Orders } from './screens/Orders';
 import { Leads } from './screens/Leads';
 import { Ads } from './screens/Ads';
 import { GoLive } from './screens/GoLive';
+import { Log } from './screens/Log';
 import { Reviews } from './screens/Reviews';
 import { Analytics } from './screens/Analytics';
 import { Payments } from './screens/Payments';
@@ -65,6 +67,7 @@ const NAV_GROUPS = [
       { id: 'orders', icon: ShoppingBag, badge: 'needsCall' },
       { id: 'leads', icon: Users, badge: 'leadsToday' },
       { id: 'reviews', icon: Star },
+      { id: 'log', icon: TriangleAlert, badge: 'failures' },
     ],
   },
   {
@@ -299,6 +302,7 @@ function ShellApp() {
       .then((data) => setCounts({
         needsCall: Number(data.needsCall) || 0,
         leadsToday: Number(data.leadsToday) || 0,
+        failures: Number(data.failures) || 0,
       }))
       .catch(() => {});
     const timer = window.setInterval(() => {
@@ -306,6 +310,7 @@ function ShellApp() {
         .then((data) => setCounts({
           needsCall: Number(data.needsCall) || 0,
           leadsToday: Number(data.leadsToday) || 0,
+          failures: Number(data.failures) || 0,
         }))
         .catch((error) => setRestError(error.message || t('common.error')));
     }, 60000);
@@ -401,6 +406,7 @@ function ShellApp() {
   else if (section === 'reviews') screen = <Reviews t={t} locale={locale} go={go} />;
   else if (section === 'analytics') screen = <Analytics t={t} locale={locale} />;
   else if (section === 'ads') screen = <Ads t={t} locale={locale} />;
+  else if (section === 'log') screen = <Log t={t} locale={locale} go={go} />;
   else if (section === 'go-live') screen = <GoLive t={t} go={go} />;
   else if (section === 'payments') screen = <Payments t={t} onSandbox={setSandbox} locale={locale} />;
   else if (section === 'brand') screen = <Brand t={t} onPreview={setTokens} locale={locale} />;
@@ -545,6 +551,7 @@ function ShellApp() {
                   .then((data) => setCounts({
                     needsCall: Number(data.needsCall) || 0,
                     leadsToday: Number(data.leadsToday) || 0,
+                    failures: Number(data.failures) || 0,
                   }))
                   .catch((error) => setRestError(error.message || t('common.error')));
               }}

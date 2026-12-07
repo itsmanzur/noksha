@@ -210,6 +210,8 @@ export function Editor({ t, id, go }) {
   const [history, setHistory] = useState([]);
   const [redoStack, setRedoStack] = useState([]);
   const [settingsTab, setSettingsTab] = useState('offer');
+  // Counts up each time the link under the title is clicked: opens the link field.
+  const [linkFocus, setLinkFocus] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   // The look-over before going live: its findings, and whether publishing is waiting on it.
@@ -877,6 +879,10 @@ export function Editor({ t, id, go }) {
             fullscreen={fullscreen}
             onLeave={leave}
             onTitleChange={(title) => patch({ title })}
+            onEditLink={() => {
+              openSettings('more');
+              setLinkFocus((count) => count + 1);
+            }}
             onUndo={undo}
             onRedo={redo}
             onToggleFullscreen={() => setFullscreen((value) => !value)}
@@ -939,6 +945,7 @@ export function Editor({ t, id, go }) {
                   page={page}
                   settings={settings}
                   settingsTab={settingsTab}
+                  linkFocus={linkFocus}
                   onSettingsTab={setSettingsTab}
                   onBack={() => setView({ kind: 'home' })}
                   onPatch={patch}
@@ -1086,6 +1093,7 @@ function EditorInspector({
   page,
   settings,
   settingsTab,
+  linkFocus,
   onSettingsTab,
   onBack,
   onPatch,
@@ -1274,8 +1282,8 @@ function EditorInspector({
             <p className="nk-muted">{t('editor.colorsHelp')}</p>
             <ColorFields t={t} tokens={page.tokens} onChange={(tokens) => onPatch({ tokens })} />
           </More>
-          <More title={t('editor.pageTitle')}>
-          <PageMetaFields t={t} page={page} onChange={onPatch} onDelete={onRemovePage} />
+          <More title={t('editor.pageTitle')} focus={linkFocus}>
+          <PageMetaFields t={t} page={page} focus={linkFocus} onChange={onPatch} onDelete={onRemovePage} />
           <TranslationFields t={t} page={page} onLinked={onTranslation} onOpen={(id) => onLeave('pages/' + id)} />
           <SaveToLibrary
             t={t}
@@ -2862,10 +2870,17 @@ function BumpFields({ t, index, bump, isWc, onChange, onRemove }) {
 }
 
 /** Part of a settings tab that most sellers can leave alone. Open when it is in use. */
-function More({ title, open, children }) {
+function More({ title, open, focus = 0, children }) {
   const [startOpen] = useState(Boolean(open));
+  const ref = useRef(null);
+  // A changed focus count opens it, even when it is already on screen, closed.
+  useEffect(() => {
+    if (focus > 0 && ref.current) {
+      ref.current.open = true;
+    }
+  }, [focus]);
   return (
-    <details className="nk-more" open={startOpen || undefined}>
+    <details ref={ref} className="nk-more" open={startOpen || undefined}>
       <summary>{title}</summary>
       <div className="nk-form-stack">{children}</div>
     </details>
@@ -3412,7 +3427,19 @@ function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
   );
 }
 
-function PageMetaFields({ t, page, onChange, onDelete }) {
+function PageMetaFields({ t, page, focus = 0, onChange, onDelete }) {
+  const slugInput = useRef(null);
+  // After the section above has opened.
+  useEffect(() => {
+    if (focus > 0) {
+      const timer = window.setTimeout(() => {
+        slugInput.current?.focus();
+        slugInput.current?.select();
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [focus]);
   const suffix = page.slug + '/';
   const base = page.link && page.link.endsWith(suffix)
     ? page.link.slice(0, page.link.length - suffix.length)
@@ -3422,7 +3449,7 @@ function PageMetaFields({ t, page, onChange, onDelete }) {
       <Field label={t('editor.slug')} help={t('editor.slugHelp')}>
         <span className="nk-slug">
           <span className="nk-slug-base">{readableUrl(base).replace(/^https?:\/\//, '')}</span>
-          <input type="text" value={readableUrl(page.slug)} onChange={(event) => onChange({ slug: event.target.value.replace(/\s+/g, '-').toLowerCase() })} />
+          <input ref={slugInput} type="text" value={readableUrl(page.slug)} onChange={(event) => onChange({ slug: event.target.value.replace(/\s+/g, '-').toLowerCase() })} />
         </span>
       </Field>
       <div className="nk-ed-field">

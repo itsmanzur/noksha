@@ -41,5 +41,10 @@ final class Plugin {
         \Noksha\Front\TrackOrder::register();
         \Noksha\Leads\Reminders::register();
         \Noksha\Reviews\Reviews::register();
+        \Noksha\Support\CronWatch::register();
+        \Noksha\Support\Failures::register();
+        \Noksha\Support\Cleanup::register();
+        \Noksha\Privacy\PersonalData::register();
+        \Noksha\Notify\SmsBalance::register();
     }
 }
