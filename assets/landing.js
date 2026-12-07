@@ -446,6 +446,36 @@
     });
   });
 
+  /* ---- Tabs ---- */
+
+  document.querySelectorAll('.nk-tabs').forEach(function (root) {
+    var tabs = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
+    function show(tab, focus) {
+      tabs.forEach(function (other) {
+        var on = other === tab;
+        other.setAttribute('aria-selected', on ? 'true' : 'false');
+        other.tabIndex = on ? 0 : -1;
+        var panel = document.getElementById(other.getAttribute('aria-controls'));
+        if (panel) {
+          panel.hidden = !on;
+        }
+      });
+      if (focus) {
+        tab.focus();
+      }
+    }
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener('click', function () { show(tab, false); });
+      tab.addEventListener('keydown', function (event) {
+        var step = event.key === 'ArrowRight' ? 1 : (event.key === 'ArrowLeft' ? -1 : 0);
+        if (step) {
+          event.preventDefault();
+          show(tabs[(index + step + tabs.length) % tabs.length], true);
+        }
+      });
+    });
+  });
+
   /* ---- Sticky CTA ---- */
 
   var stickyBar = document.querySelector('.nk-sticky-cta');

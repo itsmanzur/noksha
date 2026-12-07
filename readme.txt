@@ -150,6 +150,8 @@ Landing pages load only Noksha's own scripts. Add that plugin's shortcode with a
 == Changelog ==
 
 = Unreleased =
+* New Tabs section (up to 6 tabs, tap or arrow keys to switch) for details, specs and delivery in one place.
+* The order button stuck to the bottom of the screen can now be turned off or given its own text (Order form section). More Columns blocks: a badge, empty space, and an optional link on a picture.
 * Columns section, richer: four ready-made looks to start from (Picture + text, 3 benefits, Text + button, Video + text); space between columns (small, normal, large); an optional box around each column (outline, tinted, shadow); new blocks for a heading, an icon with title and text, a YouTube or Vimeo video and a divider line; up to 8 blocks per column. Four columns now sit two by two on tablets.
 * Section look, more control: Content alignment (left, center, right) and custom Padding and Margin in px for the top, right, bottom and left of any section (a negative margin pulls a section over its neighbour); they ride on Copy look and Paste look. In the editor preview the small bar over the selected section (Up, Down, Hide, Section) now sits above the section instead of on its content.
 * Editor: the page link under the title is now a button that opens the "Page link" field (Page settings > More > Link & language) with the link selected, and a Copy button next to it copies the whole address. The help text says how links behave. Until a page is first published, a new title also changes its link (so "Smoke mustard 109" becomes the link of the title you actually write), unless a link was typed by hand; after that the link stays, and an old link redirects to the new one.

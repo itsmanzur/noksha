@@ -302,6 +302,10 @@ final class Sanitizer {
                 'title' => self::short($props['title'] ?? ''),
                 'items' => self::pairs($props['items'] ?? [], 'q', 'a', 12),
             ],
+            'tabs' => [
+                'title' => self::short($props['title'] ?? ''),
+                'items' => self::pairs($props['items'] ?? [], 'title', 'text', 6),
+            ],
             'guarantee' => [
                 'title' => self::short($props['title'] ?? ''),
                 'text' => self::long($props['text'] ?? ''),
@@ -309,6 +313,9 @@ final class Sanitizer {
             'order_form' => [
                 'title' => self::short($props['title'] ?? ''),
                 'buttonLabel' => self::short($props['buttonLabel'] ?? '', 40),
+                // The order bar stuck to the bottom of the screen: on by default.
+                'sticky' => ($props['sticky'] ?? '') === 'off' ? 'off' : 'on',
+                'stickyLabel' => self::short($props['stickyLabel'] ?? '', 40),
             ],
             'gallery' => [
                 'title' => self::short($props['title'] ?? ''),
@@ -799,7 +806,19 @@ final class Sanitizer {
         }
         return match ((string) ($block['type'] ?? '')) {
             'text' => ['type' => 'text', 'body' => self::rich($block['body'] ?? '')],
-            'image' => ['type' => 'image', 'url' => self::url($block['url'] ?? ''), 'alt' => self::short($block['alt'] ?? '', 120)],
+            'image' => [
+                'type' => 'image',
+                'url' => self::url($block['url'] ?? ''),
+                'alt' => self::short($block['alt'] ?? '', 120),
+                // Optional: the picture is a link (order form, part of the page, or a web address).
+                'link' => ((string) ($block['link'] ?? '')) !== '' ? self::link($block['link']) : '',
+            ],
+            'badge' => [
+                'type' => 'badge',
+                'text' => self::short($block['text'] ?? '', 40),
+                'tone' => in_array($block['tone'] ?? '', ['brand', 'success', 'danger'], true) ? $block['tone'] : 'brand',
+            ],
+            'spacer' => ['type' => 'spacer', 'size' => in_array($block['size'] ?? '', ['s', 'm', 'l'], true) ? $block['size'] : 'm'],
             'button' => ['type' => 'button', 'label' => self::short($block['label'] ?? '', 40), 'link' => self::link($block['link'] ?? '')],
             'html' => ['type' => 'html', 'html' => self::html($block['html'] ?? '')],
             'shortcode' => ['type' => 'shortcode', 'code' => self::shortcode($block['code'] ?? '')],

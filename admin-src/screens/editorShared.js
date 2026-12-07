@@ -41,6 +41,7 @@ export const SECTION_ICONS = {
   countdown: 'clock',
   reviews: 'star',
   faq: 'help',
+  tabs: 'columns',
   guarantee: 'shield',
   trust: 'shield',
   proof: 'chat',

@@ -238,18 +238,20 @@ final class Renderer {
         $html = '<article class="nk-landing' . $motion . '" lang="' . esc_attr($lang === 'bn' ? 'bn' : 'en') . '" style="' . $style . '">';
         $html .= Translation::switcher($payload, $preview);
         $has_form = false;
+        $form_props = [];
         foreach ($payload['sections'] as $section) {
             if (!empty($section['hidden'])) {
                 continue;
             }
             if (($section['type'] ?? '') === 'order_form') {
                 $has_form = true;
+                $form_props = is_array($section['props'] ?? null) ? $section['props'] : [];
             }
             $html .= self::section($section, $payload, $preview);
         }
         $offer_for_cta = is_array($payload['offer'] ?? null) ? $payload['offer'] : [];
         $cannot_order = isset($offer_for_cta['wc']) && empty($offer_for_cta['wc']['available']);
-        if ($has_form && !$cannot_order && self::thanks($payload) === '') {
+        if ($has_form && ($form_props['sticky'] ?? 'on') !== 'off' && !$cannot_order && self::thanks($payload) === '') {
             $offer = is_array($payload['offer'] ?? null) ? $payload['offer'] : [];
             // With several products there is no one price; the script shows what the buyer ticked.
             $sticky = Cart::is_multi($offer)
@@ -257,7 +259,7 @@ final class Renderer {
                 : (float) ($offer['price'] ?? 0);
             $html .= '<div class="nk-sticky-cta" role="complementary">'
                 . '<div class="nk-sticky-cta-price">' . esc_html($sticky > 0 || !Cart::is_multi($offer) ? self::money($sticky, $lang) : '') . '</div>'
-                . '<a class="nk-btn" href="#nk-order">' . esc_html(Catalog::line($lang, 'place_order')) . '</a>'
+                . '<a class="nk-btn" href="#nk-order">' . esc_html(($form_props['stickyLabel'] ?? '') !== '' ? (string) $form_props['stickyLabel'] : Catalog::line($lang, 'place_order')) . '</a>'
                 . '</div>';
         }
         $html .= '</article>';
@@ -391,6 +393,7 @@ final class Renderer {
             'countdown' => self::countdown($props, $payload, $preview),
             'reviews' => self::reviews($props, $preview, (string) ($payload['language'] ?? 'en')),
             'faq' => self::faq($props, $preview),
+            'tabs' => self::tabs($props, $preview),
             'guarantee' => self::guarantee($props, $preview),
             'order_form' => self::order_form($props, $payload, $preview),
             'gallery' => self::gallery($props, $preview),
@@ -678,6 +681,24 @@ final class Renderer {
         }
         return '<section class="nk-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
             . '<div class="nk-faq nk-faq-one">' . $items . '</div></section>';
+    }
+
+    /** Tabs: a row of buttons, one panel shown at a time (the page script switches them). */
+    private static function tabs(array $props, bool $preview): string {
+        $buttons = '';
+        $panels = '';
+        foreach ($props['items'] as $index => $item) {
+            $id = 'nk-tab-' . $index . '-' . substr(md5(wp_json_encode($props['items'])), 0, 6);
+            $on = $index === 0;
+            $buttons .= '<button type="button" role="tab" id="' . esc_attr($id) . '-btn" aria-controls="' . esc_attr($id) . '" aria-selected="' . ($on ? 'true' : 'false') . '"' . ($on ? '' : ' tabindex="-1"') . '>' . esc_html($item['title'] !== '' ? $item['title'] : (string) ($index + 1)) . '</button>';
+            $panels .= '<div role="tabpanel" id="' . esc_attr($id) . '" aria-labelledby="' . esc_attr($id) . '-btn"' . ($on ? '' : ' hidden') . '>'
+                . wpautop(esc_html($item['text'])) . '</div>';
+        }
+        if ($buttons === '') {
+            return '';
+        }
+        return '<section class="nk-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
+            . '<div class="nk-tabs"><div class="nk-tab-list" role="tablist">' . $buttons . '</div>' . $panels . '</div></section>';
     }
 
     private static function gallery(array $props, bool $preview): string {
@@ -1653,7 +1674,9 @@ final class Renderer {
     private static function column_block(array $block): string {
         return match ((string) ($block['type'] ?? '')) {
             'text' => '<div class="nk-col-text">' . Sanitizer::rich((string) ($block['body'] ?? '')) . '</div>',
-            'image' => ($block['url'] ?? '') !== '' ? '<div class="nk-col-image">' . self::image((string) $block['url'], (string) ($block['alt'] ?? ''), false) . '</div>' : '',
+            'image' => self::column_image($block),
+            'badge' => ($block['text'] ?? '') !== '' ? '<span class="nk-col-badge nk-col-badge-' . esc_attr((string) ($block['tone'] ?? 'brand')) . '">' . esc_html((string) $block['text']) . '</span>' : '',
+            'spacer' => '<div class="nk-col-spacer nk-col-spacer-' . esc_attr((string) ($block['size'] ?? 'm')) . '" aria-hidden="true"></div>',
             'button' => ($block['label'] ?? '') !== ''
                 ? '<a class="nk-btn nk-col-btn" href="' . esc_url((string) ($block['link'] ?? '#nk-order')) . '">' . esc_html((string) $block['label']) . '</a>'
                 : '',
@@ -1667,6 +1690,15 @@ final class Renderer {
             'divider' => '<hr class="nk-col-divider">',
             default => '',
         };
+    }
+
+    private static function column_image(array $block): string {
+        if (($block['url'] ?? '') === '') {
+            return '';
+        }
+        $img = self::image((string) $block['url'], (string) ($block['alt'] ?? ''), false);
+        $link = (string) ($block['link'] ?? '');
+        return '<div class="nk-col-image">' . ($link !== '' ? '<a href="' . esc_url($link) . '">' . $img . '</a>' : $img) . '</div>';
     }
 
     /** Extra icons for the columns "icon and text" block; the trust-badge icons are reused. */

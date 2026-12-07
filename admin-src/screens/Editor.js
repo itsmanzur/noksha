@@ -22,7 +22,7 @@ function previewScale(device, fit) {
 /** Section picker groups, ordered by what the seller is trying to do. */
 const TYPE_GROUPS = [
   { key: 'attention', types: ['hero', 'countdown', 'whatsapp', 'call_button', 'proof'] },
-  { key: 'trust', types: ['benefits', 'reviews', 'guarantee', 'trust', 'faq', 'compare', 'table', 'text'] },
+  { key: 'trust', types: ['benefits', 'reviews', 'guarantee', 'trust', 'faq', 'tabs', 'compare', 'table', 'text'] },
   { key: 'product', types: ['product', 'bundles', 'gallery', 'before_after', 'video', 'video_review', 'steps', 'timeline', 'order_form'] },
   { key: 'advanced', types: ['columns', 'shortcode', 'html'] },
 ];
@@ -76,7 +76,7 @@ function CodeBox({ t, kind, value, onChange }) {
   );
 }
 const METHODS = ['cod', 'manual_bkash', 'manual_nagad', 'sslcommerz'];
-const ITEM_LIMITS = { benefits: 6, reviews: 8, faq: 12, steps: 6, timeline: 6, video_review: 6 };
+const ITEM_LIMITS = { tabs: 6, benefits: 6, reviews: 8, faq: 12, steps: 6, timeline: 6, video_review: 6 };
 const SINGLE_TYPES = ['order_form', 'whatsapp', 'proof', 'call_button'];
 const BULLET_LIMIT = 8;
 const COLOR_GROUPS = [
@@ -117,6 +117,7 @@ function blankSection(type, t) {
     countdown: { title: t('section.countdown'), endsAt: '' },
     reviews: { title: t('section.reviews'), items: [{ name: '', text: '', rating: 5 }] },
     faq: { title: t('section.faq'), items: [{ q: '', a: '' }] },
+    tabs: { title: '', items: [{ title: t('tabs.sample1'), text: '' }, { title: t('tabs.sample2'), text: '' }] },
     guarantee: { title: t('section.guarantee'), text: '' },
     before_after: { title: t('section.before_after'), beforeUrl: '', afterUrl: '', beforeLabel: '', afterLabel: '', caption: '' },
     video_review: { title: t('section.video_review'), items: [{ name: '', url: '', text: '' }] },
@@ -1761,7 +1762,7 @@ const COLUMN_LAYOUTS = [
   ['1-2', [1, 2]],
   ['1', [1]],
 ];
-const COLUMN_BLOCK_TYPES = ['heading', 'text', 'image', 'icon', 'button', 'video', 'divider', 'html', 'shortcode'];
+const COLUMN_BLOCK_TYPES = ['heading', 'text', 'image', 'icon', 'badge', 'button', 'video', 'divider', 'spacer', 'html', 'shortcode'];
 const COLUMN_BLOCKS = 8;
 const COLUMN_ICONS = ['check', 'star', 'heart', 'bolt', 'gift', 'cod', 'ret', 'delivery', 'genuine', 'secure', 'support'];
 
@@ -1791,7 +1792,9 @@ function columnPresets(t) {
 function blankBlock(type) {
   return {
     text: { type, body: '' },
-    image: { type, url: '', alt: '' },
+    image: { type, url: '', alt: '', link: '' },
+    badge: { type, text: '', tone: 'brand' },
+    spacer: { type, size: 'm' },
     button: { type, label: '', link: '#nk-order' },
     html: { type, html: '' },
     shortcode: { type, code: '' },
@@ -1893,6 +1896,7 @@ function ColumnBlocks({ t, number, blocks, onChange }) {
             <>
               <ImageField t={t} label={t('columns.block.image')} value={block.url} onChange={(url) => set(index, { url })} />
               <TextField label={t('columns.alt')} help={t('columns.altHelp')} value={block.alt || ''} maxLength={120} onChange={(alt) => set(index, { alt })} />
+              <TextField label={t('columns.imageLink')} help={t('columns.imageLinkHelp')} value={block.link || ''} maxLength={300} onChange={(link) => set(index, { link })} />
             </>
           ) : null}
           {block.type === 'button' ? (
@@ -1923,6 +1927,19 @@ function ColumnBlocks({ t, number, blocks, onChange }) {
           ) : null}
           {block.type === 'video' ? (
             <TextField label={t('columns.videoUrl')} help={t('columns.videoHelp')} placeholder="https://www.youtube.com/watch?v=" value={block.url || ''} maxLength={300} onChange={(url) => set(index, { url })} />
+          ) : null}
+          {block.type === 'badge' ? (
+            <>
+              <TextField label={t('columns.badgeText')} value={block.text || ''} maxLength={40} onChange={(text) => set(index, { text })} />
+              <Choice label={t('columns.badgeTone')} value={block.tone || 'brand'} onChange={(tone) => set(index, { tone })} options={[
+                ['brand', t('columns.toneBrand')], ['success', t('columns.toneSuccess')], ['danger', t('columns.toneDanger')],
+              ]} />
+            </>
+          ) : null}
+          {block.type === 'spacer' ? (
+            <Choice label={t('columns.spacerSize')} value={block.size || 'm'} onChange={(size) => set(index, { size })} options={[
+              ['s', t('columns.gapSmall')], ['m', t('columns.gapNormal')], ['l', t('columns.gapLarge')],
+            ]} />
           ) : null}
           {block.type === 'divider' ? <p className="nk-muted">{t('columns.dividerHelp')}</p> : null}
           {block.type === 'shortcode' ? (
@@ -2326,6 +2343,10 @@ function SectionFields({ t, section, onChange, onOpen, onEditForm, offer }) {
         <>
           <TextField label={t('prop.title')} value={props.title} onChange={(title) => onChange({ title })} />
           <TextField label={t('prop.button')} value={props.buttonLabel} maxLength={40} onChange={(buttonLabel) => onChange({ buttonLabel })} />
+          <Switch checked={props.sticky !== 'off'} label={t('prop.sticky')} onChange={(on) => onChange({ sticky: on ? 'on' : 'off' })} />
+          {props.sticky !== 'off' ? (
+            <TextField label={t('prop.stickyLabel')} help={t('prop.stickyHelp')} value={props.stickyLabel || ''} maxLength={40} onChange={(stickyLabel) => onChange({ stickyLabel })} />
+          ) : null}
           <button type="button" className="nk-jump" onClick={() => (onEditForm ? onEditForm() : onOpen('checkout'))}>
             <Icon name="card" size={16} /> <span>{t('help.orderForm')}</span> <Icon name="next" size={16} />
           </button>
@@ -2402,7 +2423,7 @@ function SectionFields({ t, section, onChange, onOpen, onEditForm, offer }) {
         <CodeBox t={t} kind="js" value={props.js} onChange={(js) => onChange({ js })} />
         </>
       ) : null}
-      {type === 'benefits' || type === 'reviews' || type === 'faq' || type === 'steps' || type === 'timeline' || type === 'video_review' ? (
+      {type === 'benefits' || type === 'reviews' || type === 'faq' || type === 'tabs' || type === 'steps' || type === 'timeline' || type === 'video_review' ? (
         <>
           <TextField label={t('prop.sectionTitle')} value={props.title} onChange={(title) => onChange({ title })} />
           <ItemsEditor t={t} type={type} items={props.items || []} onChange={(items) => onChange({ items })} />
@@ -2554,7 +2575,7 @@ function ItemsEditor({ t, type, items, onChange }) {
                       <TextField label={t('prop.itemText')} value={item.text} maxLength={160} onChange={(text) => update(index, { text })} />
                     </>
                   ) : null}
-                  {type === 'benefits' || type === 'steps' || type === 'timeline' ? (
+                  {type === 'benefits' || type === 'steps' || type === 'timeline' || type === 'tabs' ? (
                     <>
                       <TextField label={t('prop.itemTitle')} value={item.title} onChange={(title) => update(index, { title })} />
                       <TextField label={t('prop.itemText')} value={item.text} multiline maxLength={800} onChange={(text) => update(index, { text })} />

@@ -4,5 +4,5 @@
 		'react-jsx-runtime',
 		'wp-element'
 	),
-	'version' => '3505710becc7a787800c'
+	'version' => '434856c1bdb7e82ed794'
 );

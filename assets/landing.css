@@ -500,8 +500,36 @@
   display: none;
 }
 
+/* Tabs */
+.nk-tab-list {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin-block-end: calc(var(--noksha-space, 16px) * 0.75);
+  border-block-end: 1px solid var(--noksha-color-border);
+}
+.nk-tab-list [role="tab"] {
+  flex: none;
+  min-block-size: 44px;
+  padding-inline: calc(var(--noksha-space, 16px) * 1.1);
+  border: 0;
+  border-block-end: 3px solid transparent;
+  background: transparent;
+  color: var(--noksha-color-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nk-tab-list [role="tab"][aria-selected="true"] {
+  color: var(--noksha-color-brand);
+  border-block-end-color: var(--noksha-color-brand);
+}
+.nk-tabs [role="tabpanel"] > :first-child { margin-block-start: 0; }
+.nk-tabs [role="tabpanel"] > :last-child { margin-block-end: 0; }
+.nk-tabs [role="tabpanel"][hidden] { display: none; }
+
 /* -------------------------------------------------------------------------- */
-/* Guarantee badge                                                            */
+/* Guarantee badge                                                          */
 /* -------------------------------------------------------------------------- */
 
 .nk-guarantee {
@@ -2479,6 +2507,23 @@ span.nk-tier {
   background: var(--noksha-color-card, #fff);
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.1);
 }
+
+/* More column blocks: badge, spacer, picture link */
+.nk-col-image a { display: block; }
+.nk-col-badge {
+  align-self: flex-start;
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--noksha-color-brand);
+}
+.nk-col-badge-success { background: var(--noksha-color-success); }
+.nk-col-badge-danger { background: var(--noksha-color-danger); }
+.nk-col-spacer-s { height: 8px; }
+.nk-col-spacer-m { height: 24px; }
+.nk-col-spacer-l { height: 56px; }
 
 /* More column blocks: heading, icon and text, video, divider */
 .nk-cols .nk-col-heading {
