@@ -511,6 +511,25 @@ final class Renderer {
                 $classes[] = 'nk-' . $key . '-' . $value;
             }
         }
+        $align = sanitize_key((string) ($style['align'] ?? ''));
+        if (in_array($align, Sanitizer::ALIGNS, true)) {
+            $classes[] = 'nk-align-' . $align;
+        }
+        // Custom padding and margin (whole px) go on the section itself, so they beat the presets.
+        $css = '';
+        foreach (['pt' => 'padding-top', 'pr' => 'padding-right', 'pb' => 'padding-bottom', 'pl' => 'padding-left', 'mt' => 'margin-top', 'mr' => 'margin-right', 'mb' => 'margin-bottom', 'ml' => 'margin-left'] as $key => $property) {
+            $value = $style[$key] ?? '';
+            if ($value !== '' && is_numeric($value)) {
+                $css .= $property . ':' . (int) $value . 'px;';
+            }
+        }
+        if ($classes === [] && $css === '') {
+            return $html;
+        }
+        if ($css !== '') {
+            $styled = preg_replace('/^(<[a-z0-9]+\b[^>]*?\bstyle=")/i', '${1}' . $css, $html, 1, $had);
+            $html = $had > 0 ? (string) $styled : (string) preg_replace('/^<([a-z0-9]+)/i', '<$1 style="' . $css . '"', $html, 1);
+        }
         if ($classes === []) {
             return $html;
         }
@@ -715,16 +734,21 @@ final class Renderer {
         if ($embed === null) {
             return '<section class="nk-section nk-video">' . $title . '<div class="nk-video-frame nk-video-empty">▶</div></section>';
         }
+        $caption = $props['caption'] !== '' ? self::editable('p', 'caption', $props['caption'], 'nk-video-caption', $preview) : '';
+        return '<section class="nk-section nk-video">' . $title
+            . self::video_frame($embed, $props['title'] !== '' ? $props['title'] : 'Play video')
+            . $caption . '</section>';
+    }
+
+    /** The click-to-play frame (the page script swaps in the player). @param array{0:string,1:string,2:string} $embed */
+    private static function video_frame(array $embed, string $label): string {
         [$kind, $id, $hash] = $embed;
         $thumb = $kind === 'youtube'
             ? '<img src="' . esc_url('https://i.ytimg.com/vi/' . $id . '/hqdefault.jpg') . '" alt="" loading="lazy" decoding="async" width="480" height="360">'
             : '';
-        $caption = $props['caption'] !== '' ? self::editable('p', 'caption', $props['caption'], 'nk-video-caption', $preview) : '';
-        return '<section class="nk-section nk-video">' . $title
-            . '<div class="nk-video-frame" data-nk-video="' . esc_attr($kind) . '" data-id="' . esc_attr($id) . '"' . ($hash !== '' ? ' data-hash="' . esc_attr($hash) . '"' : '') . '>'
-            . '<button type="button" class="nk-video-play" aria-label="' . esc_attr($props['title'] !== '' ? $props['title'] : 'Play video') . '">'
-            . $thumb . '<span class="nk-video-icon" aria-hidden="true">▶</span></button></div>'
-            . $caption . '</section>';
+        return '<div class="nk-video-frame" data-nk-video="' . esc_attr($kind) . '" data-id="' . esc_attr($id) . '"' . ($hash !== '' ? ' data-hash="' . esc_attr($hash) . '"' : '') . '>'
+            . '<button type="button" class="nk-video-play" aria-label="' . esc_attr($label) . '">'
+            . $thumb . '<span class="nk-video-icon" aria-hidden="true">▶</span></button></div>';
     }
 
     private static function steps(array $props, bool $preview): string {
@@ -1616,7 +1640,11 @@ final class Renderer {
             $cols .= '<div class="nk-col">' . $inner . '</div>';
         }
         $layout = str_replace('-', '_', (string) ($props['layout'] ?? '1-1'));
-        return '<section class="nk-section nk-columns' . (!empty($props['mobileReverse']) ? ' nk-cols-reverse' : '') . (($props['align'] ?? '') === 'center' ? ' nk-cols-center' : '') . '">'
+        $gap = (string) ($props['gap'] ?? 'normal');
+        $card = (string) ($props['card'] ?? '');
+        return '<section class="nk-section nk-columns' . (!empty($props['mobileReverse']) ? ' nk-cols-reverse' : '') . (($props['align'] ?? '') === 'center' ? ' nk-cols-center' : '')
+            . ($gap === 'small' || $gap === 'large' ? ' nk-cols-gap-' . $gap : '')
+            . (in_array($card, ['line', 'soft', 'shadow'], true) ? ' nk-cols-card nk-cols-card-' . $card : '') . '">'
             . (($props['title'] ?? '') !== '' ? self::editable('h2', 'title', (string) $props['title'], '', $preview) : '')
             . '<div class="nk-cols nk-cols-' . esc_attr($layout) . '">' . $cols . '</div>'
             . '</section>';
@@ -1631,8 +1659,37 @@ final class Renderer {
                 : '',
             'html' => '<div class="nk-col-html">' . Sanitizer::clean_html((string) ($block['html'] ?? '')) . '</div>',
             'shortcode' => self::run_shortcode((string) ($block['code'] ?? '')),
+            'heading' => ($block['text'] ?? '') !== '' ? '<h3 class="nk-col-heading">' . esc_html((string) $block['text']) . '</h3>' : '',
+            'icon' => self::column_icon($block),
+            'video' => (($embed = ($block['url'] ?? '') !== '' ? self::video_embed((string) $block['url']) : null) !== null)
+                ? '<div class="nk-col-video">' . self::video_frame($embed, 'Play video') . '</div>'
+                : '',
+            'divider' => '<hr class="nk-col-divider">',
             default => '',
         };
+    }
+
+    /** Extra icons for the columns "icon and text" block; the trust-badge icons are reused. */
+    private const COLUMN_ICONS = self::TRUST_ICONS + [
+        'check' => '<circle cx="12" cy="12" r="10"/><path d="M8 12.5l2.8 2.8L16 9.5"/>',
+        'star' => '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+        'heart' => '<path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/>',
+        'bolt' => '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+        'gift' => '<rect x="3" y="8" width="18" height="4"/><path d="M12 8v13M5 12v9h14v-9"/><path d="M12 8c-2 0-4-1-4-3s3-2.5 4 3zm0 0c2 0 4-1 4-3s-3-2.5-4 3z"/>',
+    ];
+
+    private static function column_icon(array $block): string {
+        $key = (string) ($block['icon'] ?? 'check');
+        $title = (string) ($block['title'] ?? '');
+        $text = (string) ($block['text'] ?? '');
+        if ($title === '' && $text === '') {
+            return '';
+        }
+        return '<div class="nk-col-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+            . (self::COLUMN_ICONS[$key] ?? self::COLUMN_ICONS['check']) . '</svg><div>'
+            . ($title !== '' ? '<strong>' . esc_html($title) . '</strong>' : '')
+            . ($text !== '' ? '<p>' . esc_html($text) . '</p>' : '')
+            . '</div></div>';
     }
 
     /**

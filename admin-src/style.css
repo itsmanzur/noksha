@@ -1880,19 +1880,53 @@ a.nk-btn-ghost {
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 8px;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
   background: rgba(15, 23, 42, 0.92);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
 }
 
 .nk-canvas-bar .nk-btn-ghost {
   background: transparent;
   color: #fff;
-  border-color: rgba(255, 255, 255, 0.2);
-  padding: 4px 8px;
-  font-size: calc(0.75rem * var(--nk-ui-scale, 1));
+  border: 0;
+  border-radius: 4px;
+  min-height: 0;
+  height: auto;
+  padding: 1px 7px;
+  font-size: calc(0.68rem * var(--nk-ui-scale, 1));
+  line-height: 1.4;
+}
+
+.nk-canvas-bar .nk-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* No room above the section: the bar hangs from the section's top-right corner. */
+.nk-canvas-bar.is-flip {
+  transform: translateX(-100%);
+  opacity: 0.88;
+}
+
+.nk-box-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.nk-box-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: calc(0.7rem * var(--nk-ui-scale, 1));
+  color: var(--noksha-color-muted);
+}
+
+.nk-box-cell input {
+  width: 100%;
+  padding: 4px 6px;
 }
 
 .nk-device .nk-banner {
@@ -3175,6 +3209,23 @@ a.nk-btn-ghost {
 }
 .nk-layout-pick button.is-active i {
   background: var(--noksha-color-brand, #0f766e);
+}
+.nk-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nk-preset-row button {
+  padding: 4px 10px;
+  border: 1px solid var(--noksha-color-border, #dcdcde);
+  border-radius: 999px;
+  background: #fff;
+  font-size: calc(0.78rem * var(--nk-ui-scale, 1));
+  cursor: pointer;
+}
+.nk-preset-row button:hover {
+  border-color: var(--noksha-color-brand, #0f766e);
+  color: var(--noksha-color-brand, #0f766e);
 }
 .nk-col-edit {
   display: flex;

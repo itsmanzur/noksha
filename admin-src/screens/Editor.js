@@ -129,6 +129,8 @@ function blankSection(type, t) {
       layout: '1-1',
       mobileReverse: false,
       align: 'top',
+      gap: 'normal',
+      card: '',
       columns: [
         { blocks: [{ type: 'text', body: '<p>' + t('columns.sampleText') + '</p>' }] },
         { blocks: [{ type: 'image', url: '', alt: '' }] },
@@ -440,10 +442,16 @@ export function Editor({ t, id, go }) {
     const nodeRect = node.getBoundingClientRect();
     const originX = scale < 1 ? (fit.w - VIRTUAL_WIDTH[device] * scale) / 2 : (deviceEl ? deviceEl.offsetLeft : 0);
     const originY = scale < 1 ? 0 : (deviceEl ? deviceEl.offsetTop : 0);
+    // Sit just above the section so the bar does not cover its content; when there is no room above,
+    // tuck it into the section's top-right corner instead.
+    const sectionTop = originY + (frame.offsetTop + nodeRect.top) * scale;
+    const above = sectionTop - 26;
+    const flip = above < 4;
     setToolbar({
       id: sectionId,
-      top: Math.min(Math.max(8, originY + (frame.offsetTop + nodeRect.top) * scale + 8), Math.max(8, fit.h - 48)),
-      left: Math.max(8, originX + (frame.offsetLeft + nodeRect.left) * scale + 8),
+      flip,
+      top: Math.min(flip ? 4 : above, Math.max(4, fit.h - 40)),
+      left: Math.max(8, originX + (frame.offsetLeft + (flip ? nodeRect.right : nodeRect.left)) * scale + (flip ? -6 : 0)),
     });
   }
 
@@ -996,7 +1004,7 @@ export function Editor({ t, id, go }) {
                 )}
               </div>
                 {toolbar && section ? (
-                  <div className="nk-canvas-bar" style={{ top: toolbar.top, left: toolbar.left }}>
+                  <div className={`nk-canvas-bar${toolbar.flip ? ' is-flip' : ''}`} style={{ top: toolbar.top, left: toolbar.left }}>
                     <button type="button" className="nk-btn-ghost" onClick={() => {
                       const index = page.sections.findIndex((item) => item.id === section.id);
                       reorder(index, index - 1);
@@ -1464,6 +1472,9 @@ const STYLE_SHOWS = ['all', 'mobile', 'desktop'];
 const STYLE_WHENS = ['always', 'sale', 'not_sale', 'in_stock', 'sold_out', 'dates'];
 const STYLE_SIZES = ['sm', 'md', 'lg', 'xl'];
 const STYLE_WIDTHS = ['narrow', 'normal', 'wide', 'full'];
+const STYLE_ALIGNS = ['default', 'left', 'center', 'right'];
+const BOX_SIDES = [['t', 'top'], ['r', 'right'], ['b', 'bottom'], ['l', 'left']];
+const BOX_KEYS = ['pt', 'pr', 'pb', 'pl', 'mt', 'mr', 'mb', 'ml'];
 const STYLE_SIZE_SCALE = { sm: 0.88, md: 1, lg: 1.15, xl: 1.3 };
 const STYLE_RATIOS = ['auto', 'square', '4-3', '16-9', '3-4'];
 const STYLE_FITS = ['cover', 'contain'];
@@ -1750,8 +1761,32 @@ const COLUMN_LAYOUTS = [
   ['1-2', [1, 2]],
   ['1', [1]],
 ];
-const COLUMN_BLOCK_TYPES = ['text', 'image', 'button', 'html', 'shortcode'];
-const COLUMN_BLOCKS = 6;
+const COLUMN_BLOCK_TYPES = ['heading', 'text', 'image', 'icon', 'button', 'video', 'divider', 'html', 'shortcode'];
+const COLUMN_BLOCKS = 8;
+const COLUMN_ICONS = ['check', 'star', 'heart', 'bolt', 'gift', 'cod', 'ret', 'delivery', 'genuine', 'secure', 'support'];
+
+/** Ready-made column setups: pick one, then change the words and pictures. */
+function columnPresets(t) {
+  const text = (body) => ({ type: 'text', body: '<p>' + body + '</p>' });
+  const benefit = (n, icon) => ({ blocks: [{ type: 'icon', icon, title: t('columns.sample.benefit' + n), text: t('columns.sample.benefitText') }] });
+  return [
+    ['imageText', { layout: '1-1', card: '', gap: 'normal', align: 'center', mobileReverse: false, columns: [
+      { blocks: [{ type: 'image', url: '', alt: '' }] },
+      { blocks: [{ type: 'heading', text: t('columns.sample.heading') }, text(t('columns.sampleText')), { type: 'button', label: t('editor.orderNow'), link: '#nk-order' }] },
+    ] }],
+    ['benefits', { layout: '1-1-1', card: 'soft', gap: 'normal', align: 'top', mobileReverse: false, columns: [
+      benefit(1, 'delivery'), benefit(2, 'secure'), benefit(3, 'genuine'),
+    ] }],
+    ['textButton', { layout: '2-1', card: 'line', gap: 'normal', align: 'center', mobileReverse: false, columns: [
+      { blocks: [{ type: 'heading', text: t('columns.sample.heading') }, text(t('columns.sampleText'))] },
+      { blocks: [{ type: 'button', label: t('editor.orderNow'), link: '#nk-order' }] },
+    ] }],
+    ['videoText', { layout: '1-1', card: '', gap: 'normal', align: 'center', mobileReverse: false, columns: [
+      { blocks: [{ type: 'video', url: '' }] },
+      { blocks: [{ type: 'heading', text: t('columns.sample.heading') }, text(t('columns.sampleText'))] },
+    ] }],
+  ];
+}
 
 function blankBlock(type) {
   return {
@@ -1760,6 +1795,10 @@ function blankBlock(type) {
     button: { type, label: '', link: '#nk-order' },
     html: { type, html: '' },
     shortcode: { type, code: '' },
+    heading: { type, text: '' },
+    icon: { type, icon: 'check', title: '', text: '' },
+    video: { type, url: '' },
+    divider: { type },
   }[type];
 }
 
@@ -1782,6 +1821,17 @@ function ColumnsFields({ t, props, onChange }) {
     <>
       <TextField label={t('columns.title')} value={props.title || ''} onChange={(title) => onChange({ title })} />
       <div className="nk-ed-field">
+        <span className="nk-ed-label">{t('columns.presets')}</span>
+        <div className="nk-preset-row">
+          {columnPresets(t).map(([key, preset]) => (
+            <button key={key} type="button" onClick={() => {
+              const filled = all.some((column) => (column.blocks || []).some((block) => block.body || block.url || block.html || block.code || block.text || block.title || block.label));
+              if (!filled || window.confirm(t('columns.presetConfirm'))) onChange(preset);
+            }}>{t('columns.preset.' + key)}</button>
+          ))}
+        </div>
+      </div>
+      <div className="nk-ed-field">
         <span className="nk-ed-label">{t('columns.layout')}</span>
         <div className="nk-layout-pick" role="radiogroup" aria-label={t('columns.layout')}>
           {COLUMN_LAYOUTS.map(([key, parts]) => (
@@ -1796,6 +1846,19 @@ function ColumnsFields({ t, props, onChange }) {
       <Choice label={t('columns.align')} value={props.align === 'center' ? 'center' : 'top'} onChange={(align) => onChange({ align })} options={[
         ['top', t('columns.alignTop')],
         ['center', t('columns.alignCenter')],
+      ]} />
+      <span className="nk-ed-label">{t('columns.gap')}</span>
+      <Choice label={t('columns.gap')} value={['small', 'large'].includes(props.gap) ? props.gap : 'normal'} onChange={(gap) => onChange({ gap })} options={[
+        ['small', t('columns.gapSmall')],
+        ['normal', t('columns.gapNormal')],
+        ['large', t('columns.gapLarge')],
+      ]} />
+      <span className="nk-ed-label">{t('columns.card')}</span>
+      <Choice label={t('columns.card')} value={['line', 'soft', 'shadow'].includes(props.card) ? props.card : 'none'} onChange={(card) => onChange({ card: card === 'none' ? '' : card })} options={[
+        ['none', t('columns.cardNone')],
+        ['line', t('columns.cardLine')],
+        ['soft', t('columns.cardSoft')],
+        ['shadow', t('columns.cardShadow')],
       ]} />
       {columns.map((column, ci) => (
         <ColumnBlocks key={ci} t={t} number={ci + 1} blocks={Array.isArray(column.blocks) ? column.blocks : []} onChange={(blocks) => setColumn(ci, blocks)} />
@@ -1843,6 +1906,25 @@ function ColumnBlocks({ t, number, blocks, onChange }) {
               <textarea className="nk-code" rows="6" spellCheck="false" dir="ltr" value={block.html || ''} maxLength={HTML_LIMIT} onChange={(event) => set(index, { html: event.target.value })} />
             </Field>
           ) : null}
+          {block.type === 'heading' ? (
+            <TextField label={t('columns.block.heading')} value={block.text || ''} maxLength={120} onChange={(text) => set(index, { text })} />
+          ) : null}
+          {block.type === 'icon' ? (
+            <>
+              <label className="nk-field">
+                <span>{t('columns.icon')}</span>
+                <select value={block.icon || 'check'} onChange={(event) => set(index, { icon: event.target.value })}>
+                  {COLUMN_ICONS.map((icon) => <option key={icon} value={icon}>{t('columns.icon.' + icon)}</option>)}
+                </select>
+              </label>
+              <TextField label={t('columns.iconTitle')} value={block.title || ''} maxLength={80} onChange={(title) => set(index, { title })} />
+              <TextField label={t('columns.iconText')} value={block.text || ''} maxLength={300} onChange={(text) => set(index, { text })} />
+            </>
+          ) : null}
+          {block.type === 'video' ? (
+            <TextField label={t('columns.videoUrl')} help={t('columns.videoHelp')} placeholder="https://www.youtube.com/watch?v=" value={block.url || ''} maxLength={300} onChange={(url) => set(index, { url })} />
+          ) : null}
+          {block.type === 'divider' ? <p className="nk-muted">{t('columns.dividerHelp')}</p> : null}
           {block.type === 'shortcode' ? (
             <TextField label={t('columns.shortcode')} help={t('columns.shortcodeHelp')} placeholder={'[contact-form-7 id="12"]'} value={block.code || ''} maxLength={1000} onChange={(code) => set(index, { code })} />
           ) : null}
@@ -1996,6 +2078,31 @@ function SaveToLibrary({ t, label, help, defaultName, onSave }) {
   );
 }
 
+/** Four numbers (top, right, bottom, left) in px for a section's padding or margin; empty keeps the preset. */
+function BoxField({ t, label, prefix, style, min, onChange }) {
+  return (
+    <div className="nk-ed-field">
+      <span className="nk-ed-label">{label}</span>
+      <div className="nk-box-grid">
+        {BOX_SIDES.map(([key, name]) => (
+          <label key={key} className="nk-box-cell">
+            <span>{t('look.side.' + name)}</span>
+            <input
+              type="number"
+              min={min}
+              max="400"
+              step="4"
+              placeholder="–"
+              value={style[prefix + key] ?? ''}
+              onChange={(event) => onChange({ [prefix + key]: event.target.value })}
+            />
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** The last copied section look (background, spacing, width, text size, image style); kept while the editor is open. */
 let lookClip = null;
 
@@ -2010,6 +2117,8 @@ function StyleFields({ t, section, onChange }) {
   const space = STYLE_SPACINGS.includes(style.space) ? style.space : 'normal';
   const size = STYLE_SIZES.includes(style.size) ? style.size : 'md';
   const width = STYLE_WIDTHS.includes(style.width) ? style.width : 'normal';
+  const align = ['left', 'center', 'right'].includes(style.align) ? style.align : 'default';
+  const hasBox = BOX_KEYS.some((key) => style[key] !== undefined && style[key] !== '');
   const ratio = STYLE_RATIOS.includes(style.ratio) ? style.ratio : 'auto';
   const fit = STYLE_FITS.includes(style.fit) ? style.fit : 'cover';
   const round = STYLE_ROUNDS.includes(style.round) ? style.round : 'md';
@@ -2018,7 +2127,8 @@ function StyleFields({ t, section, onChange }) {
   const hasImage = STYLE_IMAGE_TYPES.includes(section.type);
   const [, refresh] = useState(0);
   function copyLook() {
-    lookClip = { bg, space, size, width, ratio, fit, round };
+    lookClip = { bg, space, size, width, ratio, fit, round, align: align === 'default' ? '' : align };
+    BOX_KEYS.forEach((key) => { lookClip[key] = style[key] ?? ''; });
     refresh((n) => n + 1);
   }
   function pasteLook() {
@@ -2064,6 +2174,18 @@ function StyleFields({ t, section, onChange }) {
         <Field label={t('look.textSize')} help={t('look.textSizeHint').replace('{range}', headingRange(section.type, size))}>
           <Choice label={t('look.textSize')} value={size} options={STYLE_SIZES.map((key) => [key, t('look.size.' + key)])} onChange={(value) => onChange({ size: value })} />
         </Field>
+        <Field label={t('look.align')} help={t('look.alignHelp')}>
+          <Choice label={t('look.align')} value={align} options={STYLE_ALIGNS.map((key) => [key, t('look.align.' + key)])} onChange={(value) => onChange({ align: value === 'default' ? '' : value })} />
+        </Field>
+      </details>
+      <details className="nk-fold" open={hasBox}>
+        <summary>{t('look.groupBox')}</summary>
+        <BoxField t={t} label={t('look.padding')} prefix="p" style={style} min={0} onChange={onChange} />
+        <BoxField t={t} label={t('look.margin')} prefix="m" style={style} min={-200} onChange={onChange} />
+        <p className="nk-help">{t('look.boxHelp')}</p>
+        {hasBox ? (
+          <button type="button" className="nk-btn-ghost" onClick={() => onChange(Object.fromEntries(BOX_KEYS.map((key) => [key, ''])))}>{t('look.boxReset')}</button>
+        ) : null}
       </details>
       {hasImage ? (
         <details className="nk-fold" open>

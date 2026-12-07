@@ -185,6 +185,7 @@ final class Sanitizer {
     public const SIZES = ['sm', 'md', 'lg', 'xl'];
     /** How wide a section is next to the page column: narrow, the column itself, wider than it, or edge to edge. */
     public const WIDTHS = ['narrow', 'normal', 'wide', 'full'];
+    public const ALIGNS = ['left', 'center', 'right'];
     public const RATIOS = ['auto', 'square', '4-3', '16-9', '3-4'];
     public const FITS = ['cover', 'contain'];
     public const ROUNDS = ['none', 'md', 'lg', 'full'];
@@ -201,7 +202,7 @@ final class Sanitizer {
         $raw = is_array($raw) ? $raw : [];
         if (in_array($type, self::SINGLE_TYPES, true)) {
             // The order form and WhatsApp button show everywhere.
-            return ['layout' => '', 'bg' => 'none', 'space' => 'normal', 'size' => 'md', 'width' => 'normal', 'ratio' => 'auto', 'fit' => 'cover', 'round' => 'md', 'show' => 'all', 'when' => 'always', 'from' => '', 'to' => ''];
+            return ['layout' => '', 'bg' => 'none', 'space' => 'normal', 'size' => 'md', 'width' => 'normal', 'align' => '', 'pt' => '', 'pr' => '', 'pb' => '', 'pl' => '', 'mt' => '', 'mr' => '', 'mb' => '', 'ml' => '', 'ratio' => 'auto', 'fit' => 'cover', 'round' => 'md', 'show' => 'all', 'when' => 'always', 'from' => '', 'to' => ''];
         }
         $layouts = self::LAYOUTS[$type] ?? [];
         $layout = sanitize_key((string) ($raw['layout'] ?? ''));
@@ -220,6 +221,13 @@ final class Sanitizer {
             $value = sanitize_key((string) ($raw[$key] ?? ''));
             return in_array($value, $allowed, true) ? $value : $default;
         };
+        $box = static function (string $key, int $min, int $max) use ($raw): string {
+            $value = $raw[$key] ?? '';
+            if ($value === '' || !is_numeric($value)) {
+                return '';
+            }
+            return (string) max($min, min($max, (int) round((float) $value)));
+        };
         $image = in_array($type, self::IMAGE_TYPES, true);
         return [
             'layout' => $layout,
@@ -227,6 +235,17 @@ final class Sanitizer {
             'space' => $space,
             'size' => $pick('size', self::SIZES, 'md'),
             'width' => $pick('width', self::WIDTHS, 'normal'),
+            // Which way the section's content lines up: '' keeps the section's own look.
+            'align' => $pick('align', self::ALIGNS, ''),
+            // Custom space in px around and inside the section; '' leaves the preset in charge.
+            'pt' => $box('pt', 0, 400),
+            'pr' => $box('pr', 0, 400),
+            'pb' => $box('pb', 0, 400),
+            'pl' => $box('pl', 0, 400),
+            'mt' => $box('mt', -200, 400),
+            'mr' => $box('mr', -200, 400),
+            'mb' => $box('mb', -200, 400),
+            'ml' => $box('ml', -200, 400),
             'ratio' => $image ? $pick('ratio', self::RATIOS, 'auto') : 'auto',
             'fit' => $image ? $pick('fit', self::FITS, 'cover') : 'cover',
             'round' => $image ? $pick('round', self::ROUNDS, 'md') : 'md',
@@ -735,7 +754,11 @@ final class Sanitizer {
      */
     /** Column layouts and how many columns each has; widths are in the page CSS. */
     public const COLUMN_LAYOUTS = ['1' => 1, '1-1' => 2, '2-1' => 2, '1-2' => 2, '1-1-1' => 3, '1-1-1-1' => 4];
-    public const COLUMN_BLOCKS = 6;
+    public const COLUMN_BLOCKS = 8;
+    public const COLUMN_GAPS = ['small', 'normal', 'large'];
+    public const COLUMN_CARDS = ['', 'line', 'soft', 'shadow'];
+    /** Icons for the "icon and text" block; the drawings live in the renderer. */
+    public const COLUMN_ICONS = ['check', 'star', 'heart', 'bolt', 'gift', 'cod', 'ret', 'delivery', 'genuine', 'secure', 'support'];
 
     /**
      * @return array{title:string,layout:string,mobileReverse:bool,align:string,columns:list<array{blocks:list<array<string, mixed>>}>}
@@ -762,6 +785,9 @@ final class Sanitizer {
             // On phones, the last column first (a picture above its text, say).
             'mobileReverse' => !empty($props['mobileReverse']),
             'align' => ($props['align'] ?? '') === 'center' ? 'center' : 'top',
+            // Space between the columns, and an optional card look for each one.
+            'gap' => in_array($props['gap'] ?? '', self::COLUMN_GAPS, true) ? $props['gap'] : 'normal',
+            'card' => in_array($props['card'] ?? '', self::COLUMN_CARDS, true) ? $props['card'] : '',
             'columns' => $columns,
         ];
     }
@@ -777,6 +803,15 @@ final class Sanitizer {
             'button' => ['type' => 'button', 'label' => self::short($block['label'] ?? '', 40), 'link' => self::link($block['link'] ?? '')],
             'html' => ['type' => 'html', 'html' => self::html($block['html'] ?? '')],
             'shortcode' => ['type' => 'shortcode', 'code' => self::shortcode($block['code'] ?? '')],
+            'heading' => ['type' => 'heading', 'text' => self::short($block['text'] ?? '', 120)],
+            'icon' => [
+                'type' => 'icon',
+                'icon' => in_array($block['icon'] ?? '', self::COLUMN_ICONS, true) ? $block['icon'] : 'check',
+                'title' => self::short($block['title'] ?? '', 80),
+                'text' => self::short($block['text'] ?? '', 300),
+            ],
+            'video' => ['type' => 'video', 'url' => self::video_url($block['url'] ?? '')],
+            'divider' => ['type' => 'divider'],
             default => null,
         };
     }
