@@ -3,7 +3,7 @@ Contributors: noksha
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.4.0
+Stable tag: 0.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -149,7 +149,7 @@ Landing pages load only Noksha's own scripts. Add that plugin's shortcode with a
 
 == Changelog ==
 
-= Unreleased =
+= 0.4.1 =
 * Order form: a phone number typed with Bangla digits (০১৭…) now works, in the form and on the server; the digits turn into English ones as you type. Under the order button the delivery charge for the chosen area shows, and a new "Line under the order button" setting adds a short promise there (Order form and payment > Layout and trust marks).
 
 = 0.4.0 =
