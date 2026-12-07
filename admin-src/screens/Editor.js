@@ -3531,6 +3531,7 @@ function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
         onChange={(coupon) => onChange({ ...checkout, coupon })}
       />
       <p className="nk-help">{t('checkout.couponHelp')}</p>
+      <TextField label={t('checkout.assurance')} help={t('checkout.assuranceHelp')} value={checkout.assurance || ''} maxLength={120} onChange={(assurance) => onChange({ ...checkout, assurance })} />
       <TextField label={t('checkout.note')} help={t('checkout.noteHelp')} value={checkout.deliveryNote} multiline maxLength={300} onChange={(deliveryNote) => onChange({ ...checkout, deliveryNote })} />
 
       <More title={t('checkout.moreLook')} open={checkout.multiStep}>

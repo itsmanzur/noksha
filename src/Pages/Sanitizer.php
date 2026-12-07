@@ -714,6 +714,8 @@ final class Sanitizer {
         }
         $base['trustBadges'] = $badges;
         $base['deliveryNote'] = self::long($checkout['deliveryNote'] ?? '', 300);
+        // One short line right under the order button, for example "Pay when it arrives."
+        $base['assurance'] = self::short($checkout['assurance'] ?? '', 120);
         // A coupon field, offered only for a WooCommerce product.
         $base['coupon'] = !empty($checkout['coupon']);
         // Two steps: the buyer's details first, then payment.

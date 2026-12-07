@@ -149,6 +149,9 @@ Landing pages load only Noksha's own scripts. Add that plugin's shortcode with a
 
 == Changelog ==
 
+= Unreleased =
+* Order form: a phone number typed with Bangla digits (০১৭…) now works, in the form and on the server; the digits turn into English ones as you type. Under the order button the delivery charge for the chosen area shows, and a new "Line under the order button" setting adds a short promise there (Order form and payment > Layout and trust marks).
+
 = 0.4.0 =
 * New Tabs section (up to 6 tabs, tap or arrow keys to switch) for details, specs and delivery in one place.
 * The order button stuck to the bottom of the screen can now be turned off or given its own text (Order form section). More Columns blocks: a badge, empty space, and an optional link on a picture.

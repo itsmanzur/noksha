@@ -1121,7 +1121,9 @@ final class Renderer {
             . '</div>'
             . self::advance_box($checkout, $lang)
             . '<div class="nk-hp" aria-hidden="true"><label>Website<input name="company_website" tabindex="-1" autocomplete="off"></label></div>';
-        $submit = '<button class="nk-btn nk-submit" type="submit"' . ($sold_out && !$preview ? ' disabled' : '') . '><span class="nk-btn-label">' . esc_html($button) . '</span><span class="nk-btn-spinner" aria-hidden="true"></span></button>';
+        $submit = '<p class="nk-ship-hint" data-ship-hint data-text="' . esc_attr(Catalog::line($lang, 'ship_hint')) . '" data-free="' . esc_attr(Catalog::line($lang, 'ship_hint_free')) . '" hidden></p>'
+            . '<button class="nk-btn nk-submit" type="submit"' . ($sold_out && !$preview ? ' disabled' : '') . '><span class="nk-btn-label">' . esc_html($button) . '</span><span class="nk-btn-spinner" aria-hidden="true"></span></button>'
+            . ((string) ($checkout['assurance'] ?? '') !== '' ? '<p class="nk-assurance">' . esc_html((string) $checkout['assurance']) . '</p>' : '');
         if (!empty($checkout['multiStep'])) {
             // Step 1: the buyer's details. Step 2: payment and the order button.
             $label = static fn(int $n, string $key): string => esc_html(sprintf(Catalog::line($lang, 'step_of'), $n, 2) . ' · ' . Catalog::line($lang, $key));

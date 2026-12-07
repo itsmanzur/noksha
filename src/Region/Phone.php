@@ -9,6 +9,8 @@ namespace Noksha\Region;
 
 final class Phone {
     public static function normalize(string $raw): string {
+        // Bangla digits (০১৭…) count as the same number as 017….
+        $raw = strtr($raw, ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9']);
         $digits = preg_replace('/\D+/', '', $raw) ?? '';
         if (str_starts_with($digits, '880') && strlen($digits) === 13) {
             $digits = '0' . substr($digits, 3);

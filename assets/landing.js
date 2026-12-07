@@ -321,8 +321,15 @@
       : 'Enter a valid Bangladeshi mobile number: 11 digits starting with 01.';
   }
 
+  /* Bangla digits (০১৭…) become English ones (017…). */
+  function englishDigits(value) {
+    return String(value || '').replace(/[০-৯]/g, function (ch) {
+      return String(ch.charCodeAt(0) - 0x09E6);
+    });
+  }
+
   function digitsOnly(value) {
-    return String(value || '').replace(/\D+/g, '');
+    return englishDigits(value).replace(/\D+/g, '');
   }
 
   function isValidBdPhone(value) {
@@ -1349,6 +1356,17 @@
     if (shipEl) {
       shipEl.textContent = money(shipping);
     }
+    // The charge also shows by the order button, once the buyer has said where it goes.
+    var shipHint = landing.querySelector('[data-ship-hint]');
+    if (shipHint) {
+      var located = (district && district.value) || form.querySelector('[name="shipping_zone"]:checked');
+      shipHint.hidden = !located;
+      if (located) {
+        shipHint.textContent = shipping > 0
+          ? String(shipHint.getAttribute('data-text') || '').replace('{price}', money(shipping))
+          : String(shipHint.getAttribute('data-free') || '');
+      }
+    }
     var discountRow = landing.querySelector('[data-discount-row]');
     var discountEl = landing.querySelector('[data-discount]');
     if (discountRow && discountEl) {
@@ -1752,6 +1770,13 @@
   }
 
   if (phoneInput) {
+    phoneInput.addEventListener('input', function () {
+      // Typed with a Bangla keyboard: show the English digits the courier needs.
+      var fixed = englishDigits(phoneInput.value);
+      if (fixed !== phoneInput.value) {
+        phoneInput.value = fixed;
+      }
+    });
     phoneInput.addEventListener('input', validatePhoneLive);
     phoneInput.addEventListener('blur', validatePhoneLive);
   }

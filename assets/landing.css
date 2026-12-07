@@ -1001,6 +1001,21 @@
   font-weight: 600;
 }
 
+/* Order button: delivery charge line above it, assurance line below it */
+.nk-ship-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--noksha-color-success);
+  text-align: center;
+}
+.nk-assurance {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  color: var(--noksha-color-muted);
+  text-align: center;
+}
+
 .nk-note {
   margin-block-start: 0.75rem;
   color: var(--noksha-color-muted);
