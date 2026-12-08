@@ -100,10 +100,7 @@ final class SslCommerzGateway implements Gateway {
             return add_query_arg('nk_payment', 'failed', $page);
         }
         $this->mark_paid($order, $val_id);
-        return add_query_arg([
-            'nk_order' => $order['order_number'],
-            'nk_key' => Renderer::order_key($order),
-        ], $page);
+        return \Noksha\Front\Confirmation::url($order);
     }
 
     public function handle_ipn(\WP_REST_Request $request): int {

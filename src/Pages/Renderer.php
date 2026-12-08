@@ -237,6 +237,13 @@ final class Renderer {
         $motion = ($payload['motion'] ?? 'simple') === 'lively' ? ' nk-motion-lively' : '';
         $html = '<article class="nk-landing' . $motion . '" lang="' . esc_attr($lang === 'bn' ? 'bn' : 'en') . '" style="' . $style . '">';
         $html .= Translation::switcher($payload, $preview);
+        // After the order, a page may show only the confirmation, as a screen of its own.
+        if (!$preview && ($payload['checkout']['thanks']['mode'] ?? 'same') !== 'same') {
+            $done = self::thanks($payload);
+            if ($done !== '') {
+                return $html . '<section class="nk-section nk-order nk-thanks-only" id="nk-order">' . $done . '</section></article>';
+            }
+        }
         $has_form = false;
         $form_props = [];
         foreach ($payload['sections'] as $section) {
@@ -423,6 +430,7 @@ final class Renderer {
         };
         $html = self::apply_style($html, is_array($section['style'] ?? null) ? $section['style'] : []);
         $html = self::apply_when($html, is_array($section['style'] ?? null) ? $section['style'] : [], $payload, $preview);
+        $html = self::apply_anchor($html, $section);
         if ($preview && $html !== '') {
             $html = preg_replace('/^<([a-z0-9]+)/i', '<$1 data-nk-section="' . esc_attr((string) ($section['id'] ?? '')) . '"', $html, 1) ?? $html;
         } elseif ($html !== '' && $type !== 'order_form' && ($section['id'] ?? '') !== '') {
@@ -430,6 +438,26 @@ final class Renderer {
             $html = preg_replace('/^<([a-z0-9]+)/i', '<$1 data-nk-sec="' . esc_attr((string) $section['id']) . '"', $html, 1) ?? $html;
         }
         return $html;
+    }
+
+    /** The owner's own id and classes on the section, for links (#offer) and their CSS. */
+    private static function apply_anchor(string $html, array $section): string {
+        if ($html === '' || !preg_match('/^<[a-z0-9]+\b[^>]*>/i', $html, $match)) {
+            return $html;
+        }
+        $tag = $match[0];
+        $rest = substr($html, strlen($tag));
+        $class = Sanitizer::classes($section['className'] ?? '');
+        if ($class !== '') {
+            $tag = preg_match('/\sclass="/', $tag)
+                ? (string) preg_replace('/(\sclass="[^"]*)"/', '$1 ' . esc_attr($class) . '"', $tag, 1)
+                : (string) preg_replace('/^<([a-z0-9]+)/i', '<$1 class="' . esc_attr($class) . '"', $tag, 1);
+        }
+        $anchor = Sanitizer::anchor($section['anchor'] ?? '');
+        if ($anchor !== '' && !preg_match('/\sid="/', $tag)) {
+            $tag = (string) preg_replace('/^<([a-z0-9]+)/i', '<$1 id="' . esc_attr($anchor) . '"', $tag, 1);
+        }
+        return $tag . $rest;
     }
 
     /**
@@ -1271,7 +1299,7 @@ final class Renderer {
     private static function default_picks(array $offer): array {
         $out = [];
         foreach ((array) ($offer['items'] ?? []) as $item) {
-            if (!empty($item['selected']) && !empty($item['available'])) {
+            if ((!empty($item['selected']) || !empty($item['required'])) && !empty($item['available'])) {
                 $out[] = $item + ['qty' => 1];
             }
         }
@@ -1290,15 +1318,18 @@ final class Renderer {
             }
             $id = (string) $item['buyId'];
             $open = !empty($item['available']);
-            $checked = $open && !empty($item['selected']);
+            $required = $open && !empty($item['required']);
+            $checked = $open && (!empty($item['selected']) || $required);
             $image = (string) $item['imageUrl'] !== ''
                 ? '<img src="' . esc_url($item['imageUrl']) . '" alt="" width="72" height="72" loading="lazy">'
                 : '<span class="nk-pick-noimg" aria-hidden="true"></span>';
             $was = (float) $item['regularPrice'] > (float) $item['price'];
-            $cards .= '<div class="nk-pick' . ($checked ? ' is-picked' : '') . ($open ? '' : ' is-sold-out') . '" data-pick="' . esc_attr($id) . '">'
-                . '<label class="nk-pick-main"><input type="checkbox" data-pick-check' . ($checked ? ' checked' : '') . ($open ? '' : ' disabled') . '>'
+            $cards .= '<div class="nk-pick' . ($checked ? ' is-picked' : '') . ($open ? '' : ' is-sold-out') . ($required ? ' is-required' : '') . '" data-pick="' . esc_attr($id) . '">'
+                . '<label class="nk-pick-main"><input type="checkbox" data-pick-check' . ($checked ? ' checked' : '') . ($open && !$required ? '' : ' disabled') . '>'
                 . $image
-                . '<span class="nk-pick-name">' . esc_html($item['name']) . '</span></label>'
+                . '<span class="nk-pick-name">' . esc_html($item['name'])
+                . ($required ? ' <em class="nk-pick-included">' . esc_html(Catalog::line($lang, 'item_included')) . '</em>' : '')
+                . '</span></label>'
                 . '<div class="nk-pick-foot">'
                 . ($open
                     ? '<div class="nk-qty-stepper">'
@@ -1343,6 +1374,7 @@ final class Renderer {
                 'imageUrl' => (string) $item['imageUrl'],
                 'maxQty' => (int) $item['maxQty'],
                 'available' => !empty($item['available']),
+                'required' => !empty($item['required']),
                 'contentId' => \Noksha\Analytics\ContentId::for_ids($page_id, (int) $item['productId'], (int) $item['variationId']),
             ];
         }, $offer['items']));
@@ -1450,6 +1482,18 @@ final class Renderer {
         }
         $key = $flag === 'cancelled' ? 'payment_cancelled' : 'payment_failed';
         return '<p class="nk-banner">' . esc_html(Catalog::line($lang, $key)) . '</p>';
+    }
+
+    /** The confirmation alone, for a WordPress page the store chose for it. */
+    public static function confirmation(array $payload): string {
+        $lang = ($payload['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
+        $done = self::thanks($payload);
+        if ($done === '') {
+            return '';
+        }
+        $tokens = Tokens::merge(is_array($payload['tokens'] ?? null) ? $payload['tokens'] : null);
+        return '<div class="nk-landing nk-confirmation" lang="' . $lang . '" style="' . esc_attr(Tokens::declarations($tokens)) . '">'
+            . '<section class="nk-section nk-order nk-thanks-only">' . $done . '</section></div>';
     }
 
     private static function thanks(array $payload): string {

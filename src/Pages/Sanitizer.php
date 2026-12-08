@@ -26,6 +26,7 @@ final class Sanitizer {
         $seen_proof = false;
         $seen_call = false;
         $raw_sections = is_array($input['sections'] ?? null) ? $input['sections'] : [];
+        $anchors = [];
         foreach (array_slice($raw_sections, 0, 24) as $section) {
             if (!is_array($section)) {
                 continue;
@@ -57,6 +58,14 @@ final class Sanitizer {
                     continue;
                 }
                 $seen_proof = true;
+            }
+            // One id per page: a copy gets a number after it.
+            if (isset($clean['anchor'])) {
+                $base = $clean['anchor'];
+                for ($n = 2; isset($anchors[$clean['anchor']]); $n++) {
+                    $clean['anchor'] = $base . '-' . $n;
+                }
+                $anchors[$clean['anchor']] = true;
             }
             $sections[] = $clean;
         }
@@ -425,7 +434,10 @@ final class Sanitizer {
             'hidden' => !empty($section['hidden']),
             'props' => $clean,
             'style' => self::style($type, $section['style'] ?? []),
-        ] + ($name !== '' ? ['name' => $name] : []);
+        ] + ($name !== '' ? ['name' => $name] : [])
+            // The order form already has its own id (#nk-order).
+            + (($anchor = $type === 'order_form' ? '' : self::anchor($section['anchor'] ?? '')) !== '' ? ['anchor' => $anchor] : [])
+            + (($class = self::classes($section['className'] ?? '')) !== '' ? ['className' => $class] : []);
     }
 
     /**
@@ -482,6 +494,9 @@ final class Sanitizer {
         // Several products: the buyer ticks any of these. The first one also stands as the page's product.
         $items = self::offer_items($offer['items'] ?? []);
         $multi = !empty($offer['multi']) && ($offer['source'] ?? '') === 'woocommerce';
+        // Products written by hand can be several too.
+        $custom_items = self::custom_items($offer['customItems'] ?? []);
+        $custom_multi = !empty($offer['multi']) && ($offer['source'] ?? '') !== 'woocommerce' && $custom_items !== [];
         $variation_id = max(0, (int) ($offer['variationId'] ?? 0));
         if ($multi && $items !== []) {
             $product_id = $items[0]['productId'];
@@ -520,8 +535,9 @@ final class Sanitizer {
             'source' => $source,
             'productId' => $source === 'woocommerce' ? $product_id : 0,
             'variationId' => $source === 'woocommerce' ? $variation_id : 0,
-            'multi' => $multi && $source === 'woocommerce' && $items !== [],
+            'multi' => $source === 'woocommerce' ? $multi && $items !== [] : $custom_multi,
             'items' => $source === 'woocommerce' ? $items : [],
+            'customItems' => $custom_items,
             // The buyer picks the delivery area (and its charge) instead of it following the address.
             'shippingChoice' => !empty($offer['shippingChoice']),
             'shippingOptions' => self::shipping_options($offer['shippingOptions'] ?? []),
@@ -549,10 +565,42 @@ final class Sanitizer {
     }
 
     /**
-     * The products of a several-products page: only ids and "ticked from the start" are saved.
+     * The hand-written products of a several-products page. A row still being
+     * typed (no name yet) is kept; the page leaves it out until it has one.
      *
      * @param mixed $items
-     * @return list<array{productId:int,variationId:int,selected:bool}>
+     * @return list<array{id:int,name:string,price:float,regularPrice:float,imageUrl:string,selected:bool,required:bool}>
+     */
+    private static function custom_items($items): array {
+        $out = [];
+        foreach (array_slice((array) $items, 0, \Noksha\Orders\Cart::MAX_ITEMS) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $id = (int) ($item['id'] ?? 0);
+            while ($id <= 0 || isset($out[$id])) {
+                $id = wp_rand(100000, 999999999);
+            }
+            $required = !empty($item['required']);
+            $out[$id] = [
+                'id' => $id,
+                'name' => self::short($item['name'] ?? '', 180),
+                'price' => self::money($item['price'] ?? 0),
+                'regularPrice' => self::money($item['regularPrice'] ?? 0),
+                'imageUrl' => self::url($item['imageUrl'] ?? ''),
+                'selected' => $required || !empty($item['selected']),
+                'required' => $required,
+            ];
+        }
+        return array_values($out);
+    }
+
+    /**
+     * The products of a several-products page: only ids and how each starts are saved.
+     * A required product is always in the cart.
+     *
+     * @param mixed $items
+     * @return list<array{productId:int,variationId:int,selected:bool,required:bool}>
      */
     private static function offer_items($items): array {
         $out = [];
@@ -566,7 +614,8 @@ final class Sanitizer {
             if ($product_id <= 0 || isset($out[$key])) {
                 continue;
             }
-            $out[$key] = ['productId' => $product_id, 'variationId' => $variation_id, 'selected' => !empty($item['selected'])];
+            $required = !empty($item['required']);
+            $out[$key] = ['productId' => $product_id, 'variationId' => $variation_id, 'selected' => $required || !empty($item['selected']), 'required' => $required];
         }
         return array_slice(array_values($out), 0, \Noksha\Orders\Cart::MAX_ITEMS);
     }
@@ -714,6 +763,10 @@ final class Sanitizer {
         }
         $base['trustBadges'] = $badges;
         $base['deliveryNote'] = self::long($checkout['deliveryNote'] ?? '', 300);
+        // Where the buyer lands after ordering: below on this page, a clean screen of its own, or a WordPress page.
+        $thanks = is_array($checkout['thanks'] ?? null) ? $checkout['thanks'] : [];
+        $thanks_mode = in_array($thanks['mode'] ?? '', ['separate', 'page'], true) ? $thanks['mode'] : 'same';
+        $base['thanks'] = ['mode' => $thanks_mode, 'pageId' => max(0, (int) ($thanks['pageId'] ?? 0))];
         // One short line right under the order button, for example "Pay when it arrives."
         $base['assurance'] = self::short($checkout['assurance'] ?? '', 120);
         // A coupon field, offered only for a WooCommerce product.
@@ -761,6 +814,20 @@ final class Sanitizer {
     /**
      * Formatted text, kept to a few safe tags. Links get rel="noopener".
      */
+    /** A section's own HTML id: letters, digits, - and _, starting with a letter. "nk-" is Noksha's. */
+    public static function anchor($raw): string {
+        $id = preg_replace('/[^A-Za-z0-9_-]/', '', is_scalar($raw) ? (string) $raw : '') ?? '';
+        $id = substr(ltrim($id, '0123456789_-'), 0, 60);
+        return preg_match('/^nk[-_]/i', $id) ? '' : $id;
+    }
+
+    /** Up to ten extra CSS classes, space separated. */
+    public static function classes($raw): string {
+        $list = preg_split('/[\s,]+/', is_scalar($raw) ? (string) $raw : '', -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $list = array_filter(array_map(static fn($class) => substr(sanitize_html_class(ltrim($class, '.')), 0, 60), $list));
+        return implode(' ', array_slice(array_values(array_unique($list)), 0, 10));
+    }
+
     /** Column layouts and how many columns each has; widths are in the page CSS. */
     public const COLUMN_LAYOUTS = ['1' => 1, '1-1' => 2, '2-1' => 2, '1-2' => 2, '1-1-1' => 3, '1-1-1-1' => 4];
     public const COLUMN_BLOCKS = 8;

@@ -29,9 +29,63 @@ final class Cart {
      * @param array<string, mixed> $offer
      */
     public static function is_multi(array $offer): bool {
-        return !empty($offer['multi'])
-            && ($offer['source'] ?? '') === 'woocommerce'
-            && is_array($offer['items'] ?? null) && $offer['items'] !== [];
+        if (empty($offer['multi'])) {
+            return false;
+        }
+        if (($offer['source'] ?? '') === 'woocommerce') {
+            return is_array($offer['items'] ?? null) && $offer['items'] !== [];
+        }
+        foreach ((array) ($offer['customItems'] ?? []) as $item) {
+            if ((string) ($item['name'] ?? '') !== '') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Hand-written products in the same shape as store products, so the page and
+     * the checkout treat both alike. They have no stock to run out.
+     */
+    public static function apply_custom(array $offer): array {
+        $items = [];
+        $lead = null;
+        foreach ((array) ($offer['customItems'] ?? []) as $item) {
+            if ((string) ($item['name'] ?? '') === '') {
+                continue;
+            }
+            $items[] = [
+                'buyId' => (int) $item['id'],
+                'productId' => 0,
+                'variationId' => 0,
+                'name' => (string) $item['name'],
+                'price' => (float) $item['price'],
+                'regularPrice' => (float) $item['regularPrice'],
+                'imageUrl' => (string) $item['imageUrl'],
+                'sku' => '',
+                'available' => true,
+                'stock' => null,
+                'stockId' => 0,
+                'maxQty' => self::MAX_QTY,
+                'selected' => !empty($item['selected']),
+                'required' => !empty($item['required']),
+            ];
+            // The first ticked product stands as the page's product; without one, the first.
+            if ($lead === null || (!empty($item['selected']) && empty($items[$lead]['selected']))) {
+                $lead = count($items) - 1;
+            }
+        }
+        $offer['items'] = $items;
+        if ($lead !== null) {
+            $row = $items[$lead];
+            $offer['productName'] = $row['name'];
+            $offer['price'] = $row['price'];
+            $offer['compareAt'] = $row['regularPrice'] > $row['price'] ? $row['regularPrice'] : 0.0;
+            if ($row['imageUrl'] !== '') {
+                $offer['imageUrl'] = $row['imageUrl'];
+            }
+        }
+        return $offer;
     }
 
     /**
@@ -106,7 +160,7 @@ final class Cart {
      * @param array<string, mixed> $offer Resolved offer (WcProduct::apply).
      * @param mixed                $input See `picks`.
      * @param list<array{productId:int}> $bumps Chosen add-ons; they use stock too.
-     * @return array{lines:list<array>,problem:string} problem: '', 'choose_product', 'out_of_stock' or 'stock_limit'.
+     * @return array{lines:list<array>,problem:string} problem: '', 'choose_product', 'required_item', 'out_of_stock' or 'stock_limit'.
      */
     public static function from_input(array $offer, $input, array $bumps = []): array {
         $picks = self::picks($input);
@@ -117,6 +171,10 @@ final class Cart {
         foreach ((array) ($offer['items'] ?? []) as $item) {
             $id = (int) ($item['buyId'] ?? 0);
             if ($id <= 0 || !isset($picks[$id])) {
+                // A required product left out: an old copy of the page, or a made-up request.
+                if (!empty($item['required'])) {
+                    return ['lines' => [], 'problem' => empty($item['available']) ? 'out_of_stock' : 'required_item'];
+                }
                 continue;
             }
             $found++;

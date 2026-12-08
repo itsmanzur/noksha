@@ -1921,6 +1921,83 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(!str_contains(Renderer::article_for_post($lk_page), 'nk-sticky-cta'), 'and can be turned off');
     wp_delete_post($lk_page, true);
 
+    // ---- Written products, required items, section ids and the confirmation ----
+    $mx_page = Pages::create('single', 'en', 'Smoke written products');
+    $mx_doc = Pages::payload($mx_page);
+    $mx_offer = $mx_doc['offer'];
+    $mx_offer['source'] = 'custom';
+    $mx_offer['multi'] = true;
+    $mx_offer['customItems'] = [
+        ['id' => 111111, 'name' => 'Honey jar', 'price' => 500, 'regularPrice' => 600, 'required' => true],
+        ['id' => 222222, 'name' => 'Spoon', 'price' => 50, 'selected' => true],
+        ['id' => 333333, 'name' => 'Gift box', 'price' => 80],
+        ['id' => 444444, 'name' => '', 'price' => 10],
+    ];
+    $mx_offer['bumps'] = [];
+    $mx_offer['bump'] = ['enabled' => false];
+    $mx_checkout = $mx_doc['checkout'];
+    foreach (['division', 'district', 'upazila', 'address'] as $mx_field) {
+        $mx_checkout['fields'][$mx_field] = ['enabled' => false, 'required' => false];
+    }
+    $mx_checkout['payments'] = ['cod'];
+    $mx_sections = $mx_doc['sections'];
+    $mx_sections[0]['anchor'] = '#my offer!';
+    $mx_sections[0]['className'] = '.big-top  "x" big-top';
+    $mx_sections[1]['anchor'] = 'myoffer';
+    $mx_sections[2]['anchor'] = 'nk-order';
+    Pages::update($mx_page, ['status' => 'publish', 'offer' => $mx_offer, 'checkout' => $mx_checkout, 'sections' => $mx_sections]);
+    Pages::forget_cached($mx_page);
+    $mx_saved = Pages::payload($mx_page);
+    check($mx_saved['offer']['multi'] === true && count($mx_saved['offer']['customItems']) === 4 && count($mx_saved['offer']['items']) === 3, 'written products are kept; the one without a name stays off the page');
+    check($mx_saved['offer']['customItems'][0]['selected'] === true, 'a required product is also ticked');
+    check($mx_saved['sections'][0]['anchor'] === 'myoffer' && $mx_saved['sections'][1]['anchor'] === 'myoffer-2' && !isset($mx_saved['sections'][2]['anchor']), 'section ids are cleaned, never repeat, and never take Noksha\'s own');
+    check($mx_saved['sections'][0]['className'] === 'big-top x', 'classes are cleaned and listed once');
+    $mx_html = Renderer::article_for_post($mx_page);
+    check(preg_match('~<header[^>]*\sid="myoffer"[^>]*>~', $mx_html, $mx_tag) === 1 && str_contains($mx_tag[0], 'big-top x'), 'the page carries the id and classes');
+    check(substr_count($mx_html, 'data-pick="') === 3 && str_contains($mx_html, 'nk-pick-included') && preg_match('~data-pick="111111">.{0,80}checked disabled~s', $mx_html) === 1, 'cards: the required one is ticked, locked and marked');
+    $mx_buy = static fn(array $items, string $phone, array $more = []) => (new Checkout())->place($more + [
+        'nonce' => PublicNonce::create(), 'page_id' => $mx_page, 'name' => 'Mira', 'phone' => $phone,
+        'payment_method' => 'cod', 'items' => $items, 'session_id' => 'smokemx' . $phone,
+    ]);
+    $mx_without = $mx_buy([['id' => 222222, 'qty' => 1]], '01712350001');
+    check(is_wp_error($mx_without) && $mx_without->get_error_code() === 'noksha_required_item', 'an order without the required product is refused');
+    $mx_ok = $mx_buy([['id' => 111111, 'qty' => 2], ['id' => 333333, 'qty' => 1]], '01712350002', ['expected_items_total' => 1080]);
+    $mx_order = is_array($mx_ok) ? Orders::find_by_number($mx_ok['orderNumber']) : null;
+    $mx_lines = $mx_order ? Orders::items((int) $mx_order['id']) : [];
+    check($mx_order && count($mx_lines) === 2 && (float) $mx_order['subtotal'] === 1080.0, 'the order has the written products at their prices');
+    $mx_stale = $mx_buy([['id' => 111111, 'qty' => 1]], '01712350003', ['expected_items_total' => 1]);
+    check(is_wp_error($mx_stale) && $mx_stale->get_error_code() === 'noksha_price_changed', 'an old price on screen is not charged');
+    $mx_template = Noksha\Pages\Library::without_product($mx_saved['offer']);
+    check($mx_template['multi'] === true && count($mx_template['customItems']) === 4, 'a saved template keeps written products');
+
+    // Where the buyer lands.
+    check(Noksha\Pages\Sanitizer::checkout(['thanks' => ['mode' => 'elsewhere']])['thanks']['mode'] === 'same', 'an unknown confirmation choice means this page');
+    $mx_url = $mx_order ? Noksha\Front\Confirmation::url($mx_order) : '';
+    check($mx_url !== '' && str_starts_with($mx_url, get_permalink($mx_page)) && str_contains($mx_url, 'nk_key='), 'the confirmation is on the page itself by default');
+    parse_str((string) wp_parse_url($mx_url, PHP_URL_QUERY), $mx_query);
+    $mx_get = $_GET;
+    $_GET['nk_order'] = (string) ($mx_query['nk_order'] ?? '');
+    $_GET['nk_key'] = (string) ($mx_query['nk_key'] ?? '');
+    $mx_same = Renderer::article_for_post($mx_page);
+    check(str_contains($mx_same, 'nk-thanks') && str_contains($mx_same, 'nk-hero'), 'same page: the confirmation sits among the sections');
+    $mx_checkout['thanks'] = ['mode' => 'separate'];
+    Pages::update($mx_page, ['checkout' => $mx_checkout]);
+    Pages::forget_cached($mx_page);
+    $mx_alone = Renderer::article_for_post($mx_page);
+    check(str_contains($mx_alone, 'nk-thanks-only') && !str_contains($mx_alone, 'nk-hero') && !str_contains($mx_alone, 'nk-sticky-cta'), 'a screen of its own: only the confirmation');
+    $_GET['nk_key'] = 'wrong';
+    check(str_contains(Renderer::article_for_post($mx_page), 'nk-hero'), 'without the right key the landing page shows as usual');
+    $_GET = $mx_get;
+    $mx_wp = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Smoke thank you', 'post_content' => 'Thanks!']);
+    $mx_checkout['thanks'] = ['mode' => 'page', 'pageId' => $mx_wp];
+    Pages::update($mx_page, ['checkout' => $mx_checkout]);
+    Pages::forget_cached($mx_page);
+    check(str_starts_with(Noksha\Front\Confirmation::url($mx_order), get_permalink($mx_wp)), 'a chosen WordPress page gets the buyer');
+    wp_update_post(['ID' => $mx_wp, 'post_status' => 'draft']);
+    check(str_starts_with(Noksha\Front\Confirmation::url($mx_order), get_permalink($mx_page)), 'an unpublished page is not used');
+    wp_delete_post($mx_wp, true);
+    wp_delete_post($mx_page, true);
+
     // ---- Updates and deleting the plugin ----
     check(Noksha\Activator::code_is_current(), 'all of this version\'s code is loaded, so the upgrade can run');
     check(Options::settings()['remove_data'] === false, 'deleting the plugin keeps the data unless the store turns that on');

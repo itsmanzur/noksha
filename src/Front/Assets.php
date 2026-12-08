@@ -32,7 +32,7 @@ final class Assets {
     }
 
     public function nocache_thankyou(): void {
-        if (!is_singular(PostType::TYPE)) {
+        if (!is_singular(PostType::TYPE) && !is_page()) {
             return;
         }
         $order = isset($_GET['nk_order']) ? sanitize_text_field(wp_unslash($_GET['nk_order'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -68,11 +68,12 @@ final class Assets {
     }
 
     public function enqueue(): void {
-        if (!is_singular(PostType::TYPE)) {
+        // A store page showing an order's confirmation needs the same files, without the landing page's own code.
+        $confirmation = is_singular(PostType::TYPE) ? null : Confirmation::context();
+        if (!is_singular(PostType::TYPE) && $confirmation === null) {
             return;
         }
-        $id = (int) get_queried_object_id();
-        $payload = Repository::payload($id);
+        $payload = $confirmation ?? Repository::payload((int) get_queried_object_id());
         if (is_wp_error($payload)) {
             return;
         }
@@ -86,7 +87,7 @@ final class Assets {
         wp_enqueue_style('noksha-landing', NOKSHA_URL . 'assets/landing.css', ['noksha-fonts'], NOKSHA_VERSION);
         $tokens = Tokens::merge(is_array($payload['tokens']) ? $payload['tokens'] : null);
         wp_add_inline_style('noksha-landing', Tokens::css($tokens));
-        $code = Renderer::custom_code($payload);
+        $code = $confirmation === null ? Renderer::custom_code($payload) : ['css' => '', 'js' => []];
         if ($code['css'] !== '') {
             wp_add_inline_style('noksha-landing', $code['css']);
         }
@@ -106,7 +107,7 @@ final class Assets {
         if ($hero === '' && !empty($payload['offer']['imageUrl'])) {
             $hero = (string) $payload['offer']['imageUrl'];
         }
-        if ($hero !== '') {
+        if ($hero !== '' && $confirmation === null) {
             add_action('wp_head', static function () use ($hero): void {
                 echo '<link rel="preload" as="image" href="' . esc_url($hero) . '">' . "\n";
             }, 2);
@@ -276,7 +277,7 @@ final class Assets {
     }
 
     public function pixels(): void {
-        if (!is_singular(PostType::TYPE)) {
+        if (!is_singular(PostType::TYPE) && Confirmation::context() === null) {
             return;
         }
         $pixels = Options::settings()['pixels'];

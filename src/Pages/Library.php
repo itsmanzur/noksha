@@ -199,10 +199,12 @@ final class Library {
      */
     public static function without_product(array $offer): array {
         unset($offer['wc']);
+        // Hand-written products travel with the page; only store products are left behind.
+        $written = ($offer['source'] ?? '') !== 'woocommerce' && !empty($offer['multi']);
         $offer['source'] = 'custom';
         $offer['productId'] = 0;
         $offer['variationId'] = 0;
-        $offer['multi'] = false;
+        $offer['multi'] = $written;
         $offer['items'] = [];
         $offer['shippingSource'] = 'noksha';
         $bumps = [];

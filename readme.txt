@@ -150,6 +150,9 @@ Landing pages load only Noksha's own scripts. Add that plugin's shortcode with a
 == Changelog ==
 
 = Unreleased =
+* Several products: each can now be always in the cart (the buyer cannot remove it, and it is marked "Included"), ticked when the page opens, or left for the buyer to add. Products you write yourself (name, price, earlier price, picture) can be several too, not only WooCommerce ones.
+* After the order: each page chooses where the confirmation shows (Page settings > Order form & payment): below on the page as before, on a screen of its own, or on one of your WordPress pages, under its text or where you write [noksha_order_confirmation].
+* Every section has an "ID & CSS class" box: give it an ID to link to (#offer) and classes to style.
 * Fix: a copied Tabs section (or two with the same text) now switches its own panels; before, its buttons changed the first one.
 * Fix: saving a Columns section with no box style chosen wrote a PHP warning to the error log.
 

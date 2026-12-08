@@ -3114,3 +3114,21 @@ span.nk-tier {
 @media (min-width: 640px) {
   .nk-thanks-facts { grid-template-columns: 2fr 1fr; align-items: start; }
 }
+
+/* A product that is always in the cart */
+.nk-pick-included {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--noksha-color-success);
+}
+.nk-pick.is-required .nk-pick-main { cursor: default; }
+
+/* The confirmation alone, on its own screen or inside a store page */
+.nk-thanks-only { max-width: 640px; margin-inline: auto; }

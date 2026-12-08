@@ -114,6 +114,9 @@ final class Controller {
         register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/duplicate', [
             ['methods' => 'POST', 'callback' => [$this, 'duplicate_page']] + $admin,
         ]);
+        register_rest_route('noksha/v1', '/wp-pages', [
+            ['methods' => 'GET', 'callback' => [$this, 'wp_pages']] + $admin,
+        ]);
         register_rest_route('noksha/v1', '/library', [
             ['methods' => 'GET', 'callback' => [$this, 'get_library']] + $admin,
             ['methods' => 'POST', 'callback' => [$this, 'save_to_library']] + $admin,
@@ -545,6 +548,22 @@ final class Controller {
     public function duplicate_page(\WP_REST_Request $request) {
         $id = Pages::duplicate((int) $request['id'], sanitize_text_field((string) $request->get_param('title')));
         return is_wp_error($id) ? $id : Pages::payload($id);
+    }
+
+    /** The store's published WordPress pages, to pick a confirmation page from. */
+    public function wp_pages(): array {
+        $pages = get_posts([
+            'post_type' => 'page',
+            'post_status' => 'publish',
+            'has_password' => false,
+            'numberposts' => 200,
+            'orderby' => 'title',
+            'order' => 'ASC',
+        ]);
+        return ['items' => array_map(static fn($page) => [
+            'id' => (int) $page->ID,
+            'title' => $page->post_title !== '' ? $page->post_title : '#' . $page->ID,
+        ], $pages)];
     }
 
     public function get_library(): array {

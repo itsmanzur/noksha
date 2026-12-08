@@ -150,7 +150,8 @@
     landing.querySelectorAll('[data-pick]').forEach(function (card) {
       var check = card.querySelector('[data-pick-check]');
       var item = itemOf(Number(card.getAttribute('data-pick')));
-      if (!check || !check.checked || check.disabled || !item) {
+      // A required product's box is ticked and locked; it still counts.
+      if (!check || !check.checked || !item || (check.disabled && !item.required)) {
         return;
       }
       var input = card.querySelector('[data-pick-qty]');
@@ -1308,8 +1309,8 @@
     var check = card.querySelector('[data-pick-check]');
     var input = card.querySelector('[data-pick-qty]');
     if (check) {
-      check.disabled = !item.available;
-      check.checked = check.checked && item.available;
+      check.disabled = !item.available || Boolean(item.required);
+      check.checked = item.available && (check.checked || Boolean(item.required));
     }
     if (input) {
       input.max = String(item.maxQty);
@@ -1644,7 +1645,7 @@
     // Changing a quantity also ticks the product.
     function setPick(value) {
       var item = itemOf(Number(card.getAttribute('data-pick')));
-      if (!item || check.disabled || !input) {
+      if (!item || !input || (check.disabled && !(item.required && item.available))) {
         return;
       }
       input.value = String(pickQty(item, value));

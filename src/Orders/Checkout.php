@@ -534,11 +534,7 @@ final class Checkout {
         if (empty($onboarding['test_order'])) {
             \Noksha\Options::update_onboarding(['test_order' => true]);
         }
-        $permalink = get_permalink($page_id);
-        $thanks = add_query_arg([
-            'nk_order' => $order['order_number'],
-            'nk_key' => Renderer::order_key($order),
-        ], $permalink ?: home_url('/'));
+        $thanks = \Noksha\Front\Confirmation::url($order);
 
         $payload = [
             'ok' => true,

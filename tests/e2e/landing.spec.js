@@ -659,3 +659,60 @@ test.describe('newer section looks and the order button', () => {
     });
   }
 });
+
+test.describe('several written products', () => {
+  test('required stays, optional adds, and the total follows', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(fixture.cartUrl);
+    const card = (id) => page.locator(`[data-pick="${id}"]`);
+    const sub = page.locator('[data-subtotal]');
+    await expect(card(111111).locator('[data-pick-check]')).toBeChecked();
+    await expect(card(111111).locator('[data-pick-check]')).toBeDisabled();
+    await expect(card(111111).locator('.nk-pick-included')).toHaveText('Included');
+    await expect(card(222222).locator('[data-pick-check]')).toBeChecked();
+    await expect(card(333333).locator('[data-pick-check]')).not.toBeChecked();
+    expect(amount(await sub.innerText())).toBe(550);
+    await card(333333).locator('[data-pick-check]').check();
+    await expect.poll(async () => amount(await sub.innerText())).toBe(630);
+    await card(222222).locator('[data-pick-check]').uncheck();
+    await expect.poll(async () => amount(await sub.innerText())).toBe(580);
+    await card(111111).locator('[data-pick-inc]').click();
+    await expect.poll(async () => amount(await sub.innerText())).toBe(1080);
+    await page.screenshot({ path: testInfo.outputPath('written-products.png'), fullPage: true });
+
+    let sent = null;
+    await page.route(/noksha\/v1\/checkout/, async (route) => {
+      sent = route.request().postDataJSON();
+      await route.fulfill({ status: 429, json: { code: 'noksha_e2e', message: 'Stopped by the test.' } });
+    });
+    await page.locator('input[name="name"]').fill('E2E Cart');
+    await page.locator('input[name="phone"]').fill('01999000111');
+    await page.locator('.nk-submit').click();
+    await expect.poll(() => sent && sent.items).toEqual([{ id: 111111, qty: 2 }, { id: 333333, qty: 1 }]);
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
+  test('the confirmation on a screen of its own, and on a store page', async ({ page }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(fixture.cartThanksUrl);
+    await expect(page.locator('.nk-thanks')).toContainText('Honey jar');
+    await expect(page.locator('.nk-hero, .nk-form, .nk-sticky-cta')).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('thanks-separate.png'), fullPage: true });
+
+    expect(fixture.wpThanksUrl).toContain('e2e-noksha-thank-you');
+    await page.goto(fixture.wpThanksUrl);
+    await expect(page.getByText('Our own thank-you words.')).toBeVisible();
+    await expect(page.locator('.nk-thanks')).toHaveCount(1);
+    await expect(page.locator('.nk-thanks')).toContainText('Honey jar');
+    await page.screenshot({ path: testInfo.outputPath('thanks-wp-page.png'), fullPage: true });
+    // Without the key the page is just itself.
+    await page.goto(fixture.wpThanksUrl.split('?')[0]);
+    await expect(page.getByText('Our own thank-you words.')).toBeVisible();
+    await expect(page.locator('.nk-thanks')).toHaveCount(0);
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+});

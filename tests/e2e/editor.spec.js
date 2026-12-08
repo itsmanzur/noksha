@@ -393,6 +393,40 @@ test.describe('editor: WooCommerce product', () => {
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
 
+  test('written products, the confirmation choice and a section id', async ({ page }, testInfo) => {
+    test.setTimeout(120000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(`${fixture.adminUrl}#/pages/${fixture.cartEditId}`);
+    await page.getByRole('button', { name: /Page settings/ }).first().click();
+    await expect(page.getByRole('switch', { name: /Several products/ })).toBeChecked({ timeout: 20000 });
+    const items = page.locator('.nk-custom-item');
+    await expect(items).toHaveCount(3);
+    await expect(items.nth(0).getByLabel('In the cart')).toHaveValue('required');
+    await items.nth(2).getByLabel('In the cart').selectOption('selected');
+    const preview = page.frameLocator('iframe.nk-editor-iframe');
+    await expect(preview.locator('[data-pick="333333"] [data-pick-check]')).toBeChecked({ timeout: 20000 });
+    await page.screenshot({ path: testInfo.outputPath('editor-products.png') });
+
+    await page.getByRole('tab', { name: 'Order form & payment' }).click();
+    await expect(page.getByLabel('After the order')).toHaveValue('separate');
+    await page.getByLabel('After the order').selectOption('page');
+    await expect(page.getByLabel('Page to open').locator('option', { hasText: 'E2E thank you page' })).toHaveCount(1, { timeout: 20000 });
+    await page.getByLabel('After the order').selectOption('separate');
+    await page.getByRole('button', { name: 'Done' }).click();
+
+    await page.getByRole('button', { name: /Sections/ }).first().click();
+    await page.getByRole('button', { name: /Top banner/ }).first().click();
+    await page.getByText('ID & CSS class', { exact: true }).click();
+    await page.getByLabel('Section ID').fill('start here!');
+    await expect(page.getByLabel('Section ID')).toHaveValue('starthere');
+    await page.getByLabel('CSS classes').fill('e2e-box');
+    await expect(preview.locator('#starthere.e2e-box')).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText('All changes saved')).toBeVisible({ timeout: 30000 });
+    await page.screenshot({ path: testInfo.outputPath('editor-section-id.png') });
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
   test('my sections and my templates', async ({ page }) => {
     // Many screens in one test; a slow local server needs the room.
     test.setTimeout(150000);
@@ -464,6 +498,8 @@ test.describe('editor: WooCommerce product', () => {
   });
 
   test('several products and delivery areas in the editor', async ({ page }, testInfo) => {
+    // Many saves and a reload; a slow local server needs the room.
+    test.setTimeout(150000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
 
@@ -485,7 +521,7 @@ test.describe('editor: WooCommerce product', () => {
     // Move it up and tick it from the start.
     await rows.nth(2).getByRole('button', { name: /^Move up/ }).click();
     await expect(rows.nth(1)).toContainText('E2E Shirt - L');
-    await rows.nth(1).getByRole('checkbox').check();
+    await rows.nth(1).getByLabel('In the cart').selectOption('selected');
 
     // Delivery areas.
     await page.getByRole('tab', { name: 'Delivery' }).click();
@@ -511,7 +547,7 @@ test.describe('editor: WooCommerce product', () => {
     await expect(page.locator('.nk-area-edit')).toHaveCount(3);
     await page.getByRole('tab', { name: 'Product & price' }).click();
     await expect(rows.nth(1)).toContainText('E2E Shirt - L');
-    await expect(rows.nth(1).getByRole('checkbox')).toBeChecked();
+    await expect(rows.nth(1).getByLabel('In the cart')).toHaveValue('selected');
 
     // Back to one product: the first in the list.
     await page.getByRole('switch', { name: /Several products/ }).click({ force: true });

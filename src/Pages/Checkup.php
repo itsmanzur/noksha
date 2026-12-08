@@ -59,7 +59,8 @@ final class Checkup {
                 }
             }
         } else {
-            if ((float) $offer['price'] <= 0) {
+            $prices = Cart::is_multi($offer) ? array_column($offer['items'], 'price') : [$offer['price']];
+            if ($prices === [] || min(array_map('floatval', $prices)) <= 0) {
                 $add('no_price', 'warn', ['tab' => 'offer']);
             }
             $has_photo = (string) $offer['imageUrl'] !== '' || array_filter($sections, static fn($section) => (string) ($section['props']['imageUrl'] ?? '') !== '') !== [];

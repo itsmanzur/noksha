@@ -644,6 +644,13 @@ export function Editor({ t, id, go }) {
     )));
   }
 
+  // Settings of the section itself, outside its content and look (its id and classes).
+  function patchSectionMeta(sectionId, partial) {
+    setSections((sections) => sections.map((section) => (
+      section.id === sectionId ? { ...section, ...partial } : section
+    )));
+  }
+
   function patchSectionStyle(sectionId, style) {
     setSections((sections) => sections.map((section) => (
       section.id === sectionId ? { ...section, style: { ...(section.style || {}), ...style } } : section
@@ -676,6 +683,8 @@ export function Editor({ t, id, go }) {
     }
     const copy = JSON.parse(JSON.stringify(source));
     copy.id = 's_' + Math.random().toString(36).slice(2, 10);
+    // An HTML id names one element only, so the copy starts without it.
+    delete copy.anchor;
     setSections((sections) => {
       const next = sections.slice();
       next.splice(sections.findIndex((item) => item.id === sectionId) + 1, 0, copy);
@@ -962,6 +971,7 @@ export function Editor({ t, id, go }) {
                   onPatchSection={patchSection}
                   onPatchStyle={patchSectionStyle}
                   onRename={renameSection}
+                  onPatchMeta={patchSectionMeta}
                   onOpenSettings={openSettings}
                   onToggleHidden={toggleHidden}
                   onRemoveSection={removeSection}
@@ -1110,6 +1120,7 @@ function EditorInspector({
   onPatchSection,
   onPatchStyle,
   onRename,
+  onPatchMeta,
   onOpenSettings,
   onToggleHidden,
   onRemoveSection,
@@ -1221,6 +1232,26 @@ function EditorInspector({
               ) : null}
             </>
           )}
+          <More key={'meta-' + section.id} title={t('prop.idClass')} open={Boolean(section.anchor || section.className)}>
+            {section.type === 'order_form' ? null : (
+              <TextField
+                label={t('prop.anchor')}
+                help={t('prop.anchorHelp')}
+                value={section.anchor}
+                maxLength={60}
+                placeholder="offer"
+                onChange={(value) => onPatchMeta(section.id, { anchor: value.replace(/[^A-Za-z0-9_-]/g, '') })}
+              />
+            )}
+            <TextField
+              label={t('prop.className')}
+              help={t('prop.classNameHelp')}
+              value={section.className}
+              maxLength={300}
+              placeholder="my-box dark"
+              onChange={(className) => onPatchMeta(section.id, { className })}
+            />
+          </More>
           <div className="nk-panel-foot">
             <button type="button" className="nk-btn-ghost nk-btn-icon" onClick={() => onToggleHidden(section.id)}>
               <Icon name={section.hidden ? 'eye' : 'eyeOff'} size={16} /> {section.hidden ? t('editor.showSection') : t('editor.hideSection')}
@@ -2729,9 +2760,70 @@ function withItems(offer, items) {
   };
 }
 
+/** Optional, ticked when the page opens, or always in the cart. */
+function ItemStart({ t, item, onChange }) {
+  const value = item.required ? 'required' : (item.selected ? 'selected' : 'optional');
+  return (
+    <label className="nk-item-start">
+      <span>{t('offer.itemStart')}</span>
+      <select value={value} onChange={(event) => onChange({ selected: event.target.value !== 'optional', required: event.target.value === 'required' })}>
+        <option value="optional">{t('offer.itemOptional')}</option>
+        <option value="selected">{t('offer.itemSelected')}</option>
+        <option value="required">{t('offer.itemRequired')}</option>
+      </select>
+    </label>
+  );
+}
+
+/** Several products written by hand, without WooCommerce. */
+function CustomItemList({ t, offer, onChange }) {
+  const items = Array.isArray(offer.customItems) ? offer.customItems : [];
+  const set = (customItems) => onChange({ ...offer, customItems });
+  const patch = (index, partial) => set(items.map((item, i) => (i === index ? { ...item, ...partial } : item)));
+  const move = (index, direction) => {
+    const next = items.slice();
+    next.splice(index + direction, 0, next.splice(index, 1)[0]);
+    set(next);
+  };
+  return (
+    <div className="nk-form-stack">
+      <p className="nk-help">{t('offer.customItemsHelp')}</p>
+      {items.map((item, index) => {
+        const name = item.name || t('offer.itemNew') + ' ' + (index + 1);
+        return (
+          <div className="nk-custom-item" key={item.id}>
+            <div className="nk-custom-item-head">
+              <strong>{name}</strong>
+              <span className="nk-wc-item-tools">
+                <IconButton icon="up" label={t('checkout.moveUp') + ': ' + name} disabled={index === 0} onClick={() => move(index, -1)} />
+                <IconButton icon="down" label={t('checkout.moveDown') + ': ' + name} disabled={index === items.length - 1} onClick={() => move(index, 1)} />
+                <IconButton icon="trash" label={t('offer.itemRemove') + ': ' + name} onClick={() => set(items.filter((_, i) => i !== index))} />
+              </span>
+            </div>
+            <TextField label={t('offer.productName')} value={item.name} maxLength={180} onChange={(value) => patch(index, { name: value })} />
+            <MoneyField label={t('offer.price')} value={item.price} onChange={(price) => patch(index, { price })} />
+            <MoneyField label={t('offer.itemWas')} value={item.regularPrice} onChange={(regularPrice) => patch(index, { regularPrice })} />
+            <ImageField t={t} label={t('offer.image')} value={item.imageUrl} onChange={(imageUrl) => patch(index, { imageUrl })} />
+            <ItemStart t={t} item={item} onChange={(partial) => patch(index, partial)} />
+          </div>
+        );
+      })}
+      {items.length < MAX_ITEMS ? (
+        <button type="button" className="nk-add-row" onClick={() => set(items.concat(newCustomItem()))}>
+          <Icon name="plus" size={16} /> {t('offer.itemAdd')}
+        </button>
+      ) : <p className="nk-help">{t('items.limit').replace('{n}', String(MAX_ITEMS))}</p>}
+    </div>
+  );
+}
+
+function newCustomItem(fields) {
+  return { id: 100000 + Math.floor(Math.random() * 899999999), name: '', price: 0, regularPrice: 0, imageUrl: '', selected: false, required: false, ...fields };
+}
+
 /**
- * Several store products: the buyer ticks any of them. Only ids and "ticked
- * from the start" are saved; the rest is read live from WooCommerce.
+ * Several store products: the buyer ticks any of them. Only ids and how each
+ * starts are saved; the rest is read live from WooCommerce.
  */
 function WcItemList({ t, offer, onChange }) {
   const items = Array.isArray(offer.items) ? offer.items : [];
@@ -2764,10 +2856,7 @@ function WcItemList({ t, offer, onChange }) {
               <div className="nk-wc-item-text">
                 <strong>{name}</strong>
                 <small className="nk-muted">{item.price ? money(item.price) : ''}{item.available === false ? ' · ' + t('offer.wcUnavailable') : ''}</small>
-                <label>
-                  <input type="checkbox" checked={Boolean(item.selected)} onChange={(event) => set(items.map((row, i) => (i === index ? { ...row, selected: event.target.checked } : row)))} />
-                  {' '}{t('offer.itemSelected')}
-                </label>
+                <ItemStart t={t} item={item} onChange={(partial) => set(items.map((row, i) => (i === index ? { ...row, ...partial } : row)))} />
               </div>
               <span className="nk-wc-item-tools">
                 <IconButton icon="up" label={t('checkout.moveUp') + ': ' + name} disabled={index === 0} onClick={() => move(index, -1)} />
@@ -3035,7 +3124,7 @@ function DeliveryFields({ t, offer, onChange }) {
   const price = Number(offer.price) || 0;
   const compare = Number(offer.compareAt) || 0;
   const isWc = offer.source === 'woocommerce';
-  const isMulti = isWc && Boolean(offer.multi);
+  const isMulti = Boolean(offer.multi);
   const choosesArea = Boolean(offer.shippingChoice);
   const ownAreas = choosesArea && Array.isArray(offer.shippingOptions) && offer.shippingOptions.length > 0;
   const inside = Number(offer.shippingInside != null ? offer.shippingInside : offer.shipping) || 0;
@@ -3170,8 +3259,22 @@ function UpsellFields({ t, offer, isWc, pageId, onChange }) {
 function OfferFields({ t, offer, onChange, afterProduct, pageId }) {
   const price = Number(offer.price) || 0;
   const isWc = offer.source === 'woocommerce';
-  const isMulti = isWc && Boolean(offer.multi);
+  const isMulti = Boolean(offer.multi);
   function setMulti(multi) {
+    if (!isWc) {
+      const written = Array.isArray(offer.customItems) ? offer.customItems : [];
+      if (multi) {
+        // Start the list with the product already written.
+        const start = written.length ? written : [newCustomItem({
+          name: offer.productName || '', price: Number(offer.price) || 0, regularPrice: Number(offer.compareAt) || 0, imageUrl: offer.imageUrl || '', selected: true,
+        })];
+        onChange({ ...offer, multi: true, customItems: start });
+        return;
+      }
+      const one = written[0];
+      onChange({ ...offer, multi: false, ...(one ? { productName: one.name, price: one.price, compareAt: one.regularPrice, imageUrl: one.imageUrl || '' } : {}) });
+      return;
+    }
     const items = Array.isArray(offer.items) ? offer.items : [];
     if (multi) {
       // Start the list with the product already chosen.
@@ -3207,8 +3310,10 @@ function OfferFields({ t, offer, onChange, afterProduct, pageId }) {
           {' '}{t('offer.sourceWc')}
         </label>
       </fieldset>
-      {isWc ? <Switch checked={isMulti} label={t('offer.multi')} onChange={setMulti} /> : null}
-      {isMulti ? (
+      <Switch checked={isMulti} label={t('offer.multi')} onChange={setMulti} />
+      {isMulti && !isWc ? (
+        <CustomItemList t={t} offer={offer} onChange={onChange} />
+      ) : isMulti ? (
         <WcItemList t={t} offer={offer} onChange={onChange} />
       ) : isWc ? (
         <>
@@ -3357,6 +3462,41 @@ function PrepaidFields({ t, checkout, onChange }) {
           {prepaidOn ? null : <p className="nk-pay-issue"><Icon name="alert" size={14} /> {t('prepaid.noMethod')}</p>}
         </>
       ) : null}
+    </div>
+  );
+}
+
+/** Where the buyer lands after ordering. */
+function ThanksFields({ t, checkout, onChange }) {
+  const thanks = checkout.thanks || { mode: 'same', pageId: 0 };
+  const mode = thanks.mode || 'same';
+  const [pages, setPages] = useState(null);
+  const set = (partial) => onChange({ ...checkout, thanks: { ...thanks, ...partial } });
+  useEffect(() => {
+    if (mode !== 'page' || pages !== null) return;
+    api('wp-pages').then((data) => setPages(data.items || [])).catch(() => setPages([]));
+  }, [mode, pages]);
+  const missing = mode === 'page' && pages !== null && !pages.some((item) => item.id === thanks.pageId);
+  return (
+    <div className="nk-ed-field">
+      <label className="nk-field">
+        <span>{t('checkout.thanks')}</span>
+        <select value={mode} onChange={(event) => set({ mode: event.target.value })}>
+          <option value="same">{t('checkout.thanksSame')}</option>
+          <option value="separate">{t('checkout.thanksSeparate')}</option>
+          <option value="page">{t('checkout.thanksPage')}</option>
+        </select>
+      </label>
+      {mode === 'page' ? (
+        <label className="nk-field">
+          <span>{t('checkout.thanksPick')}</span>
+          <select value={missing ? 0 : thanks.pageId || 0} onChange={(event) => set({ pageId: Number(event.target.value) })}>
+            <option value={0}>{pages === null ? t('common.loading') : t('checkout.thanksNone')}</option>
+            {(pages || []).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+          </select>
+        </label>
+      ) : null}
+      <p className="nk-help">{t(mode === 'page' ? 'checkout.thanksPageHelp' : 'checkout.thanksHelp')}</p>
     </div>
   );
 }
@@ -3531,6 +3671,7 @@ function CheckoutFields({ t, checkout, settings, onChange, onSetup }) {
         onChange={(coupon) => onChange({ ...checkout, coupon })}
       />
       <p className="nk-help">{t('checkout.couponHelp')}</p>
+      <ThanksFields t={t} checkout={checkout} onChange={onChange} />
       <TextField label={t('checkout.assurance')} help={t('checkout.assuranceHelp')} value={checkout.assurance || ''} maxLength={120} onChange={(assurance) => onChange({ ...checkout, assurance })} />
       <TextField label={t('checkout.note')} help={t('checkout.noteHelp')} value={checkout.deliveryNote} multiline maxLength={300} onChange={(deliveryNote) => onChange({ ...checkout, deliveryNote })} />
 

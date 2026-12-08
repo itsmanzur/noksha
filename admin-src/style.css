@@ -3900,3 +3900,8 @@ a.nk-btn-ghost {
 .nk-history.is-good { background: color-mix(in srgb, #16a34a 12%, var(--noksha-color-card)); }
 .nk-history.is-watch { background: color-mix(in srgb, #f59e0b 16%, var(--noksha-color-card)); }
 .nk-history.is-bad { background: color-mix(in srgb, #dc2626 14%, var(--noksha-color-card)); }
+
+.nk-item-start { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.nk-item-start select { max-width: 100%; }
+.nk-custom-item { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #e4e2dc; border-radius: 10px; }
+.nk-custom-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

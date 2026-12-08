@@ -268,6 +268,48 @@ Pages::update($looks_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-look
     $looks_form,
 ]]);
 
+// Several written products (one always in the cart), with the confirmation on a
+// screen of its own and on a WordPress page, each with an order to look at.
+add_filter('noksha_rate_limits', static function (array $limits): array {
+    $limits['checkout'] = 100000;
+    $limits['phone_checkout'] = 100000;
+    return $limits;
+});
+$thanks_wp_id = (int) wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'E2E thank you page', 'post_name' => 'e2e-noksha-thank-you', 'post_content' => '<p>Our own thank-you words.</p>']);
+$cart_ids = [];
+$cart_urls = [];
+foreach (['cart' => ['mode' => 'separate'], 'wpthanks' => ['mode' => 'page', 'pageId' => $thanks_wp_id]] as $key => $thanks) {
+    $cart_id = Pages::create('single', 'en', 'E2E ' . $key);
+    $cart_doc = Pages::payload($cart_id);
+    $cart_offer = $cart_doc['offer'];
+    $cart_offer['source'] = 'custom';
+    $cart_offer['multi'] = true;
+    $cart_offer['customItems'] = [
+        ['id' => 111111, 'name' => 'Honey jar', 'price' => 500, 'required' => true],
+        ['id' => 222222, 'name' => 'Spoon', 'price' => 50, 'selected' => true],
+        ['id' => 333333, 'name' => 'Gift box', 'price' => 80],
+    ];
+    $cart_offer['bumps'] = [];
+    $cart_offer['bump'] = ['enabled' => false];
+    $cart_checkout = $cart_doc['checkout'];
+    foreach (['division', 'district', 'upazila', 'address'] as $field) {
+        $cart_checkout['fields'][$field] = ['enabled' => false, 'required' => false];
+    }
+    $cart_checkout['payments'] = ['cod'];
+    $cart_checkout['thanks'] = $thanks;
+    Pages::update($cart_id, ['status' => 'publish', 'slug' => 'e2e-noksha-' . $key, 'offer' => $cart_offer, 'checkout' => $cart_checkout]);
+    $placed = (new Noksha\Orders\Checkout())->place([
+        'nonce' => Noksha\Support\PublicNonce::create(), 'page_id' => $cart_id, 'name' => 'E2E Buyer', 'phone' => '01999000111',
+        'payment_method' => 'cod', 'items' => [['id' => 111111, 'qty' => 1]], 'session_id' => 'e2e' . $key . '01',
+    ]);
+    $cart_ids[$key] = $cart_id;
+    $cart_urls[$key] = get_permalink($cart_id);
+    $cart_urls[$key . 'Thanks'] = is_array($placed) ? $placed['thanksUrl'] : '';
+}
+
+// A copy for the editor test to change and save.
+$cart_edit_id = Pages::duplicate($cart_ids['cart'], 'E2E cart for editing');
+
 // An order waiting for the buyer's confirmation, and its SMS link. Earlier runs may
 // have used up the checkout limits for this phone and address, so they are lifted here.
 add_filter('noksha_rate_limits', static function (array $limits): array {
@@ -359,6 +401,10 @@ update_option('noksha_e2e_state', [
     'advancePageId' => $advance_page_id,
     'confirmPageId' => $confirm_page_id,
     'looksPageId' => $looks_page_id,
+    'cartPageId' => $cart_ids['cart'],
+    'wpThanksPageId' => $cart_ids['wpthanks'],
+    'thanksWpId' => $thanks_wp_id,
+    'cartEditId' => $cart_edit_id,
     'settingsBefore' => $settings_before,
     'attachmentIds' => $images,
 ], false);
@@ -382,6 +428,10 @@ file_put_contents($out, wp_json_encode([
     'confirmPageUrl' => get_permalink($confirm_page_id),
     'variations' => $variations,
     'looksUrl' => get_permalink($looks_page_id),
+    'cartEditId' => $cart_edit_id,
+    'cartUrl' => $cart_urls['cart'],
+    'cartThanksUrl' => $cart_urls['cartThanks'],
+    'wpThanksUrl' => $cart_urls['wpthanksThanks'],
     'addonId' => $addon_id,
     'user' => $login,
     'password' => $password,

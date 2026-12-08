@@ -34,7 +34,9 @@ final class WcProduct {
      */
     public static function apply(array $offer, int $variation_id = 0): array {
         if (\Noksha\Orders\Cart::is_multi($offer)) {
-            return self::apply_bump(self::apply_items($offer));
+            return self::apply_bump(($offer['source'] ?? '') === 'woocommerce'
+                ? self::apply_items($offer)
+                : \Noksha\Orders\Cart::apply_custom($offer));
         }
         return self::apply_bump(self::apply_main($offer, $variation_id));
     }
@@ -46,10 +48,13 @@ final class WcProduct {
     private static function apply_items(array $offer): array {
         $lead = null;
         $any = false;
+        $missing = false;
         foreach ($offer['items'] as $i => $item) {
             $live = self::item((int) ($item['productId'] ?? 0), (int) ($item['variationId'] ?? 0));
             $offer['items'][$i] = array_merge($item, $live);
             if (!$live['available']) {
+                // Without a required product there is no order to take.
+                $missing = $missing || !empty($item['required']);
                 continue;
             }
             // The first ticked product wins; without one, the first that can be bought.
@@ -71,7 +76,7 @@ final class WcProduct {
         if ($row['imageUrl'] !== '') {
             $offer['imageUrl'] = $row['imageUrl'];
         }
-        $offer['wc'] = array_merge(self::unavailable(''), ['available' => $any, 'type' => 'multi']);
+        $offer['wc'] = array_merge(self::unavailable(''), ['available' => $any && !$missing, 'type' => 'multi']);
         return $offer;
     }
 
