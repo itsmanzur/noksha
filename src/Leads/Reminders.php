@@ -24,6 +24,8 @@ final class Reminders {
     /** Leads older than this are left alone. */
     private const MAX_AGE = DAY_IN_SECONDS;
     private const BATCH = 100;
+    /** Most reminder SMS in any 24 hours, so a flood of fake numbers cannot drain the SMS balance. */
+    private const DAILY_CAP = 100;
 
     public static function register(): void {
         add_filter('cron_schedules', [self::class, 'schedule_interval']);
@@ -78,8 +80,22 @@ final class Reminders {
         ), ARRAY_A);
         $sent = 0;
         $day_ago = wp_date('Y-m-d H:i:s', $now - DAY_IN_SECONDS);
+        $cap = max(0, (int) apply_filters('noksha_reminder_daily_cap', self::DAILY_CAP));
+        $sent_today = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$table} WHERE reminded_at >= %s",
+            $day_ago
+        ));
         foreach ((array) $rows as $lead) {
+            if ($sent_today >= $cap) {
+                break;
+            }
             $phone = (string) $lead['phone'];
+            // Only a real visit: the lead's session must have opened this page before the number came in.
+            // A number posted straight to the API, with no visit behind it, gets no SMS.
+            if (!self::had_visit($lead)) {
+                $wpdb->update($table, ['reminded_at' => current_time('mysql')], ['id' => (int) $lead['id']]);
+                continue;
+            }
             // Ordered since (here or on another page): no reminder.
             if (\Noksha\Orders\Repository::phone_count($phone, (string) $lead['created_at']) > 0) {
                 $wpdb->update($table, ['converted' => 1, 'updated_at' => current_time('mysql')], ['id' => (int) $lead['id']]);
@@ -97,11 +113,32 @@ final class Reminders {
                 continue;
             }
             $message = self::message($lead);
+            $sent_today++;
             if ($message !== null && Sms::send($phone, $message, ['context' => 'abandoned'])) {
                 $sent++;
             }
         }
         return $sent;
+    }
+
+    /** Whether the lead's visit opened the page at least a few seconds before the number was typed. */
+    private static function had_visit(array $lead): bool {
+        $session = (string) ($lead['session_id'] ?? '');
+        if (strlen($session) < 8) {
+            return false;
+        }
+        global $wpdb;
+        // updated_at moves with the session when the same number comes back on a new visit.
+        // Both tables keep local time as text, so the 5 seconds are taken off in that same clock.
+        $typed = strtotime((string) ($lead['updated_at'] ?? $lead['created_at']) . ' UTC');
+        $before = gmdate('Y-m-d H:i:s', ($typed ?: time()) - 5);
+        return (bool) $wpdb->get_var($wpdb->prepare(
+            "SELECT 1 FROM %i WHERE page_id = %d AND session_id = %s AND event_name IN ('page_view', 'checkout_start') AND created_at <= %s LIMIT 1",
+            \Noksha\Analytics\Tracker::table(),
+            (int) $lead['page_id'],
+            $session,
+            $before
+        ));
     }
 
     /** The reminder text for a lead, or null when its page is gone. */

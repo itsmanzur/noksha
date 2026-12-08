@@ -1059,7 +1059,7 @@ final class Controller {
             return ['ok' => true];
         }
         $session = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($params['session_id'] ?? '')) ?? '';
-        $name = sanitize_text_field((string) ($params['name'] ?? ''));
+        $name = trim(noksha_clip(sanitize_text_field((string) ($params['name'] ?? '')), 100));
         Leads::capture($page_id, $phone, $session, $name);
         return ['ok' => true];
     }

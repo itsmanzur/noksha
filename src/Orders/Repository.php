@@ -77,14 +77,20 @@ final class Repository {
         $now = current_time('mysql');
         $order['created_at'] = $now;
         $order['updated_at'] = $now;
-        $wpdb->insert(self::table(), $order);
+        // A failed insert leaves insert_id from an earlier query, so check the result itself.
+        if ($wpdb->insert(self::table(), $order) === false) {
+            return 0;
+        }
         $id = (int) $wpdb->insert_id;
         foreach ($items as $row) {
             if (!is_array($row)) {
                 continue;
             }
             $row['order_id'] = $id;
-            $wpdb->insert(self::items_table(), $row);
+            if ($wpdb->insert(self::items_table(), $row) === false) {
+                // The caller rolls the transaction back on 0, so no order is left without its items.
+                return 0;
+            }
         }
         return $id;
     }

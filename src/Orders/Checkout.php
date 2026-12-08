@@ -50,7 +50,8 @@ final class Checkout {
         $lang = $doc['language'];
         $fields = $doc['checkout']['fields'];
 
-        $name = sanitize_text_field((string) ($input['name'] ?? ''));
+        // Columns are varchar(191); a longer value would make the insert fail. Names also go into SMS.
+        $name = trim(noksha_clip(sanitize_text_field((string) ($input['name'] ?? '')), 100));
         if ($name === '') {
             return $this->error('invalid_name', $lang, 400);
         }
@@ -66,7 +67,7 @@ final class Checkout {
             return $this->error('rate', $lang, 429);
         }
 
-        $email = sanitize_email((string) ($input['email'] ?? ''));
+        $email = sanitize_email(noksha_clip((string) ($input['email'] ?? ''), 190));
         if (!empty($fields['email']['enabled']) && !empty($fields['email']['required']) && $email === '') {
             return $this->error('invalid_email', $lang, 400);
         }
@@ -96,12 +97,12 @@ final class Checkout {
             $geo = $resolved;
         }
 
-        $address = sanitize_textarea_field((string) ($input['address'] ?? ''));
+        $address = noksha_clip(sanitize_textarea_field((string) ($input['address'] ?? '')), 1000);
         if (!empty($fields['address']['enabled']) && !empty($fields['address']['required']) && $address === '') {
             return $this->error('invalid_address', $lang, 400);
         }
         $note = !empty($fields['note']['enabled'])
-            ? sanitize_textarea_field((string) ($input['note'] ?? ''))
+            ? noksha_clip(sanitize_textarea_field((string) ($input['note'] ?? '')), 1000)
             : '';
 
         // Fields the page owner added: checked against the page's settings, kept with their labels.

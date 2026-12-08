@@ -198,7 +198,11 @@ final class WalletVerifier {
         if (!$ok_status) {
             return ['verified' => false, 'message' => 'bKash status: ' . ($data['transactionStatus'] ?? 'unknown'), 'raw' => $raw];
         }
-        if ($amount > 0 && $paid > 0 && abs($paid - $amount) > 1) {
+        // No amount in the answer is not proof of payment: the order stays for a person to check.
+        if ($paid <= 0) {
+            return ['verified' => false, 'terminal' => true, 'message' => 'The wallet did not report an amount.', 'raw' => $raw];
+        }
+        if ($amount > 0 && abs($paid - $amount) > 1) {
             return ['verified' => false, 'terminal' => true, 'message' => 'Amount mismatch.', 'raw' => $raw];
         }
         return ['verified' => true, 'raw' => $raw];
@@ -287,7 +291,11 @@ final class WalletVerifier {
             return ['verified' => false, 'message' => 'Nagad status: ' . ($status ?: 'unknown'), 'raw' => $raw];
         }
         $paid = (float) ($data['amount'] ?? 0);
-        if ($amount > 0 && $paid > 0 && abs($paid - $amount) > 1) {
+        // No amount in the answer is not proof of payment: the order stays for a person to check.
+        if ($paid <= 0) {
+            return ['verified' => false, 'terminal' => true, 'message' => 'The wallet did not report an amount.', 'raw' => $raw];
+        }
+        if ($amount > 0 && abs($paid - $amount) > 1) {
             return ['verified' => false, 'terminal' => true, 'message' => 'Amount mismatch.', 'raw' => $raw];
         }
         return ['verified' => true, 'raw' => $raw];
