@@ -27,6 +27,8 @@ final class Repository {
                 'session_id' => $session,
                 'name' => $name,
                 'updated_at' => $now,
+                // Typed again: whether to remind is decided afresh.
+                'reminder_skipped' => 0,
             ], ['id' => (int) $existing]);
             return;
         }

@@ -1634,7 +1634,13 @@ if (Noksha\Catalog\WcProduct::active()) {
     $rm_checkout['payments'] = ['cod'];
     Pages::update($rm_page, ['status' => 'publish', 'offer' => $rm_offer, 'checkout' => $rm_checkout]);
     global $wpdb;
-    $rm_lead = static function (string $phone, int $minutes_ago) use ($rm_page, $wpdb): int {
+    $rm_visit = static function (int $page, string $session) use ($wpdb): void {
+        $wpdb->insert(Noksha\Analytics\Tracker::table(), ['page_id' => $page, 'session_id' => $session, 'event_name' => 'page_view', 'created_at' => wp_date('Y-m-d H:i:s', current_time('timestamp') - 55 * MINUTE_IN_SECONDS)]);
+    };
+    $rm_lead = static function (string $phone, int $minutes_ago, bool $visited = true) use ($rm_page, $wpdb, $rm_visit): int {
+        if ($visited) {
+            $rm_visit($rm_page, 'smokelead' . $phone);
+        }
         Noksha\Leads\Repository::capture($rm_page, $phone, 'smokelead' . $phone, 'Lead ' . substr($phone, -2));
         $id = (int) $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . Noksha\Leads\Repository::table() . ' WHERE page_id = %d AND phone = %s', $rm_page, $phone));
         $when = wp_date('Y-m-d H:i:s', current_time('timestamp') - $minutes_ago * MINUTE_IN_SECONDS);
@@ -1650,7 +1656,8 @@ if (Noksha\Catalog\WcProduct::active()) {
     Noksha\Orders\Repository::insert(['page_id' => 0, 'order_number' => 'NK-SMOKE-' . $rm_n, 'status' => 'pending', 'phone' => '01712' . $rm_n . '004', 'total' => 1], []);
     Noksha\Fraud\Blacklist::add('01712' . $rm_n . '005', 'smoke');
     // The same phone also left its number on another page.
-    Noksha\Leads\Repository::capture($id, '01712' . $rm_n . '001', 'smokeleadother', 'Lead 01');
+    $rm_visit($id, 'smokeleadother' . $rm_n);
+    Noksha\Leads\Repository::capture($id, '01712' . $rm_n . '001', 'smokeleadother' . $rm_n, 'Lead 01');
     $wpdb->query($wpdb->prepare('UPDATE ' . Noksha\Leads\Repository::table() . ' SET created_at = %s WHERE page_id = %d AND phone = %s', wp_date('Y-m-d H:i:s', current_time('timestamp') - 50 * MINUTE_IN_SECONDS), $id, '01712' . $rm_n . '001'));
     $rm_row = static fn(int $id) => $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Noksha\Leads\Repository::table() . ' WHERE id = %d', $id), ARRAY_A);
 
@@ -1666,9 +1673,27 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(str_contains($rm_mine[0]['message'] ?? '', 'Smoke Honey') && str_contains($rm_mine[0]['message'] ?? '', 'utm_campaign=recovery'), 'the SMS names the product and links back to the page, tagged');
     check($rm_row($rm_due)['reminded_at'] !== null && $rm_row($rm_new)['reminded_at'] === null && $rm_row($rm_old)['reminded_at'] === null, 'too new and too old leads are left alone');
     check((int) $rm_row($rm_ordered)['converted'] === 1 && $rm_row($rm_ordered)['reminded_at'] === null, 'a phone that has ordered since gets no reminder');
-    check($rm_row($rm_blocked)['reminded_at'] !== null, 'a blocked number is marked but gets no SMS');
+    check($rm_row($rm_blocked)['reminded_at'] === null && (int) $rm_row($rm_blocked)['reminder_skipped'] === 1, 'a blocked number is set aside, not shown as reminded');
     $rm::run();
     check(count($rm_ours($rm_sent)) === 1, 'a lead is never reminded twice');
+
+    // The daily cap counts SMS sent, not numbers set aside.
+    $rm_today = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Noksha\Leads\Repository::table() . ' WHERE reminded_at >= %s', wp_date('Y-m-d H:i:s', current_time('timestamp') - DAY_IN_SECONDS)));
+    add_filter('noksha_reminder_daily_cap', $rm_cap = static fn() => $rm_today + 1);
+    $rm_fake = [$rm_lead('01712' . $rm_n . '011', 45, false), $rm_lead('01712' . $rm_n . '012', 45, false), $rm_lead('01712' . $rm_n . '013', 45, false)];
+    $rm::run();
+    check(count($rm_ours($rm_sent)) === 1 && (int) $rm_row($rm_fake[0])['reminder_skipped'] === 1 && $rm_row($rm_fake[0])['reminded_at'] === null, 'numbers with no page visit get no SMS and are not shown as reminded');
+    $rm_real = $rm_lead('01712' . $rm_n . '014', 45);
+    $rm::run();
+    check(count($rm_ours($rm_sent)) === 2 && $rm_row($rm_real)['reminded_at'] !== null, 'they do not use up the daily cap: the real visitor still gets the SMS');
+    $rm_over = $rm_lead('01712' . $rm_n . '015', 45);
+    $rm::run();
+    check(count($rm_ours($rm_sent)) === 2 && $rm_row($rm_over)['reminded_at'] === null && (int) $rm_row($rm_over)['reminder_skipped'] === 0, 'at the cap nothing more goes out, and the lead keeps waiting');
+    remove_filter('noksha_reminder_daily_cap', $rm_cap);
+    $rm_visit($rm_page, 'smokelead01712' . $rm_n . '011');
+    Noksha\Leads\Repository::capture($rm_page, '01712' . $rm_n . '011', 'smokelead01712' . $rm_n . '011', 'Lead 11');
+    $rm::run();
+    check($rm_row($rm_fake[0])['reminded_at'] !== null && count($rm_ours($rm_sent)) === 4, 'a number typed again on a real visit is considered afresh ' . count($rm_ours($rm_sent)));
 
     // The reminded visitor comes back and orders.
     $rm_back = $checkout->place([
@@ -1679,7 +1704,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     $rm_back_row = is_array($rm_back) ? Orders::find_by_number($rm_back['orderNumber']) : null;
     check($rm_back_row && (int) $rm_row($rm_due)['order_id'] === (int) $rm_back_row['id'], 'the order is linked to the reminded lead');
     $rm_stats = $rm::stats();
-    check($rm_stats['orders'] >= 1 && $rm_stats['revenue'] >= (float) $rm_back_row['total'] && $rm_stats['reminded'] >= 2, 'the Leads screen counts it as recovered ' . wp_json_encode($rm_stats));
+    check($rm_stats['orders'] >= 1 && $rm_stats['revenue'] >= (float) $rm_back_row['total'] && $rm_stats['reminded'] >= 1, 'the Leads screen counts it as recovered ' . wp_json_encode($rm_stats));
 
     $rm::ensure_scheduled();
     check((bool) wp_next_scheduled($rm::HOOK), 'switched on, the task is scheduled');
@@ -1693,7 +1718,49 @@ if (Noksha\Catalog\WcProduct::active()) {
     Noksha\Fraud\Blacklist::remove('01712' . $rm_n . '005');
     $wpdb->delete(Noksha\Orders\Repository::table(), ['order_number' => 'NK-SMOKE-' . $rm_n]);
     $wpdb->query($wpdb->prepare('DELETE FROM ' . Noksha\Leads\Repository::table() . ' WHERE page_id = %d OR phone LIKE %s', $rm_page, '01712' . $rm_n . '%'));
+    $wpdb->query($wpdb->prepare('DELETE FROM ' . Noksha\Analytics\Tracker::table() . ' WHERE session_id LIKE %s OR session_id = %s', 'smokelead01712' . $rm_n . '%', 'smokeleadother' . $rm_n));
     wp_delete_post($rm_page, true);
+
+    // ---- Long input, a failed save, and a wallet answer without an amount ----
+    $hd_page = Pages::create('single', 'en', 'Smoke hardening');
+    $hd_checkout = Pages::payload($hd_page)['checkout'];
+    $hd_checkout['payments'] = ['cod'];
+    Pages::update($hd_page, ['status' => 'publish', 'checkout' => $hd_checkout]);
+    $hd_place = static fn(string $name, string $address, string $phone) => $checkout->place([
+        'nonce' => PublicNonce::create(), 'page_id' => $hd_page, 'name' => $name, 'phone' => $phone,
+        'division_id' => '6', 'district_id' => '47', 'upazila_id' => 'thana-dhanmondi', 'address' => $address,
+        'payment_method' => 'cod', 'session_id' => 'smokehard' . $phone,
+    ]);
+    $hd_long = $hd_place(str_repeat('অ', 400), str_repeat('road ', 600), '017129' . wp_rand(10000, 99999));
+    $hd_row = is_array($hd_long) ? Orders::find_by_number($hd_long['orderNumber']) : null;
+    check($hd_row && mb_strlen($hd_row['customer_name']) === 100 && mb_strlen($hd_row['address']) === 1000, 'a very long name and address are cut to length and the order goes through');
+    $hd_count = static fn(): int => (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Orders::table() . ' WHERE page_id = %d', $hd_page));
+    $hd_before = $hd_count();
+    $hd_quiet = $wpdb->suppress_errors(true);
+    add_filter('query', $hd_break = static fn($q) => str_starts_with(ltrim($q), 'INSERT INTO `' . Orders::items_table() . '`') ? 'INSERT INTO noksha_smoke_no_such_table VALUES (1)' : $q);
+    $hd_failed = $hd_place('Broken Save', 'Road 5', '017128' . wp_rand(10000, 99999));
+    remove_filter('query', $hd_break);
+    $wpdb->suppress_errors($hd_quiet);
+    check(is_wp_error($hd_failed) && $hd_count() === $hd_before, 'when a product line cannot be saved, no order is left behind');
+    add_filter('pre_transient_noksha_bkash_token', $hd_token = static fn() => 'smoke-token');
+    add_filter('option_noksha_secrets', $hd_secret = static fn($v) => ['nagad_verify_url' => 'https://nagad.invalid/verify'] + (array) $v);
+    $hd_answer = [];
+    add_filter('pre_http_request', $hd_http = static function () use (&$hd_answer) {
+        return ['headers' => [], 'body' => wp_json_encode($hd_answer), 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => []];
+    });
+    foreach (['bkash_search' => ['transactionStatus' => 'Completed'], 'nagad_search' => ['status' => 'success']] as $hd_method => $hd_ok) {
+        $hd_call = new ReflectionMethod(Noksha\Payments\WalletVerifier::class, $hd_method);
+        $hd_call->setAccessible(true);
+        $hd_answer = $hd_ok;
+        $hd_none = $hd_call->invoke(null, 'SMOKETRX1', 500.0);
+        $hd_answer = $hd_ok + ['amount' => '500'];
+        $hd_full = $hd_call->invoke(null, 'SMOKETRX1', 500.0);
+        check(empty($hd_none['verified']) && !empty($hd_none['terminal']) && !empty($hd_full['verified']), $hd_method . ': paid only when the answer names the amount');
+    }
+    remove_filter('pre_http_request', $hd_http);
+    remove_filter('option_noksha_secrets', $hd_secret);
+    remove_filter('pre_transient_noksha_bkash_token', $hd_token);
+    wp_delete_post($hd_page, true);
 
     // ---- The offer after the order ----
     $up = Noksha\Orders\Upsell::class;

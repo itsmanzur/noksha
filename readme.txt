@@ -3,7 +3,7 @@ Contributors: noksha
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.5.0
+Stable tag: 0.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -148,6 +148,12 @@ BulkSMSBD for SMS; Steadfast, Pathao and RedX for parcels. Each needs your own a
 Landing pages load only Noksha's own scripts. Add that plugin's shortcode with a Shortcode section, which keeps every script on that page, or turn off Settings > Advanced > "Fast landing pages".
 
 == Changelog ==
+
+= 0.5.1 =
+* Reminder SMS: sent only when the same visit opened the page at least 5 seconds before the number came in, and at most 100 in 24 hours (filter noksha_reminder_daily_cap), so numbers posted by a script cannot use up your SMS balance. Only SMS actually sent count towards the 100, and a number that gets none (no visit, blocked, already reminded today) is no longer shown as reminded (database version 19).
+* Fix: a very long name, email, address or note could make an order fail; they are now cut to length.
+* Fix: if an order or one of its products cannot be saved, nothing is kept and the buyer sees an error, instead of an incomplete order.
+* Fix: a bKash or Nagad answer without an amount no longer counts as paid; the order goes to the Failure log for you to check.
 
 = 0.5.0 =
 * Several products: each can now be always in the cart (the buyer cannot remove it, and it is marked "Included"), ticked when the page opens, or left for the buyer to add. Products you write yourself (name, price, earlier price, picture) can be several too, not only WooCommerce ones.

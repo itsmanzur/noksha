@@ -73,7 +73,7 @@ final class Reminders {
         $table = Repository::table();
         $now = current_time('timestamp');
         $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT * FROM {$table} WHERE converted = 0 AND reminded_at IS NULL AND created_at <= %s AND created_at >= %s ORDER BY id LIMIT %d",
+            "SELECT * FROM {$table} WHERE converted = 0 AND reminded_at IS NULL AND reminder_skipped = 0 AND created_at <= %s AND created_at >= %s ORDER BY id LIMIT %d",
             wp_date('Y-m-d H:i:s', $now - self::delay() * MINUTE_IN_SECONDS),
             wp_date('Y-m-d H:i:s', $now - self::MAX_AGE),
             self::BATCH
@@ -93,7 +93,7 @@ final class Reminders {
             // Only a real visit: the lead's session must have opened this page before the number came in.
             // A number posted straight to the API, with no visit behind it, gets no SMS.
             if (!self::had_visit($lead)) {
-                $wpdb->update($table, ['reminded_at' => current_time('mysql')], ['id' => (int) $lead['id']]);
+                self::skip((int) $lead['id']);
                 continue;
             }
             // Ordered since (here or on another page): no reminder.
@@ -107,18 +107,28 @@ final class Reminders {
                 $phone,
                 $day_ago
             ));
-            // Marked first, so a slow or failed send is never repeated.
-            $wpdb->update($table, ['reminded_at' => current_time('mysql')], ['id' => (int) $lead['id']]);
-            if ($already > 0 || Blacklist::has($phone)) {
+            $message = $already > 0 || Blacklist::has($phone) ? null : self::message($lead);
+            if ($message === null) {
+                self::skip((int) $lead['id']);
                 continue;
             }
-            $message = self::message($lead);
+            // Marked first, so a slow or failed send is never repeated.
+            $wpdb->update($table, ['reminded_at' => current_time('mysql')], ['id' => (int) $lead['id']]);
             $sent_today++;
-            if ($message !== null && Sms::send($phone, $message, ['context' => 'abandoned'])) {
+            if (Sms::send($phone, $message, ['context' => 'abandoned'])) {
                 $sent++;
             }
         }
         return $sent;
+    }
+
+    /**
+     * No SMS for this lead. Kept apart from reminded_at, which means an SMS went
+     * out: the daily cap, the Leads screen and the data export all read it.
+     */
+    private static function skip(int $lead_id): void {
+        global $wpdb;
+        $wpdb->update(Repository::table(), ['reminder_skipped' => 1], ['id' => $lead_id]);
     }
 
     /** Whether the lead's visit opened the page at least a few seconds before the number was typed. */

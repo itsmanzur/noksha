@@ -8,7 +8,7 @@
 namespace Noksha;
 
 final class Activator {
-    public const DB_VERSION = '18';
+    public const DB_VERSION = '19';
 
     /** @var array<string, int> Table suffix → minimum DB version that created it. */
     private const TABLE_SINCE = [
@@ -224,8 +224,10 @@ final class Activator {
                 return false;
             }
         }
-        if (!$wpdb->get_var("SHOW COLUMNS FROM {$wpdb->prefix}noksha_leads LIKE 'reminded_at'")) {
-            return false;
+        foreach (['reminded_at', 'reminder_skipped'] as $column) {
+            if (!$wpdb->get_var("SHOW COLUMNS FROM {$wpdb->prefix}noksha_leads LIKE '{$column}'")) {
+                return false;
+            }
         }
         $events = $wpdb->prefix . 'noksha_events';
         $events_found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($events)));
@@ -284,9 +286,10 @@ final class Activator {
         $wpdb->query("UPDATE {$table} SET cod_settled = 0 WHERE cod_settled IS NULL");
 
         // v14: the reminder SMS to leads, and the order a lead turned into.
+        // v19: leads that get no SMS are marked apart from the ones that did.
         $leads = $wpdb->prefix . 'noksha_leads';
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($leads))) === $leads) {
-            foreach (['reminded_at' => 'datetime NULL', 'order_id' => 'bigint(20) unsigned NOT NULL DEFAULT 0'] as $name => $definition) {
+            foreach (['reminded_at' => 'datetime NULL', 'reminder_skipped' => 'tinyint(1) NOT NULL DEFAULT 0', 'order_id' => 'bigint(20) unsigned NOT NULL DEFAULT 0'] as $name => $definition) {
                 if (!$wpdb->get_var("SHOW COLUMNS FROM {$leads} LIKE '{$name}'")) {
                     $wpdb->query("ALTER TABLE {$leads} ADD COLUMN {$name} {$definition}");
                 }
@@ -455,6 +458,7 @@ final class Activator {
             session_id varchar(64) NOT NULL DEFAULT '',
             converted tinyint(1) NOT NULL DEFAULT 0,
             reminded_at datetime NULL,
+            reminder_skipped tinyint(1) NOT NULL DEFAULT 0,
             order_id bigint(20) unsigned NOT NULL DEFAULT 0,
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
