@@ -236,6 +236,38 @@ $advance_checkout['payments'] = ['cod', 'manual_bkash'];
 $advance_checkout['prepaid'] = ['type' => 'fixed', 'amount' => 30];
 Pages::update($advance_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-advance', 'checkout' => $advance_checkout]);
 
+// A page with the newer looks: two copies of a tabs section, full and wide
+// sections, four columns with the newer blocks, and lines around the order button.
+$looks_page_id = Pages::create('single', 'en', 'E2E looks');
+$looks_doc = Pages::payload($looks_page_id);
+$looks_offer = $looks_doc['offer'];
+$looks_offer['price'] = 500;
+$looks_offer['shippingInside'] = 60;
+$looks_offer['shippingOutside'] = 120;
+$looks_checkout = $looks_doc['checkout'];
+$looks_checkout['fields']['upazila'] = ['enabled' => false, 'required' => false];
+$looks_checkout['payments'] = ['cod'];
+$looks_checkout['assurance'] = 'Pay when it arrives.';
+$looks_form = array_values(array_filter($looks_doc['sections'], static fn($s) => $s['type'] === 'order_form'))[0];
+$looks_form['props']['stickyLabel'] = 'Buy it now';
+$looks_tabs = ['type' => 'tabs', 'props' => ['title' => 'Details', 'items' => [['title' => 'About', 'text' => 'First panel text.'], ['title' => 'Delivery', 'text' => 'Second panel text.']]]];
+$looks_column = static fn(string $icon, string $title) => ['blocks' => [
+    ['type' => 'badge', 'text' => 'New', 'tone' => 'success'],
+    ['type' => 'heading', 'text' => $title],
+    ['type' => 'icon', 'icon' => $icon, 'title' => $title, 'text' => 'A short line about it.'],
+    ['type' => 'divider'],
+    ['type' => 'button', 'label' => 'Order', 'link' => '#nk-order'],
+]];
+Pages::update($looks_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-looks', 'offer' => $looks_offer, 'checkout' => $looks_checkout, 'sections' => [
+    $looks_tabs,
+    $looks_tabs,
+    ['type' => 'text', 'props' => ['title' => 'Edge to edge', 'body' => '<p>Full</p>'], 'style' => ['width' => 'full', 'bg' => 'dark', 'space' => 'none', 'align' => 'center']],
+    ['type' => 'columns', 'props' => ['title' => 'Why us', 'layout' => '1-1-1-1', 'card' => 'line', 'columns' => [
+        $looks_column('check', 'Checked'), $looks_column('star', 'Loved'), $looks_column('bolt', 'Quick'), $looks_column('gift', 'Gifted'),
+    ]], 'style' => ['width' => 'wide']],
+    $looks_form,
+]]);
+
 // An order waiting for the buyer's confirmation, and its SMS link. Earlier runs may
 // have used up the checkout limits for this phone and address, so they are lifted here.
 add_filter('noksha_rate_limits', static function (array $limits): array {
@@ -326,6 +358,7 @@ update_option('noksha_e2e_state', [
     'manyEditId' => $many_edit_id,
     'advancePageId' => $advance_page_id,
     'confirmPageId' => $confirm_page_id,
+    'looksPageId' => $looks_page_id,
     'settingsBefore' => $settings_before,
     'attachmentIds' => $images,
 ], false);
@@ -348,6 +381,7 @@ file_put_contents($out, wp_json_encode([
     'reviewUrl' => $review_url,
     'confirmPageUrl' => get_permalink($confirm_page_id),
     'variations' => $variations,
+    'looksUrl' => get_permalink($looks_page_id),
     'addonId' => $addon_id,
     'user' => $login,
     'password' => $password,

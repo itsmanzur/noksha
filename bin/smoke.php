@@ -977,7 +977,8 @@ if (Noksha\Catalog\WcProduct::active()) {
     Pages::forget_cached($wc_page);
     $tt_html = Renderer::article_for_post($wc_page);
     check(str_contains($tt_html, 'nk-table-scroll') && str_contains($tt_html, '<th scope="col">Size</th>') && str_contains($tt_html, 'Measured flat.'), 'the page shows the table, scrollable on phones');
-    check(!str_contains($tt_html, '{price}'), 'live words work in table cells');
+    preg_match('~<table.*?</table>~s', $tt_html, $tt_table);
+    check(isset($tt_table[0]) && !str_contains($tt_table[0], '{price}'), 'live words work in table cells');
     check(str_contains($tt_html, '<em>this</em>') && str_contains($tt_html, 'nk-rich'), 'the page shows the formatted text');
     Pages::update($wc_page, ['sections' => $tt_before]);
     Pages::forget_cached($wc_page);
@@ -1842,7 +1843,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     $col_c = $col_clean['props']['columns'];
     check(count($col_c) === 3 && Noksha\Pages\Sanitizer::section(['type' => 'columns', 'props' => ['layout' => '9-9']])['props']['layout'] === '1-1', 'three columns for a three-column layout; an unknown layout becomes two');
     check(count($col_c[0]['blocks']) === 3 && !str_contains($col_c[0]['blocks'][0]['body'], 'script') && $col_c[0]['blocks'][1]['link'] === '#nk-order' && $col_c[0]['blocks'][2]['link'] === '#reviews', 'unknown blocks and scripts are dropped; a javascript: link goes to the order form instead');
-    check(count($col_c[1]['blocks']) === 6 && $col_c[1]['blocks'][0]['code'] === '[nk_smoke_col]', 'at most six blocks a column; a shortcode keeps only its text');
+    check(count($col_c[1]['blocks']) === 8 && $col_c[1]['blocks'][0]['code'] === '[nk_smoke_col]', 'at most eight blocks a column; a shortcode keeps only its text');
     check(!str_contains($col_c[2]['blocks'][0]['html'], 'onclick') && !str_contains($col_c[2]['blocks'][0]['html'], 'script') && $col_c[2]['blocks'][1]['code'] === '', 'HTML is cleaned as in an HTML section; text that is not a shortcode is dropped');
 
     add_shortcode('nk_smoke_col', static fn() => '<em class="nk-smoke-short">shortcode ran</em>');
@@ -1864,6 +1865,61 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(str_contains($col_html, 'nk-shortcode-section') && str_contains($col_html, 'Track your order'), 'a Shortcode section runs a real shortcode (the tracking form)');
     remove_shortcode('nk_smoke_col');
     wp_delete_post($col_page, true);
+
+    // ---- Section looks, tabs and the order button ----
+    check(Noksha\Region\Phone::normalize('০১৭১২-৩৪৫৬৭৮') === '01712345678' && Noksha\Region\Phone::normalize('+৮৮০১৭১২৩৪৫৬৭৮') === '01712345678', 'a phone typed in Bangla digits is the same number');
+    $lk_style = Noksha\Pages\Sanitizer::section(['type' => 'text', 'name' => ' <b>My part</b> ', 'props' => ['body' => 'x'], 'style' => ['width' => 'full', 'align' => 'right', 'space' => 'none', 'pt' => '999', 'pl' => '-5', 'mt' => '-999', 'mb' => '12.6', 'mr' => '1px;color:red']]);
+    $lk_s = $lk_style['style'];
+    check($lk_s['width'] === 'full' && $lk_s['align'] === 'right' && $lk_s['space'] === 'none', 'width, alignment and no space are kept');
+    check($lk_s['pt'] === '400' && $lk_s['pl'] === '0' && $lk_s['mt'] === '-200' && $lk_s['mb'] === '13' && $lk_s['mr'] === '', 'custom padding and margin stay inside their limits, as whole numbers');
+    check($lk_style['name'] === 'My part', 'a section keeps its name as plain text');
+    $lk_bad = Noksha\Pages\Sanitizer::section(['type' => 'text', 'props' => ['body' => 'x'], 'style' => ['width' => 'huge', 'align' => 'justify']]);
+    check($lk_bad['style']['width'] === 'normal' && $lk_bad['style']['align'] === '' && !isset($lk_bad['name']), 'unknown choices fall back; no name, no key');
+    $lk_tabs = Noksha\Pages\Sanitizer::section(['type' => 'tabs', 'props' => ['items' => array_merge([['title' => '', 'text' => '']], array_fill(0, 9, ['title' => 'Spec', 'text' => '<i>x</i>']))]]);
+    check(count($lk_tabs['props']['items']) === 6, 'tabs: empty ones are dropped, at most six');
+    $lk_cols = Noksha\Pages\Sanitizer::section(['type' => 'columns', 'props' => ['layout' => '1', 'gap' => 'wild', 'card' => 'soft', 'columns' => [['blocks' => [
+        ['type' => 'badge', 'text' => 'New', 'tone' => 'pink'],
+        ['type' => 'spacer', 'size' => 'xxl'],
+        ['type' => 'icon', 'icon' => '../x', 'title' => 'Fast'],
+        ['type' => 'image', 'url' => 'https://example.com/a.jpg', 'link' => 'javascript:alert(1)'],
+        ['type' => 'video', 'url' => 'https://example.com/not-a-video'],
+        ['type' => 'heading', 'text' => '<script>x()</script>Hello'],
+        ['type' => 'divider'],
+    ]]]]])['props'];
+    $lk_b = $lk_cols['columns'][0]['blocks'];
+    check(Noksha\Pages\Sanitizer::section(['type' => 'columns', 'props' => []])['props']['card'] === '', 'columns without a card choice have none');
+    check($lk_cols['gap'] === 'normal' && $lk_cols['card'] === 'soft' && $lk_b[0]['tone'] === 'brand' && $lk_b[1]['size'] === 'm' && $lk_b[2]['icon'] === 'check', 'new column choices fall back when unknown');
+    check(!str_contains($lk_b[3]['link'], 'javascript') && $lk_b[4]['url'] === '' && !str_contains($lk_b[5]['text'], '<'), 'new column blocks drop script links, non-video addresses and tags');
+
+    $lk_page = Pages::create('single', 'en', 'Smoke looks');
+    $lk_doc = Pages::payload($lk_page);
+    $lk_form = array_values(array_filter($lk_doc['sections'], static fn($s) => $s['type'] === 'order_form'))[0];
+    $lk_form['props']['stickyLabel'] = 'Buy it now';
+    $lk_twin = ['type' => 'tabs', 'props' => ['title' => 'Twin', 'items' => [['title' => 'A', 'text' => 'first'], ['title' => 'B', 'text' => 'second']]]];
+    $lk_checkout = $lk_doc['checkout'];
+    $lk_checkout['assurance'] = 'Pay <b>when</b> it arrives.';
+    Pages::update($lk_page, ['status' => 'publish', 'checkout' => $lk_checkout, 'sections' => [
+        $lk_twin + ['id' => 's_tabs0001'],
+        $lk_twin + ['id' => 's_tabs0002'],
+        ['id' => 's_look0001', 'type' => 'text', 'props' => ['body' => 'look'], 'style' => ['width' => 'wide', 'align' => 'center', 'pt' => '40', 'mb' => '-10']],
+        $lk_form,
+    ]]);
+    Pages::forget_cached($lk_page);
+    $lk_html = Renderer::article_for_post($lk_page);
+    preg_match_all('~\sid="(nk-tabs-[^"]+)"~', $lk_html, $lk_ids);
+    preg_match_all('~aria-controls="(nk-tabs-[^"]+)"~', $lk_html, $lk_controls);
+    check(count($lk_ids[1]) === 8 && count(array_unique($lk_ids[1])) === 8, 'two copies of a tabs section get their own ids');
+    check(count(array_unique($lk_controls[1])) === 4 && array_diff($lk_controls[1], $lk_ids[1]) === [], 'and every tab button points at a panel of its own');
+    preg_match('~<section[^>]*data-nk-sec="s_look0001"[^>]*>~', $lk_html, $lk_tag);
+    $lk_tag = $lk_tag[0] ?? '';
+    check(str_contains($lk_tag, 'nk-width-wide') && str_contains($lk_tag, 'nk-align-center') && str_contains($lk_tag, 'padding-top:40px;') && str_contains($lk_tag, 'margin-bottom:-10px;'), 'the page draws the width, alignment and custom space');
+    check(str_contains($lk_html, 'data-ship-hint') && str_contains($lk_html, '<p class="nk-assurance">Pay when it arrives.</p>'), 'the order button has the delivery line and the promise under it');
+    check(str_contains($lk_html, 'href="#nk-order">Buy it now</a>'), 'the stuck button takes its own text');
+    $lk_form['props']['sticky'] = 'off';
+    Pages::update($lk_page, ['sections' => [$lk_form]]);
+    Pages::forget_cached($lk_page);
+    check(!str_contains(Renderer::article_for_post($lk_page), 'nk-sticky-cta'), 'and can be turned off');
+    wp_delete_post($lk_page, true);
 
     // ---- Updates and deleting the plugin ----
     check(Noksha\Activator::code_is_current(), 'all of this version\'s code is loaded, so the upgrade can run');

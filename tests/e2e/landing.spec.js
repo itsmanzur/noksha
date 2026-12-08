@@ -591,3 +591,71 @@ test.describe('landing page for a WooCommerce product', () => {
     await expect(page).not.toHaveURL(/nk_order=/);
   });
 });
+
+test.describe('newer section looks and the order button', () => {
+  test('a copied tabs section switches its own panels, by tap and by arrow keys', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(fixture.looksUrl);
+    const first = page.locator('.nk-tabs').nth(0);
+    const second = page.locator('.nk-tabs').nth(1);
+    await second.getByRole('tab', { name: 'Delivery' }).click();
+    await expect(second.getByRole('tabpanel')).toHaveText('Second panel text.');
+    await expect(first.getByRole('tabpanel')).toHaveText('First panel text.');
+    await page.keyboard.press('ArrowRight');
+    await expect(second.getByRole('tab', { name: 'About' })).toBeFocused();
+    await expect(second.getByRole('tabpanel')).toHaveText('First panel text.');
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
+  test('a phone in Bangla digits is sent in English ones; the delivery charge shows by the button', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(fixture.looksUrl);
+    await expect(page.locator('.nk-assurance')).toHaveText('Pay when it arrives.');
+    await expect(page.locator('.nk-sticky-cta a')).toHaveText('Buy it now');
+    const hint = page.locator('[data-ship-hint]');
+    await expect(hint).toBeHidden();
+    await page.locator('input[name="name"]').fill('E2E Bangla');
+    await page.waitForFunction(() => document.querySelectorAll('[data-geo="division"] option').length > 1);
+    const where = fixture.districts.sylhet;
+    await page.locator('[data-geo="division"]').selectOption(where.division);
+    await page.locator('[data-geo="district"]').selectOption(where.district);
+    // The same amount as in the order summary.
+    const charge = (await page.locator('[data-shipping]').innerText()).trim();
+    expect(charge).toMatch(/[1-9]/);
+    await expect(hint).toHaveText(`Delivery to your area: ${charge}`);
+    const phone = page.locator('input[name="phone"]');
+    await phone.pressSequentially('০১৯৯৯০০০১১১');
+    await expect(phone).toHaveValue('01999000111');
+    await page.locator('[name="address"]').fill('Road 1, House 2');
+    // The order is stopped on its way out: earlier tests use up this phone's order limit.
+    let sent = null;
+    await page.route(/noksha\/v1\/checkout/, async (route) => {
+      sent = route.request().postDataJSON();
+      await route.fulfill({ status: 429, json: { code: 'noksha_e2e', message: 'Stopped by the test.' } });
+    });
+    await page.locator('.nk-submit').click();
+    await expect.poll(() => sent && sent.phone).toBe('01999000111');
+    expect(errors, 'no JavaScript errors').toEqual([]);
+  });
+
+  for (const [name, width, perRow] of [['phone', 390, 1], ['tablet', 800, 2], ['laptop', 1366, 4], ['large', 1920, 4]]) {
+    test(`full and wide sections fit a ${name} screen`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(fixture.looksUrl);
+      const seen = await page.evaluate(() => document.documentElement.clientWidth);
+      const full = await page.locator('.nk-width-full').boundingBox();
+      expect(Math.abs(full.x), 'full width starts at the left edge').toBeLessThanOrEqual(1);
+      expect(Math.abs(full.width - seen), 'and is as wide as the screen').toBeLessThanOrEqual(1);
+      const wide = await page.locator('.nk-width-wide').boundingBox();
+      expect(Math.abs(wide.width - Math.min(1440, seen))).toBeLessThanOrEqual(1);
+      expect(Math.abs(wide.x - (seen - wide.width) / 2), 'wide is centred').toBeLessThanOrEqual(1);
+      const tops = await page.locator('.nk-col').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
+      expect(tops.filter((top) => top === tops[0]).length, 'columns in the first row').toBe(perRow);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), 'nothing scrolls sideways').toBeLessThanOrEqual(seen);
+      await page.screenshot({ path: testInfo.outputPath(`looks-${name}.png`), fullPage: true });
+    });
+  }
+});

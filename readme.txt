@@ -149,6 +149,10 @@ Landing pages load only Noksha's own scripts. Add that plugin's shortcode with a
 
 == Changelog ==
 
+= Unreleased =
+* Fix: a copied Tabs section (or two with the same text) now switches its own panels; before, its buttons changed the first one.
+* Fix: saving a Columns section with no box style chosen wrote a PHP warning to the error log.
+
 = 0.4.1 =
 * Order form: a phone number typed with Bangla digits (০১৭…) now works, in the form and on the server; the digits turn into English ones as you type. Under the order button the delivery charge for the chosen area shows, and a new "Line under the order button" setting adds a short promise there (Order form and payment > Layout and trust marks).
 

@@ -687,8 +687,10 @@ final class Renderer {
     private static function tabs(array $props, bool $preview): string {
         $buttons = '';
         $panels = '';
+        // Unique per drawn section, so a copied section's buttons switch its own panels.
+        $base = wp_unique_id('nk-tabs-');
         foreach ($props['items'] as $index => $item) {
-            $id = 'nk-tab-' . $index . '-' . substr(md5(wp_json_encode($props['items'])), 0, 6);
+            $id = $base . '-' . $index;
             $on = $index === 0;
             $buttons .= '<button type="button" role="tab" id="' . esc_attr($id) . '-btn" aria-controls="' . esc_attr($id) . '" aria-selected="' . ($on ? 'true' : 'false') . '"' . ($on ? '' : ' tabindex="-1"') . '>' . esc_html($item['title'] !== '' ? $item['title'] : (string) ($index + 1)) . '</button>';
             $panels .= '<div role="tabpanel" id="' . esc_attr($id) . '" aria-labelledby="' . esc_attr($id) . '-btn"' . ($on ? '' : ' hidden') . '>'

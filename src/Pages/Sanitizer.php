@@ -796,7 +796,7 @@ final class Sanitizer {
             'align' => ($props['align'] ?? '') === 'center' ? 'center' : 'top',
             // Space between the columns, and an optional card look for each one.
             'gap' => in_array($props['gap'] ?? '', self::COLUMN_GAPS, true) ? $props['gap'] : 'normal',
-            'card' => in_array($props['card'] ?? '', self::COLUMN_CARDS, true) ? $props['card'] : '',
+            'card' => in_array($props['card'] ?? '', self::COLUMN_CARDS, true) ? (string) ($props['card'] ?? '') : '',
             'columns' => $columns,
         ];
     }

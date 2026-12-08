@@ -31,7 +31,7 @@ foreach ((array) $rows as $row) {
 if (array_key_exists('settingsBefore', $state)) {
     update_option('noksha_settings', $state['settingsBefore'], false);
 }
-foreach (['pageId', 'shipPageId', 'manyPageId', 'manyEditId', 'advancePageId', 'confirmPageId'] as $key) {
+foreach (['pageId', 'shipPageId', 'manyPageId', 'manyEditId', 'advancePageId', 'confirmPageId', 'looksPageId'] as $key) {
     if (!empty($state[$key])) {
         wp_delete_post((int) $state[$key], true);
     }

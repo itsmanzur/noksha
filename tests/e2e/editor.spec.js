@@ -394,6 +394,8 @@ test.describe('editor: WooCommerce product', () => {
   });
 
   test('my sections and my templates', async ({ page }) => {
+    // Many screens in one test; a slow local server needs the room.
+    test.setTimeout(150000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     // The delivery page, so the other tests' page keeps one top banner (the editor saves as you go).
@@ -402,7 +404,7 @@ test.describe('editor: WooCommerce product', () => {
     // Keep the top banner in "My sections".
     await page.getByRole('button', { name: /Top banner/ }).first().click();
     await page.getByRole('button', { name: 'Save to my sections' }).click();
-    await page.getByLabel('Name').fill('E2E banner');
+    await page.getByLabel('Name', { exact: true }).fill('E2E banner');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Saved.')).toBeVisible();
 
@@ -429,9 +431,11 @@ test.describe('editor: WooCommerce product', () => {
     await page.getByRole('tab', { name: 'More' }).click();
     await page.getByText('Link & language', { exact: true }).click();
     await page.getByRole('button', { name: 'Save as my template' }).click();
-    await page.getByLabel('Name').fill('E2E template');
+    await page.getByLabel('Name', { exact: true }).fill('E2E template');
+    // Wait for the answer itself: an earlier "Saved." may still be on screen.
+    const kept = page.waitForResponse((response) => response.url().includes('noksha/v1/library') && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Saved.')).toBeVisible();
+    expect((await kept).ok(), 'the template is saved').toBe(true);
 
     await page.goto(`${fixture.adminUrl}#/pages`);
     await page.getByRole('button', { name: 'From a template' }).click();
@@ -683,7 +687,7 @@ test.describe('editor: WooCommerce product', () => {
     await page.goto(`${fixture.adminUrl}#/pages/${fixture.shipPageId}`);
     await page.getByRole('button', { name: /Guarantee/ }).first().click();
     await page.getByRole('button', { name: 'Make this a shared block' }).click();
-    await page.getByLabel('Name').fill('E2E shared promise');
+    await page.getByLabel('Name', { exact: true }).fill('E2E shared promise');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     // The section is now the shared block.
     await expect(page.getByText(/Shared block "E2E shared promise"/)).toBeVisible({ timeout: 20000 });
