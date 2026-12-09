@@ -83,9 +83,9 @@ export function Ads({ t, locale }) {
       return '–';
     }
     return (
-      <span className={'nk-ads-profit ' + (item.profit < 0 ? 'is-bad' : 'is-good')}>
+      <span className={'bpr-ads-profit ' + (item.profit < 0 ? 'is-bad' : 'is-good')}>
         {formatMoney(item.profit, locale)}
-        {item.verdict ? <span className={'nk-ads-rate ' + (item.verdict === 'loss' ? 'is-bad' : 'is-good')}>{t('ads.verdict.' + item.verdict)}</span> : null}
+        {item.verdict ? <span className={'bpr-ads-rate ' + (item.verdict === 'loss' ? 'is-bad' : 'is-good')}>{t('ads.verdict.' + item.verdict)}</span> : null}
       </span>
     );
   }
@@ -97,7 +97,7 @@ export function Ads({ t, locale }) {
     }
     if (editing && editing.key === key) {
       return (
-        <form className="nk-ads-spend-form" onSubmit={saveSpend}>
+        <form className="bpr-ads-spend-form" onSubmit={saveSpend}>
           <input
             type="text"
             inputMode="decimal"
@@ -114,7 +114,7 @@ export function Ads({ t, locale }) {
     return (
       <button
         type="button"
-        className="nk-ads-spend"
+        className="bpr-ads-spend"
         aria-label={t('ads.spendFor').replace('{name}', item.name || t('ads.noName'))}
         onClick={() => setEditing({ key, source, campaign: item.name, value: item.spend > 0 ? String(item.spend) : '' })}
       >
@@ -126,26 +126,26 @@ export function Ads({ t, locale }) {
   function row(item, key, label, level, children, source) {
     const expandable = children && children.length > 0;
     return (
-      <tr key={key} className={'nk-ads-level-' + level}>
+      <tr key={key} className={'bpr-ads-level-' + level}>
         <th scope="row">
           {expandable ? (
-            <button type="button" className="nk-ads-toggle" aria-expanded={Boolean(open[key])} onClick={() => toggle(key)}>
+            <button type="button" className="bpr-ads-toggle" aria-expanded={Boolean(open[key])} onClick={() => toggle(key)}>
               <span aria-hidden="true">{open[key] ? '▾' : '▸'}</span> {label}
             </button>
           ) : (
-            <span className="nk-ads-name">{label}</span>
+            <span className="bpr-ads-name">{label}</span>
           )}
         </th>
         <td>{formatNumber(item.orders, locale)}</td>
-        <td>{formatNumber(item.dropped, locale)} <span className="nk-muted">({pct(item.dropRate)})</span></td>
+        <td>{formatNumber(item.dropped, locale)} <span className="bpr-muted">({pct(item.dropRate)})</span></td>
         <td>{formatNumber(item.open, locale)}</td>
         <td>{formatNumber(item.delivered, locale)}</td>
         <td>{formatNumber(item.returned, locale)}</td>
-        <td><span className={'nk-ads-rate ' + rateClass(item.deliveryRate)}>{pct(item.deliveryRate)}</span></td>
+        <td><span className={'bpr-ads-rate ' + rateClass(item.deliveryRate)}>{pct(item.deliveryRate)}</span></td>
         <td>{formatMoney(item.deliveredValue, locale)}</td>
         <td>{level === 3 ? '' : spendCell(item, key, level, source)}</td>
         <td>{level === 3 ? '' : moneyOrDash(item.costPerDelivered)}</td>
-        <td>{level === 3 ? '' : <span className={'nk-ads-rate ' + (item.returnOnAds == null ? '' : item.returnOnAds >= 3 ? 'is-good' : item.returnOnAds < 1.5 ? 'is-bad' : 'is-mid')}>{times(item.returnOnAds)}</span>}</td>
+        <td>{level === 3 ? '' : <span className={'bpr-ads-rate ' + (item.returnOnAds == null ? '' : item.returnOnAds >= 3 ? 'is-good' : item.returnOnAds < 1.5 ? 'is-bad' : 'is-mid')}>{times(item.returnOnAds)}</span>}</td>
         <td>{level === 3 ? '' : profitCell(item)}</td>
       </tr>
     );
@@ -169,20 +169,20 @@ export function Ads({ t, locale }) {
   const totals = data?.totals;
   const tagHelp = (
     <Card title={t('ads.tagTitle')}>
-      <p className="nk-muted">{t('ads.tagHelp')}</p>
+      <p className="bpr-muted">{t('ads.tagHelp')}</p>
       <CopyField label={t('ads.tagFacebook')} value={TAGS.facebook} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} />
       <CopyField label={t('ads.tagTiktok')} value={TAGS.tiktok} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} />
     </Card>
   );
 
   return (
-    <div className="nk-screen nk-ads-screen">
-      <header className="nk-screen-header">
+    <div className="bpr-screen bpr-ads-screen">
+      <header className="bpr-screen-header">
         <div>
           <h1>{t('ads.title')}</h1>
-          <p className="nk-muted">{t('ads.help')}</p>
+          <p className="bpr-muted">{t('ads.help')}</p>
         </div>
-        <div className="nk-screen-actions">
+        <div className="bpr-screen-actions">
           <DateRangePicker
             presets={RANGES.map((range) => ({ id: range.id, label: t(range.labelKey) }))}
             value={{ preset }}
@@ -203,29 +203,29 @@ export function Ads({ t, locale }) {
 
       {totals ? (
         <>
-          <div className="nk-kpi-row">
+          <div className="bpr-kpi-row">
             <StatCard label={t('ads.orders')} value={formatNumber(totals.orders, locale)} />
             <StatCard label={t('ads.dropped')} value={`${formatNumber(totals.dropped, locale)} (${pct(totals.dropRate)})`} />
             <StatCard label={t('ads.deliveryRate')} value={pct(totals.deliveryRate)} />
             <StatCard label={t('ads.deliveredValue')} value={formatMoney(totals.deliveredValue, locale)} />
           </div>
-          <div className="nk-kpi-row">
+          <div className="bpr-kpi-row">
             <StatCard label={t('ads.spend')} value={formatMoney(totals.spend, locale)} />
             <StatCard label={t('ads.costPerDelivered')} value={moneyOrDash(totals.costPerDelivered)} />
             <StatCard label={t('ads.returnOnAds')} value={times(totals.returnOnAds)} />
             <StatCard label={t('ads.profit')} value={formatMoney(totals.profit, locale)} />
           </div>
           {totals.missingCost > 0 ? (
-            <p className="nk-note-warn" role="status">{t('ads.missingCost').replace('{n}', formatNumber(totals.missingCost, locale))}</p>
+            <p className="bpr-note-warn" role="status">{t('ads.missingCost').replace('{n}', formatNumber(totals.missingCost, locale))}</p>
           ) : null}
 
           {totals.orders === 0 ? (
             <EmptyState title={t('ads.empty')} />
           ) : (
             <Card title={t('ads.bySource')}>
-              {data.tagged === 0 ? <p className="nk-recovery">{t('ads.untagged')}</p> : null}
-              <div className="nk-ads-scroll">
-                <table className="nk-ads-table">
+              {data.tagged === 0 ? <p className="bpr-recovery">{t('ads.untagged')}</p> : null}
+              <div className="bpr-ads-scroll">
+                <table className="bpr-ads-table">
                   <thead>
                     <tr>
                       <th scope="col">{t('ads.col.name')}</th>
@@ -245,11 +245,11 @@ export function Ads({ t, locale }) {
                   <tbody>{rows}</tbody>
                 </table>
               </div>
-              <p className="nk-help">{t('ads.tableHelp')}</p>
-              <p className="nk-help">{t('ads.spendHelp')}</p>
-              <p className="nk-help">{t('ads.profitHelp')}</p>
+              <p className="bpr-help">{t('ads.tableHelp')}</p>
+              <p className="bpr-help">{t('ads.spendHelp')}</p>
+              <p className="bpr-help">{t('ads.profitHelp')}</p>
               {totals.returnedShipping > 0 ? (
-                <p className="nk-help">{t('ads.returnedShipping').replace('{amount}', formatMoney(totals.returnedShipping, locale))}</p>
+                <p className="bpr-help">{t('ads.returnedShipping').replace('{amount}', formatMoney(totals.returnedShipping, locale))}</p>
               ) : null}
             </Card>
           )}

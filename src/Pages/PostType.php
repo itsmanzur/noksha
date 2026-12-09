@@ -2,13 +2,13 @@
 /**
  * Landing pages are a public post type with our own editor.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
 final class PostType {
-    public const TYPE = 'noksha_page';
+    public const TYPE = 'bepari_page';
 
     public function register(): void {
         add_action('init', [$this, 'register_type']);
@@ -23,8 +23,8 @@ final class PostType {
     public function register_type(): void {
         register_post_type(self::TYPE, [
             'labels' => [
-                'name' => 'Noksha Pages',
-                'singular_name' => 'Noksha Page',
+                'name' => 'Bepari Pages',
+                'singular_name' => 'Bepari Page',
             ],
             'public' => true,
             'show_ui' => false,

@@ -8,34 +8,34 @@ if (!defined('ABSPATH')) {
     exit(1);
 }
 
-use Noksha\Brand\Tokens;
-use Noksha\Catalog\WcSuggest;
-use Noksha\Front\CachePurge;
-use Noksha\Support\PublicNonce;
-use Noksha\Options;
-use Noksha\Orders\Checkout;
-use Noksha\Orders\Pricing;
-use Noksha\Region\WcStates;
-use Noksha\Shipping\WcRates;
-use Noksha\Orders\Repository as Orders;
-use Noksha\Pages\Renderer;
-use Noksha\Pages\Repository as Pages;
+use Bepari\Brand\Tokens;
+use Bepari\Catalog\WcSuggest;
+use Bepari\Front\CachePurge;
+use Bepari\Support\PublicNonce;
+use Bepari\Options;
+use Bepari\Orders\Checkout;
+use Bepari\Orders\Pricing;
+use Bepari\Region\WcStates;
+use Bepari\Shipping\WcRates;
+use Bepari\Orders\Repository as Orders;
+use Bepari\Pages\Renderer;
+use Bepari\Pages\Repository as Pages;
 
 // The checks reuse a few phone numbers and are run again and again, so the
 // per-phone and per-IP checkout limits must not turn a rerun into a failure.
-add_filter('noksha_rate_limits', static function (array $limits): array {
+add_filter('bepari_rate_limits', static function (array $limits): array {
     $limits['checkout'] = 100000;
     $limits['phone_checkout'] = 100000;
     return $limits;
 });
 
-$GLOBALS['noksha_fail'] = 0;
+$GLOBALS['bepari_fail'] = 0;
 function check(bool $ok, string $message): void {
     if ($ok) {
         echo "ok  {$message}\n";
         return;
     }
-    $GLOBALS['noksha_fail']++;
+    $GLOBALS['bepari_fail']++;
     echo "FAIL {$message}\n";
 }
 
@@ -60,7 +60,7 @@ $bad = $checkout->place([
     'qty' => 1,
     'session_id' => 'smokesession1',
 ]);
-check(is_wp_error($bad) && $bad->get_error_code() === 'noksha_invalid_phone', 'reject patterned phone');
+check(is_wp_error($bad) && $bad->get_error_code() === 'bepari_invalid_phone', 'reject patterned phone');
 
 $order = $checkout->place([
     'nonce' => PublicNonce::create(),
@@ -76,7 +76,7 @@ $order = $checkout->place([
     'session_id' => 'smokesession1',
 ]);
 check(is_array($order) && $order['status'] === 'pending', 'cod order waits for the confirmation call');
-check(is_array($order) && is_string($order['orderNumber']) && str_starts_with($order['orderNumber'], 'NK-'), 'order number');
+check(is_array($order) && is_string($order['orderNumber']) && str_starts_with($order['orderNumber'], 'BP-'), 'order number');
 if (is_array($order)) {
     $row = Orders::find_by_number($order['orderNumber']);
     check($row && (float) $row['total'] === 1020.0, 'total is price x qty + shipping');
@@ -111,7 +111,7 @@ $ssl = $checkout->place([
     'qty' => 1,
     'session_id' => 'smokesession2',
 ]);
-check(is_wp_error($ssl) && $ssl->get_error_code() === 'noksha_invalid_payment', 'ssl without credentials is not offered ' . (is_wp_error($ssl) ? $ssl->get_error_code() : 'not-error'));
+check(is_wp_error($ssl) && $ssl->get_error_code() === 'bepari_invalid_payment', 'ssl without credentials is not offered ' . (is_wp_error($ssl) ? $ssl->get_error_code() : 'not-error'));
 
 $wallet = $checkout->place([
     'nonce' => PublicNonce::create(),
@@ -136,7 +136,7 @@ if (is_array($wallet)) {
 }
 
 // A visitor who types a phone and leaves is kept as a lead.
-$lead_req = new WP_REST_Request('POST', '/noksha/v1/leads/capture');
+$lead_req = new WP_REST_Request('POST', '/bepari/v1/leads/capture');
 $lead_req->set_header('content-type', 'application/json');
 $lead_req->set_body(wp_json_encode(['nonce' => PublicNonce::create(), 'page_id' => $id, 'phone' => '01712340099', 'session_id' => 'smokelead1', 'name' => 'Lead']));
 $lead_res = rest_do_request($lead_req);
@@ -149,17 +149,17 @@ $tokens = Tokens::save([
     'radius' => '16px',
 ]);
 check($tokens['color']['brand'] === '#112233' && $tokens['color']['canvas'] === '#F6F4EF', 'token override keeps the ink canvas');
-check(str_contains(Tokens::css($tokens), '--noksha-color-brand:#112233'), 'css variables');
+check(str_contains(Tokens::css($tokens), '--bepari-color-brand:#112233'), 'css variables');
 
-$report = Noksha\Analytics\Tracker::report(7);
+$report = Bepari\Analytics\Tracker::report(7);
 check($report['funnel']['orders'] >= 1, 'analytics counts orders');
 
-$html = Noksha\Pages\Renderer::article_for_post($id);
+$html = Bepari\Pages\Renderer::article_for_post($id);
 check(str_contains($html, 'Smoke mustard') || str_contains($html, 'Pure mustard oil'), 'renderer prints the page');
 check(str_contains($html, 'data-geo="division"'), 'checkout renders address fields');
 
 // ---- WooCommerce products on a landing page ----
-if (Noksha\Catalog\WcProduct::active()) {
+if (Bepari\Catalog\WcProduct::active()) {
     $simple = new WC_Product_Simple();
     $simple->set_name('Smoke WC simple');
     $simple->set_regular_price('900');
@@ -178,7 +178,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     $live = Pages::payload($wc_page)['offer'];
     check($live['source'] === 'woocommerce' && (float) $live['price'] === 750.0, 'wc offer reads the live sale price');
     check((float) $live['compareAt'] === 900.0 && $live['productName'] === 'Smoke WC simple', 'wc offer reads compare price and name');
-    $stored = get_post_meta($wc_page, '_noksha_offer', true);
+    $stored = get_post_meta($wc_page, '_bepari_offer', true);
     check(is_array($stored) && (int) $stored['productId'] === $simple_id && !isset($stored['wc']), 'only the id is stored on the page');
 
     $base = [
@@ -194,7 +194,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         'session_id' => 'smokesession2',
     ];
     $too_many = $checkout->place($base + ['qty' => 5]);
-    check(is_wp_error($too_many) && $too_many->get_error_code() === 'noksha_stock_limit', 'qty above stock is refused');
+    check(is_wp_error($too_many) && $too_many->get_error_code() === 'bepari_stock_limit', 'qty above stock is refused');
 
     $placed = $checkout->place($base + ['qty' => 2]);
     check(is_array($placed), 'wc order placed');
@@ -207,21 +207,21 @@ if (Noksha\Catalog\WcProduct::active()) {
         check($wo instanceof WC_Order, 'a real WooCommerce order is created');
         if ($wo instanceof WC_Order) {
             check($wo->get_status() === 'on-hold', 'an unconfirmed COD order waits "on-hold" in WooCommerce');
-            // Noksha → WooCommerce: confirming after the call moves the WC order on.
+            // Bepari → WooCommerce: confirming after the call moves the WC order on.
             Orders::update((int) $row['id'], ['status' => 'confirmed']);
             $wo = wc_get_order($wc_id);
             check($wo->get_status() === 'processing', 'confirmed COD order is "processing" in WooCommerce');
-            check((float) $wo->get_total() === (float) $row['total'], 'WC order total matches the Noksha total');
-            check((int) $wo->get_meta('_noksha_order_id') === (int) $row['id'], 'WC order carries the Noksha order id');
+            check((float) $wo->get_total() === (float) $row['total'], 'WC order total matches the Bepari total');
+            check((int) $wo->get_meta('_bepari_order_id') === (int) $row['id'], 'WC order carries the Bepari order id');
             $item = array_values($wo->get_items())[0] ?? null;
             check($item && $item->get_product_id() === $simple_id && $item->get_quantity() === 2, 'WC order has the product line');
             check($wo->get_billing_phone() === '01812345678' && $wo->get_billing_country() === 'BD', 'WC order carries the customer');
             check((int) wc_get_product($simple_id)->get_stock_quantity() === 1, 'stock is reduced by the order');
 
-            // Noksha → WooCommerce: cancelling gives the stock back.
+            // Bepari → WooCommerce: cancelling gives the stock back.
             Orders::update((int) $row['id'], ['status' => 'cancelled']);
             $wo = wc_get_order($wc_id);
-            check($wo->get_status() === 'cancelled', 'cancelling in Noksha cancels the WC order');
+            check($wo->get_status() === 'cancelled', 'cancelling in Bepari cancels the WC order');
             check((int) wc_get_product($simple_id)->get_stock_quantity() === 3, 'cancelling restores stock');
         }
 
@@ -252,7 +252,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         // ---- Several add-ons: a store product and a custom one ----
         $legacy = Pages::payload($wc_page)['offer'];
         check(count($legacy['bumps']) === 1 && $legacy['bumps'][0]['productId'] === $addon_id, 'an older page with one add-on reads as a list of one');
-        $many = Noksha\Pages\Sanitizer::offer(['source' => 'woocommerce', 'productId' => $simple_id, 'bumps' => [
+        $many = Bepari\Pages\Sanitizer::offer(['source' => 'woocommerce', 'productId' => $simple_id, 'bumps' => [
             ['enabled' => true, 'name' => 'A', 'price' => 1], ['enabled' => true, 'name' => 'B', 'price' => 2],
             ['enabled' => true, 'name' => 'C', 'price' => 3], ['enabled' => true, 'name' => 'D', 'price' => 4],
         ]]);
@@ -275,7 +275,7 @@ if (Noksha\Catalog\WcProduct::active()) {
             $bb_wc = wc_get_order((int) $bb_row['wc_order_id']);
             $unit_now = (float) Pages::document($wc_page)['offer']['price'];
             check((float) $bb_row['subtotal'] === round($unit_now + 200 + 30, 2), 'subtotal = product + both add-ons');
-            check(count(Orders::items((int) $bb_row['id'])) === 3, 'the Noksha order has three lines');
+            check(count(Orders::items((int) $bb_row['id'])) === 3, 'the Bepari order has three lines');
             check($bb_wc instanceof WC_Order && count($bb_wc->get_items()) === 2 && count($bb_wc->get_fees()) === 1, 'WooCommerce: the store add-on is a product line, the custom one a fee');
             check($bb_wc instanceof WC_Order && (float) $bb_wc->get_total() === (float) $bb_row['total'], 'the WooCommerce total matches');
             // Ad-platform ids: the product for the order, each line its own.
@@ -292,7 +292,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         $old_flag = $checkout->place(['phone' => '01712340010'] + $base + ['qty' => 1, 'bump' => 1]);
         check(is_array($old_flag) && count(Orders::items((int) Orders::find_by_number($old_flag['orderNumber'])['id'])) === 2, 'the older single "bump" flag still adds the first add-on');
         $stale_bumps = $checkout->place(['phone' => '01712340011'] + $base + ['qty' => 1, 'bumps' => [0, 1], 'expected_bumps_total' => 999]);
-        check(is_wp_error($stale_bumps) && $stale_bumps->get_error_code() === 'noksha_price_changed' && count((array) ($stale_bumps->get_error_data()['bump_prices'] ?? [])) === 2, 'old add-on prices on the page are caught, with each current price');
+        check(is_wp_error($stale_bumps) && $stale_bumps->get_error_code() === 'bepari_price_changed' && count((array) ($stale_bumps->get_error_data()['bump_prices'] ?? [])) === 2, 'old add-on prices on the page are caught, with each current price');
 
         $addon->set_stock_quantity(0);
         $addon->set_stock_status('outofstock');
@@ -301,7 +301,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         check(Pages::document($wc_page)['offer']['bump']['enabled'] === false, 'a sold-out wc bump is hidden');
         wp_delete_post($addon_id, true);
 
-        // WooCommerce → Noksha.
+        // WooCommerce → Bepari.
         $second = $checkout->place(['phone' => '01612345678'] + $base + ['qty' => 1]);
         if (is_array($second)) {
             $row2 = Orders::find_by_number($second['orderNumber']);
@@ -309,7 +309,7 @@ if (Noksha\Catalog\WcProduct::active()) {
             $wo2 = wc_get_order((int) $row2['wc_order_id']);
             $wo2->update_status('completed');
             $row2 = Orders::find((int) $row2['id']);
-            check($row2['status'] === 'delivered', 'completing the WC order marks Noksha delivered');
+            check($row2['status'] === 'delivered', 'completing the WC order marks Bepari delivered');
         } else {
             check(false, 'second wc order placed');
         }
@@ -319,7 +319,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     $simple->set_stock_status('outofstock');
     $simple->save();
     $sold = $checkout->place(['phone' => '01912345678'] + $base + ['qty' => 1]);
-    check(is_wp_error($sold) && $sold->get_error_code() === 'noksha_out_of_stock', 'out of stock product is refused');
+    check(is_wp_error($sold) && $sold->get_error_code() === 'bepari_out_of_stock', 'out of stock product is refused');
 
     $variable = new WC_Product_Variable();
     $variable->set_name('Smoke WC variable');
@@ -342,15 +342,15 @@ if (Noksha\Catalog\WcProduct::active()) {
     }
     WC_Product_Variable::sync($variable_id);
 
-    $resolved = Noksha\Catalog\WcProduct::apply(['source' => 'woocommerce', 'productId' => $variable_id], $variation_ids['L']);
-    $agg = Noksha\Pages\Schema::product(['offer' => $resolved], '', '');
+    $resolved = Bepari\Catalog\WcProduct::apply(['source' => 'woocommerce', 'productId' => $variable_id], $variation_ids['L']);
+    $agg = Bepari\Pages\Schema::product(['offer' => $resolved], '', '');
     check(is_array($agg) && $agg['offers']['@type'] === 'AggregateOffer' && $agg['offers']['lowPrice'] === '500.00' && $agg['offers']['highPrice'] === '650.00', 'a product with options gives a price range');
     check((float) $resolved['price'] === 650.0 && count($resolved['wc']['variations']) === 2, 'variable product resolves the chosen variation');
-    $fallback = Noksha\Catalog\WcProduct::apply(['source' => 'woocommerce', 'productId' => $variable_id], 999999);
+    $fallback = Bepari\Catalog\WcProduct::apply(['source' => 'woocommerce', 'productId' => $variable_id], 999999);
     check((int) $fallback['variationId'] !== 999999 && $fallback['wc']['available'], 'unknown variation falls back to a real one');
-    $gone = Noksha\Catalog\WcProduct::apply(['source' => 'woocommerce', 'productId' => 99999999]);
+    $gone = Bepari\Catalog\WcProduct::apply(['source' => 'woocommerce', 'productId' => 99999999]);
     check($gone['wc']['available'] === false, 'deleted product is not orderable');
-    $custom = Noksha\Catalog\WcProduct::apply(['source' => 'custom', 'price' => 10]);
+    $custom = Bepari\Catalog\WcProduct::apply(['source' => 'custom', 'price' => 10]);
     check(!isset($custom['wc']) && $custom['price'] === 10, 'custom offer passes through untouched');
 
     // ---- A stale page, page cache, sale countdown and an unavailable product ----
@@ -362,12 +362,12 @@ if (Noksha\Catalog\WcProduct::active()) {
 
     $stale = $checkout->place(['phone' => '01712340001'] + $base + ['qty' => 1, 'expected_price' => 999]);
     $stale_data = is_wp_error($stale) ? (array) $stale->get_error_data() : [];
-    check(is_wp_error($stale) && $stale->get_error_code() === 'noksha_price_changed' && (float) ($stale_data['price'] ?? 0) === 750.0, 'a stale page price is refused with the live price');
+    check(is_wp_error($stale) && $stale->get_error_code() === 'bepari_price_changed' && (float) ($stale_data['price'] ?? 0) === 750.0, 'a stale page price is refused with the live price');
     $fresh = $checkout->place(['phone' => '01712340002'] + $base + ['qty' => 1, 'expected_price' => 750]);
     check(is_array($fresh), 'the price the buyer saw is accepted');
 
     $purged = [];
-    add_action('noksha_page_cache_purged', static function ($page_id) use (&$purged) {
+    add_action('bepari_page_cache_purged', static function ($page_id) use (&$purged) {
         $purged[] = (int) $page_id;
     });
     check(in_array($wc_page, CachePurge::pages_using($simple_id), true), 'the page is found from its product');
@@ -410,15 +410,15 @@ if (Noksha\Catalog\WcProduct::active()) {
     $rated = Pages::document($wc_page)['offer']['wc']['rating'];
     check($rated['count'] === 3 || $rated['count'] === 2, 'the review count comes from the product (' . $rated['count'] . ')');
     $rated_html = Renderer::article_for_post($wc_page);
-    check(str_contains($rated_html, 'nk-rating'), 'the page shows the rating line');
+    check(str_contains($rated_html, 'bpr-rating'), 'the page shows the rating line');
     $verified_payload = Pages::payload($wc_page);
     foreach ($verified_payload['sections'] as $i => $section) {
         if ($section['type'] === 'reviews') {
             $verified_payload['sections'][$i]['props']['items'] = [['name' => 'Nasrin', 'text' => 'Fits well.', 'rating' => 5, 'verified' => true]];
         }
     }
-    check(str_contains(Renderer::article($verified_payload, false), 'nk-verified'), 'a verified review shows the verified buyer mark');
-    $kept = Noksha\Pages\Sanitizer::document(['sections' => $verified_payload['sections']], Pages::document($wc_page))['sections'];
+    check(str_contains(Renderer::article($verified_payload, false), 'bpr-verified'), 'a verified review shows the verified buyer mark');
+    $kept = Bepari\Pages\Sanitizer::document(['sections' => $verified_payload['sections']], Pages::document($wc_page))['sections'];
     $kept_review = null;
     foreach ($kept as $section) {
         if ($section['type'] === 'reviews') {
@@ -428,11 +428,11 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(is_array($kept_review) && $kept_review['verified'] === true, 'the verified mark survives saving');
 
     // ---- One content id for every ad event ----
-    check(Noksha\Analytics\ContentId::for_ids(10, 5, 7) === '7' && Noksha\Analytics\ContentId::for_ids(10, 5) === '5' && Noksha\Analytics\ContentId::for_ids(10) === '10', 'content id: option, else product, else page');
+    check(Bepari\Analytics\ContentId::for_ids(10, 5, 7) === '7' && Bepari\Analytics\ContentId::for_ids(10, 5) === '5' && Bepari\Analytics\ContentId::for_ids(10) === '10', 'content id: option, else product, else page');
     $sku_ids = static fn($value, $page, $product, $variation) => $product > 0 ? 'sku_' . ($variation ?: $product) : $value;
-    add_filter('noksha_content_id', $sku_ids, 10, 4);
-    check(Noksha\Analytics\ContentId::for_ids(10, 5, 7) === 'sku_7', 'a store can map content ids to its catalog');
-    remove_filter('noksha_content_id', $sku_ids, 10);
+    add_filter('bepari_content_id', $sku_ids, 10, 4);
+    check(Bepari\Analytics\ContentId::for_ids(10, 5, 7) === 'sku_7', 'a store can map content ids to its catalog');
+    remove_filter('bepari_content_id', $sku_ids, 10);
     Pages::forget_cached($wc_page);
     $cfg = Renderer::script_config(Pages::payload($wc_page), false);
     check($cfg['contentId'] === (string) $simple_id, 'the page tells the browser the product id for its events');
@@ -451,10 +451,10 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(is_array($ld) && (int) ($ld['aggregateRating']['reviewCount'] ?? 0) === (int) $seo_payload['offer']['wc']['rating']['count'], 'the rating uses the real review count');
     check(str_contains($seo['html'], 'product:price:amount'), 'the price is in the link-preview tags');
     $no_ld = static fn() => null;
-    add_filter('noksha_product_schema', $no_ld);
+    add_filter('bepari_product_schema', $no_ld);
     check(!str_contains(Renderer::seo_tags($seo_payload)['html'], 'ld+json'), 'a filter can leave the Product data out');
-    remove_filter('noksha_product_schema', $no_ld);
-    $variable_ld = Noksha\Pages\Schema::product(['offer' => Noksha\Catalog\WcProduct::apply(['source' => 'woocommerce', 'productId' => 0] + Pages::document($wc_page)['offer'])], '', '');
+    remove_filter('bepari_product_schema', $no_ld);
+    $variable_ld = Bepari\Pages\Schema::product(['offer' => Bepari\Catalog\WcProduct::apply(['source' => 'woocommerce', 'productId' => 0] + Pages::document($wc_page)['offer'])], '', '');
     check($variable_ld === null || $variable_ld['@type'] === 'Product', 'a missing product never breaks the page head');
 
     $simple->set_date_on_sale_to(gmdate('Y-m-d', time() + 3 * DAY_IN_SECONDS));
@@ -478,9 +478,9 @@ if (Noksha\Catalog\WcProduct::active()) {
     wp_delete_post($fest, true);
 
     // ---- Live price and stock for a cached page; the low-stock line ----
-    $live_res = rest_do_request(new WP_REST_Request('GET', '/noksha/v1/live'));
+    $live_res = rest_do_request(new WP_REST_Request('GET', '/bepari/v1/live'));
     check($live_res->get_status() === 404, 'live answers only for a published page');
-    $live_req = new WP_REST_Request('GET', '/noksha/v1/live');
+    $live_req = new WP_REST_Request('GET', '/bepari/v1/live');
     $live_req->set_param('page_id', $wc_page);
     $live_res = rest_do_request($live_req);
     $live_data = $live_res->get_data();
@@ -505,7 +505,7 @@ if (Noksha\Catalog\WcProduct::active()) {
 
     // ---- Delivery from WooCommerce shipping zones (hybrid) ----
     $find_district = static function (string $name): array {
-        foreach (Noksha\Region\Geo::data()['divisions'] as $division) {
+        foreach (Bepari\Region\Geo::data()['divisions'] as $division) {
             foreach ($division['districts'] as $district) {
                 if ($district['en'] === $name) {
                     return ['division_id' => (string) $division['id'], 'district_id' => (string) $district['id']];
@@ -515,7 +515,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         return [];
     };
     $all_codes = [];
-    foreach (Noksha\Region\Geo::data()['divisions'] as $division) {
+    foreach (Bepari\Region\Geo::data()['divisions'] as $division) {
         foreach ($division['districts'] as $district) {
             $all_codes[] = WcStates::code((string) $district['id']);
         }
@@ -576,8 +576,8 @@ if (Noksha\Catalog\WcProduct::active()) {
     Pages::update($wc_page, ['offer' => $ship_offer_save]);
     Pages::forget_cached($wc_page);
     check(Pages::document($wc_page)['offer']['shippingSource'] === 'woocommerce', 'the page keeps its delivery source');
-    $custom_try = Noksha\Pages\Sanitizer::offer(['source' => 'custom', 'shippingSource' => 'woocommerce']);
-    check($custom_try['shippingSource'] === 'noksha', 'a custom product always uses the page charges');
+    $custom_try = Bepari\Pages\Sanitizer::offer(['source' => 'custom', 'shippingSource' => 'woocommerce']);
+    check($custom_try['shippingSource'] === 'bepari', 'a custom product always uses the page charges');
 
     $sylhet_input = ['phone' => '01712340012', 'division_id' => $sylhet['division_id'], 'district_id' => $sylhet['district_id'], 'upazila_id' => ''] + $base + ['qty' => 1];
     $ship_order = $checkout->place($sylhet_input);
@@ -585,15 +585,15 @@ if (Noksha\Catalog\WcProduct::active()) {
     if (is_array($ship_order)) {
         $s_row = Orders::find_by_number($ship_order['orderNumber']);
         $s_wc = wc_get_order((int) $s_row['wc_order_id']);
-        check((float) $s_row['shipping'] === 90.0, 'the Noksha order charges the zone rate');
+        check((float) $s_row['shipping'] === 90.0, 'the Bepari order charges the zone rate');
         $lines = $s_wc instanceof WC_Order ? array_values($s_wc->get_shipping_methods()) : [];
         check(count($lines) === 1 && $lines[0]->get_method_title() === 'Smoke flat' && $lines[0]->get_method_id() === 'flat_rate', 'the WooCommerce order names the zone rate');
         check($s_wc instanceof WC_Order && $s_wc->get_shipping_state() === 'BD-60' && (float) $s_wc->get_total() === (float) $s_row['total'], 'state code and total are right on the WooCommerce order');
     }
     $stale_ship = $checkout->place(['phone' => '01712340013', 'expected_shipping' => 60] + $sylhet_input);
-    check(is_wp_error($stale_ship) && $stale_ship->get_error_code() === 'noksha_price_changed' && (float) ($stale_ship->get_error_data()['shipping'] ?? 0) === 90.0, 'a page showing another delivery charge is told the right one');
+    check(is_wp_error($stale_ship) && $stale_ship->get_error_code() === 'bepari_price_changed' && (float) ($stale_ship->get_error_data()['shipping'] ?? 0) === 90.0, 'a page showing another delivery charge is told the right one');
 
-    $ship_req = new WP_REST_Request('GET', '/noksha/v1/shipping');
+    $ship_req = new WP_REST_Request('GET', '/bepari/v1/shipping');
     $ship_req->set_param('page_id', $wc_page);
     $ship_req->set_param('district_id', $sylhet['district_id']);
     $ship_res = rest_do_request($ship_req);
@@ -603,7 +603,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     $no_methods = static fn() => [];
     add_filter('woocommerce_shipping_zone_shipping_methods', $no_methods);
     $refused = $checkout->place(['phone' => '01712340014'] + $sylhet_input);
-    check(is_wp_error($refused) && $refused->get_error_code() === 'noksha_no_delivery', 'with WooCommerce zones only, an area without delivery is refused');
+    check(is_wp_error($refused) && $refused->get_error_code() === 'bepari_no_delivery', 'with WooCommerce zones only, an area without delivery is refused');
     $ship_offer_save['shippingSource'] = 'auto';
     Pages::update($wc_page, ['offer' => $ship_offer_save]);
     Pages::forget_cached($wc_page);
@@ -611,7 +611,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(is_array($fallback) && (float) Orders::find_by_number($fallback['orderNumber'])['shipping'] === Checkout::shipping_for(Pages::document($wc_page)['offer'], $sylhet['district_id']), 'with Auto, an area without a zone uses the page charges');
     remove_filter('woocommerce_shipping_zone_shipping_methods', $no_methods);
 
-    $ship_offer_save['shippingSource'] = 'noksha';
+    $ship_offer_save['shippingSource'] = 'bepari';
     Pages::update($wc_page, ['offer' => $ship_offer_save]);
     Pages::forget_cached($wc_page);
     $zone_s->delete();
@@ -619,7 +619,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     remove_filter('woocommerce_get_zone_criteria', $hide_site_zones);
     WC_Cache_Helper::invalidate_cache_group('shipping_zones');
 
-    // ---- Coupons: WooCommerce decides, Noksha follows ----
+    // ---- Coupons: WooCommerce decides, Bepari follows ----
     $coupon = new WC_Coupon();
     $coupon->set_code('smoke10');
     $coupon->set_discount_type('percent');
@@ -641,14 +641,14 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(Pages::payload($wc_page)['checkout']['coupon'] === true, 'the coupon setting is saved on the page');
 
     $live_offer = Pages::document($wc_page)['offer'];
-    $preview = Noksha\Catalog\WcCoupon::preview($live_offer, 2, false, 'SMOKE10');
+    $preview = Bepari\Catalog\WcCoupon::preview($live_offer, 2, false, 'SMOKE10');
     check(!is_wp_error($preview) && (float) $preview['discount'] === round(0.10 * 2 * (float) $live_offer['price'], 2), 'the coupon preview is 10% of the lines');
-    check(is_wp_error(Noksha\Catalog\WcCoupon::preview($live_offer, 1, false, 'NOPE')), 'an unknown coupon is refused');
-    check(is_wp_error(Noksha\Catalog\WcCoupon::preview($live_offer, 1, false, 'smokeold')), 'an expired coupon is refused');
+    check(is_wp_error(Bepari\Catalog\WcCoupon::preview($live_offer, 1, false, 'NOPE')), 'an unknown coupon is refused');
+    check(is_wp_error(Bepari\Catalog\WcCoupon::preview($live_offer, 1, false, 'smokeold')), 'an expired coupon is refused');
 
     $before = (int) $GLOBALS['wpdb']->get_var('SELECT COUNT(*) FROM ' . Orders::table());
     $bad_coupon = $checkout->place(['phone' => '01712340003'] + $base + ['qty' => 1, 'coupon' => 'NOPE']);
-    check(is_wp_error($bad_coupon) && $bad_coupon->get_error_code() === 'noksha_coupon_invalid', 'checkout refuses an unknown coupon');
+    check(is_wp_error($bad_coupon) && $bad_coupon->get_error_code() === 'bepari_coupon_invalid', 'checkout refuses an unknown coupon');
     check((int) $GLOBALS['wpdb']->get_var('SELECT COUNT(*) FROM ' . Orders::table()) === $before, 'a refused coupon leaves no order behind');
 
     $with = $checkout->place(['phone' => '01712340004'] + $base + ['qty' => 2, 'coupon' => 'smoke10']);
@@ -657,7 +657,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         $co_row = Orders::find_by_number($with['orderNumber']);
         $co_wc = wc_get_order((int) $co_row['wc_order_id']);
         $gross = 2 * (float) $live_offer['price'];
-        check((float) $co_row['discount'] === round($gross * 0.10, 2) && $co_row['coupon'] === 'smoke10', 'the Noksha order records the discount and coupon');
+        check((float) $co_row['discount'] === round($gross * 0.10, 2) && $co_row['coupon'] === 'smoke10', 'the Bepari order records the discount and coupon');
         check((float) $co_row['total'] === round($gross - $gross * 0.10 + (float) $co_row['shipping'], 2), 'total = lines - discount + delivery');
         check((float) $co_row['collect_amount'] === (float) $co_row['total'], 'the courier collects the discounted total');
         check($co_wc instanceof WC_Order && (float) $co_wc->get_total() === (float) $co_row['total'], 'the WooCommerce total matches');
@@ -699,14 +699,14 @@ if (Noksha\Catalog\WcProduct::active()) {
         'payment_method' => 'cod', 'qty' => 2, 'session_id' => 'smoketier2', 'expected_tier_discount' => 30,
     ]);
     $stale_tier_data = is_wp_error($stale_tier) ? (array) $stale_tier->get_error_data() : [];
-    check(is_wp_error($stale_tier) && $stale_tier->get_error_code() === 'noksha_price_changed' && ($stale_tier_data['tiers'][0]['discount'] ?? 0) === 50.0, 'a page showing an old step is told the current steps');
+    check(is_wp_error($stale_tier) && $stale_tier->get_error_code() === 'bepari_price_changed' && ($stale_tier_data['tiers'][0]['discount'] ?? 0) === 50.0, 'a page showing an old step is told the current steps');
 
     // On a WooCommerce product page, with a coupon too.
     $wc_tier_offer = Pages::payload($wc_page)['offer'];
     $wc_tier_offer['tiers'] = [['qty' => 2, 'discount' => 50], ['qty' => 3, 'discount' => 100]];
     Pages::update($wc_page, ['offer' => $wc_tier_offer]);
     Pages::forget_cached($wc_page);
-    $live_req = new WP_REST_Request('GET', '/noksha/v1/live');
+    $live_req = new WP_REST_Request('GET', '/bepari/v1/live');
     $live_req->set_param('page_id', $wc_page);
     check(count(rest_do_request($live_req)->get_data()['tiers'] ?? []) === 2, 'live gives the steps');
     // Earlier checks used up some stock; this one needs three.
@@ -720,7 +720,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         $b_row = Orders::find_by_number($both['orderNumber']);
         $b_wc = wc_get_order((int) $b_row['wc_order_id']);
         $coupon_part = round(3 * $unit * 0.10, 2);
-        check((float) $b_row['discount'] === round(100 + $coupon_part, 2), 'the Noksha order records step + coupon (' . $b_row['discount'] . ')');
+        check((float) $b_row['discount'] === round(100 + $coupon_part, 2), 'the Bepari order records step + coupon (' . $b_row['discount'] . ')');
         check((float) $b_row['total'] === round(3 * $unit - 100 - $coupon_part + (float) $b_row['shipping'], 2), 'total = lines - step - coupon + delivery');
         check($b_wc instanceof WC_Order && (float) $b_wc->get_total() === (float) $b_row['total'], 'the WooCommerce total matches');
         $fees = $b_wc instanceof WC_Order ? array_values($b_wc->get_fees()) : [];
@@ -739,7 +739,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     $simple->save();
     Pages::forget_cached($wc_page);
     $sold_html = Renderer::article_for_post($wc_page);
-    check(str_contains($sold_html, 'out of stock') && !str_contains($sold_html, 'nk-sticky-cta'), 'a sold-out page says so and has no sticky buy button');
+    check(str_contains($sold_html, 'out of stock') && !str_contains($sold_html, 'bpr-sticky-cta'), 'a sold-out page says so and has no sticky buy button');
     $simple->set_status('draft');
     $simple->save();
     Pages::forget_cached($wc_page);
@@ -756,7 +756,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     if ($admin_user) {
         wp_set_current_user($admin_user->ID);
     }
-    $bulk_req = new WP_REST_Request('POST', '/noksha/v1/pages/from-products');
+    $bulk_req = new WP_REST_Request('POST', '/bepari/v1/pages/from-products');
     $bulk_req->set_header('content-type', 'application/json');
     $bulk_req->set_body(wp_json_encode(['productIds' => [$simple_id, 99999999], 'language' => 'en']));
     $bulk = rest_do_request($bulk_req)->get_data();
@@ -780,7 +780,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         Pages::forget_cached($made_id);
         $made_html = strtolower(Renderer::article_for_post($made_id));
         check(!str_contains($made_html, 'mustard') && !str_contains($made_html, 'broken seal') && !str_contains($made_html, 'ghani'), 'no sample text from the template is left on the page');
-        $search_req = new WP_REST_Request('GET', '/noksha/v1/wc-products');
+        $search_req = new WP_REST_Request('GET', '/bepari/v1/wc-products');
         $search_req->set_param('q', 'Smoke WC simple');
         $found = rest_do_request($search_req)->get_data()['products'][0] ?? [];
         check(($found['pages'] ?? 0) >= 1, 'the product search says the product already has a page');
@@ -798,16 +798,16 @@ if (Noksha\Catalog\WcProduct::active()) {
         }
     }
     $hero_section['style']['bg'] = 'warm';
-    $saved_section = Noksha\Pages\Library::save_section($hero_section, 'Smoke hero');
+    $saved_section = Bepari\Pages\Library::save_section($hero_section, 'Smoke hero');
     check(is_array($saved_section) && !isset($saved_section['data']['id']) && $saved_section['data']['style']['bg'] === 'warm', 'a section is kept with its look, without its page id');
-    $listed = array_column(Noksha\Pages\Library::all(), null, 'id');
+    $listed = array_column(Bepari\Pages\Library::all(), null, 'id');
     check(($listed[$saved_section['id']]['type'] ?? '') === 'hero' && isset($listed[$saved_section['id']]['section']['props']['title']), 'my sections list the section, ready to insert');
-    check(is_wp_error(Noksha\Pages\Library::save_section($hero_section, '  ')), 'a name is required');
+    check(is_wp_error(Bepari\Pages\Library::save_section($hero_section, '  ')), 'a name is required');
 
     Pages::update($wc_page, ['seo' => ['title' => 'Smoke SEO title', 'description' => '', 'imageUrl' => '']]);
-    $saved_page = Noksha\Pages\Library::save_page($wc_page, 'Smoke template');
+    $saved_page = Bepari\Pages\Library::save_page($wc_page, 'Smoke template');
     check(is_array($saved_page) && $saved_page['data']['offer']['source'] === 'custom' && (int) $saved_page['data']['offer']['productId'] === 0 && !isset($saved_page['data']['offer']['wc']), 'a page template leaves the store product out');
-    $from_template = Noksha\Pages\Library::create_page($saved_page['id'], 'From smoke template');
+    $from_template = Bepari\Pages\Library::create_page($saved_page['id'], 'From smoke template');
     check(is_int($from_template), 'a new page is made from my template');
     if (is_int($from_template)) {
         $made_doc = Pages::payload($from_template);
@@ -828,15 +828,15 @@ if (Noksha\Catalog\WcProduct::active()) {
         wp_delete_post($copy_id, true);
     }
 
-    check(Noksha\Pages\Library::delete($saved_section['id']) && Noksha\Pages\Library::delete($saved_page['id']), 'items can be deleted from the library');
-    check(!Noksha\Pages\Library::delete('l_nothere'), 'deleting a missing item says so');
+    check(Bepari\Pages\Library::delete($saved_section['id']) && Bepari\Pages\Library::delete($saved_page['id']), 'items can be deleted from the library');
+    check(!Bepari\Pages\Library::delete('l_nothere'), 'deleting a missing item says so');
 
     // ---- Sections for phones only / larger screens only ----
-    $styled = Noksha\Pages\Sanitizer::section(['type' => 'faq', 'props' => ['title' => 'Q', 'items' => []], 'style' => ['show' => 'mobile']]);
+    $styled = Bepari\Pages\Sanitizer::section(['type' => 'faq', 'props' => ['title' => 'Q', 'items' => []], 'style' => ['show' => 'mobile']]);
     check(($styled['style']['show'] ?? '') === 'mobile', 'a section can be set to phones only');
-    $bad_show = Noksha\Pages\Sanitizer::section(['type' => 'faq', 'props' => [], 'style' => ['show' => 'tv']]);
+    $bad_show = Bepari\Pages\Sanitizer::section(['type' => 'faq', 'props' => [], 'style' => ['show' => 'tv']]);
     check(($bad_show['style']['show'] ?? '') === 'all', 'an unknown screen choice falls back to all screens');
-    $form_show = Noksha\Pages\Sanitizer::section(['type' => 'order_form', 'props' => [], 'style' => ['show' => 'desktop']]);
+    $form_show = Bepari\Pages\Sanitizer::section(['type' => 'order_form', 'props' => [], 'style' => ['show' => 'desktop']]);
     check(($form_show['style']['show'] ?? '') === 'all', 'the order form always shows on every screen');
     $show_payload = Pages::payload($wc_page);
     foreach ($show_payload['sections'] as $i => $section) {
@@ -845,7 +845,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         }
     }
     $show_html = Renderer::article($show_payload, false);
-    check((bool) preg_match('/<section [^>]*class="[^"]*nk-only-desktop[^"]*"/', $show_html), 'the page marks the section for larger screens only');
+    check((bool) preg_match('/<section [^>]*class="[^"]*bpr-only-desktop[^"]*"/', $show_html), 'the page marks the section for larger screens only');
 
     // ---- Live words in text: {price}, {product} ... ----
     Pages::forget_cached($wc_page);
@@ -857,16 +857,16 @@ if (Noksha\Catalog\WcProduct::active()) {
     }
     $tok_price = Renderer::token_values($tok_payload, 'en')['price'];
     $tok_html = Renderer::article($tok_payload, false);
-    check(str_contains($tok_html, '<span data-nk-token="price">' . esc_html($tok_price) . '</span>'), 'a {price} in a title shows the live price');
-    check(str_contains($tok_html, '<span data-nk-token="product">Smoke WC simple</span>'), '{product} shows the product name');
+    check(str_contains($tok_html, '<span data-bpr-token="price">' . esc_html($tok_price) . '</span>'), 'a {price} in a title shows the live price');
+    check(str_contains($tok_html, '<span data-bpr-token="product">Smoke WC simple</span>'), '{product} shows the product name');
     check(str_contains($tok_html, '&lt;b&gt;now&lt;/b&gt;') && str_contains($tok_html, '{unknown}'), 'the rest of the text is still escaped, and unknown words stay as written');
     $tok_preview = Renderer::article($tok_payload, true);
-    check((bool) preg_match('/<h1(?![^>]*data-nk-prop)[^>]*>Only <span data-nk-token/', $tok_preview), 'in the editor, text with live words is not edited inline (it would lose them)');
+    check((bool) preg_match('/<h1(?![^>]*data-bpr-prop)[^>]*>Only <span data-bpr-token/', $tok_preview), 'in the editor, text with live words is not edited inline (it would lose them)');
     $tok_payload['seo'] = ['title' => '{product} at {price}', 'description' => '', 'imageUrl' => ''];
     check(Renderer::seo_tags($tok_payload)['title'] === 'Smoke WC simple at ' . $tok_price, 'live words work in the SEO title too');
 
     // ---- Order form: names, order and added fields ----
-    $clean_custom = Noksha\Pages\Sanitizer::custom_fields([
+    $clean_custom = Bepari\Pages\Sanitizer::custom_fields([
         ['id' => 'c_size01', 'label' => 'Size note', 'type' => 'textarea', 'required' => true],
         ['label' => '', 'type' => 'text'],
         ['id' => 'c_when01', 'label' => 'Delivery time', 'type' => 'select', 'options' => ['Morning', 'Evening', '', 'Morning']],
@@ -875,7 +875,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     ]);
     check(count($clean_custom) === 5 && $clean_custom[0]['id'] === 'c_size01', 'added fields: at most five, empty names dropped');
     check($clean_custom[1]['options'] === ['Morning', 'Evening'] && $clean_custom[2]['type'] === 'text' && str_starts_with($clean_custom[2]['id'], 'c_'), 'choices are cleaned; a list without choices becomes text; a bad id gets a new one');
-    check(Noksha\Pages\Sanitizer::field_order(['phone', 'area', 'nope', 'phone'], []) === ['phone', 'area', 'name', 'email', 'address', 'note'], 'field order: unknown keys dropped, missing ones added at the end');
+    check(Bepari\Pages\Sanitizer::field_order(['phone', 'area', 'nope', 'phone'], []) === ['phone', 'area', 'name', 'email', 'address', 'note'], 'field order: unknown keys dropped, missing ones added at the end');
 
     $form_payload = Pages::payload($wc_page);
     $form_checkout = $form_payload['checkout'];
@@ -896,7 +896,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(str_contains($form_html, 'name="custom[c_size01]"') && str_contains($form_html, '<option value="Evening">Evening</option>'), 'added fields are on the form');
 
     $missing = $checkout->place(['phone' => '01712340016'] + $base + ['qty' => 1]);
-    check(is_wp_error($missing) && $missing->get_error_code() === 'noksha_required_field' && ($missing->get_error_data()['field'] ?? '') === 'custom[c_size01]', 'a required added field must be filled, and the form is told which one');
+    check(is_wp_error($missing) && $missing->get_error_code() === 'bepari_required_field' && ($missing->get_error_data()['field'] ?? '') === 'custom[c_size01]', 'a required added field must be filled, and the form is told which one');
     $with_extra = $checkout->place(['phone' => '01712340017', 'custom' => ['c_size01' => 'Chest 40', 'c_when01' => 'Midnight']] + $base + ['qty' => 1]);
     check(is_array($with_extra), 'order with added fields placed ' . (is_wp_error($with_extra) ? $with_extra->get_error_code() : ''));
     if (is_array($with_extra)) {
@@ -904,7 +904,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         $ex_detail = Orders::detail($ex_row);
         check($ex_detail['extra'] === [['label' => 'Size note', 'value' => 'Chest 40']], 'the order keeps the answers with their names (a choice not on the list is dropped)');
         $ex_wc = wc_get_order((int) $ex_row['wc_order_id']);
-        check($ex_wc instanceof WC_Order && ($ex_wc->get_meta('_noksha_extra')[0]['value'] ?? '') === 'Chest 40', 'the WooCommerce order has them too');
+        check($ex_wc instanceof WC_Order && ($ex_wc->get_meta('_bepari_extra')[0]['value'] ?? '') === 'Chest 40', 'the WooCommerce order has them too');
     }
     $form_checkout['customFields'] = [];
     $form_checkout['fieldOrder'] = [];
@@ -916,38 +916,38 @@ if (Noksha\Catalog\WcProduct::active()) {
     $bundle_payload = Pages::payload($wc_page);
     $bundle_price = (float) $bundle_payload['offer']['price'];
     $bundle_payload['offer']['tiers'] = [['qty' => 2, 'discount' => 50.0], ['qty' => 3, 'discount' => 100.0]];
-    $bundle_payload['sections'][] = Noksha\Pages\Sanitizer::section(['type' => 'bundles', 'props' => ['title' => 'Pick a pack', 'popular' => 2]]);
+    $bundle_payload['sections'][] = Bepari\Pages\Sanitizer::section(['type' => 'bundles', 'props' => ['title' => 'Pick a pack', 'popular' => 2]]);
     $bundle_html = Renderer::article($bundle_payload, false);
     check(substr_count($bundle_html, 'data-bundle-qty=') === 3, 'bundle cards: one for 1 piece and one per step');
     check(str_contains($bundle_html, Renderer::money($bundle_price * 2 - 50, 'en')) && str_contains($bundle_html, Renderer::money($bundle_price * 3 - 100, 'en')), 'each card shows the total after its discount');
-    check((bool) preg_match('/class="nk-bundle is-popular" data-bundle-qty="2"/', $bundle_html), 'the chosen card is marked most popular');
+    check((bool) preg_match('/class="bpr-bundle is-popular" data-bundle-qty="2"/', $bundle_html), 'the chosen card is marked most popular');
     $bundle_payload['offer']['tiers'] = [];
-    check(!str_contains(Renderer::article($bundle_payload, false), 'nk-bundles') && str_contains(Renderer::article($bundle_payload, true), 'Bundle cards show the quantity discounts'), 'without steps: nothing on the live page, a reminder in the editor');
+    check(!str_contains(Renderer::article($bundle_payload, false), 'bpr-bundles') && str_contains(Renderer::article($bundle_payload, true), 'Bundle cards show the quantity discounts'), 'without steps: nothing on the live page, a reminder in the editor');
 
     // ---- Shared blocks: edit once, every page changes ----
     $share_hero = ['type' => 'guarantee', 'props' => ['title' => 'Shared promise v1', 'text' => 'We swap it.'], 'style' => ['bg' => 'soft']];
-    check(is_wp_error(Noksha\Pages\Library::save_shared(['type' => 'order_form', 'props' => []], 'Form')), 'the order form cannot be shared');
-    $shared = Noksha\Pages\Library::save_shared($share_hero, 'Smoke shared promise');
+    check(is_wp_error(Bepari\Pages\Library::save_shared(['type' => 'order_form', 'props' => []], 'Form')), 'the order form cannot be shared');
+    $shared = Bepari\Pages\Library::save_shared($share_hero, 'Smoke shared promise');
     check(is_array($shared) && $shared['kind'] === 'shared', 'a shared block is saved');
     $share_payload = Pages::payload($wc_page);
     $share_payload['sections'][] = ['id' => 's_shared01', 'type' => 'shared', 'hidden' => false, 'props' => ['ref' => $shared['id'], 'name' => 'Smoke shared promise'], 'style' => []];
     Pages::update($wc_page, ['sections' => $share_payload['sections']]);
     Pages::forget_cached($wc_page);
     $share_html = Renderer::article_for_post($wc_page);
-    check(str_contains($share_html, 'Shared promise v1') && str_contains($share_html, 'nk-bg-soft'), 'the page shows the shared block with its look');
-    check(!str_contains(Renderer::article(Pages::payload($wc_page), true), 'data-nk-prop="title">Shared promise'), 'in the editor it is not edited inline (that would change every page)');
-    check(in_array($wc_page, Noksha\Pages\Library::pages_using_shared($shared['id']), true), 'the pages that use it are known');
+    check(str_contains($share_html, 'Shared promise v1') && str_contains($share_html, 'bpr-bg-soft'), 'the page shows the shared block with its look');
+    check(!str_contains(Renderer::article(Pages::payload($wc_page), true), 'data-bpr-prop="title">Shared promise'), 'in the editor it is not edited inline (that would change every page)');
+    check(in_array($wc_page, Bepari\Pages\Library::pages_using_shared($shared['id']), true), 'the pages that use it are known');
     $share_purged = [];
     $share_spy = static function ($page_id) use (&$share_purged) { $share_purged[] = (int) $page_id; };
-    add_action('noksha_page_cache_purged', $share_spy);
+    add_action('bepari_page_cache_purged', $share_spy);
     $share_hero['props']['title'] = 'Shared promise v2';
-    $updated = Noksha\Pages\Library::update_shared($shared['id'], $share_hero + ['type' => 'hero']);
-    remove_action('noksha_page_cache_purged', $share_spy);
+    $updated = Bepari\Pages\Library::update_shared($shared['id'], $share_hero + ['type' => 'hero']);
+    remove_action('bepari_page_cache_purged', $share_spy);
     check(is_array($updated) && $updated['data']['type'] === 'guarantee', 'saving keeps the block\'s type');
     Pages::forget_cached($wc_page);
     check(str_contains(Renderer::article_for_post($wc_page), 'Shared promise v2'), 'editing it once changes the page');
     check(in_array($wc_page, $share_purged, true), 'and clears that page\'s cache');
-    Noksha\Pages\Library::delete($shared['id']);
+    Bepari\Pages\Library::delete($shared['id']);
     Pages::forget_cached($wc_page);
     check(!str_contains(Renderer::article_for_post($wc_page), 'Shared promise'), 'a deleted shared block leaves nothing on the live page');
     check(str_contains(Renderer::article(Pages::payload($wc_page), true), 'shared block was deleted'), 'and the editor says so');
@@ -956,7 +956,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     Pages::forget_cached($wc_page);
 
     // ---- Table and formatted text sections ----
-    $wide = Noksha\Pages\Sanitizer::section(['type' => 'table', 'props' => [
+    $wide = Bepari\Pages\Sanitizer::section(['type' => 'table', 'props' => [
         'title' => 'Size chart',
         'headers' => ['Size', 'Chest', 'Length', 'A', 'B', 'C', 'D', 'E'],
         'rows' => array_fill(0, 25, ['M', '<b>38</b>']),
@@ -964,7 +964,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(count($wide['props']['headers']) === 6, 'a table keeps at most 6 columns');
     check(count($wide['props']['rows']) === 20 && count($wide['props']['rows'][0]) === 6, 'and at most 20 rows, each as wide as the headings');
     check($wide['props']['rows'][0][1] === '38', 'cells are plain text');
-    $rich = Noksha\Pages\Sanitizer::section(['type' => 'text', 'props' => ['body' => '<p onclick="x()">Hi <strong>bold</strong> <a href="javascript:alert(1)">bad</a> <a href="https://example.com">ok</a></p><script>alert(1)</script><iframe src="https://x.test"></iframe><ul><li>one</li></ul>']]);
+    $rich = Bepari\Pages\Sanitizer::section(['type' => 'text', 'props' => ['body' => '<p onclick="x()">Hi <strong>bold</strong> <a href="javascript:alert(1)">bad</a> <a href="https://example.com">ok</a></p><script>alert(1)</script><iframe src="https://x.test"></iframe><ul><li>one</li></ul>']]);
     $rb = $rich['props']['body'];
     check(str_contains($rb, '<strong>bold</strong>') && str_contains($rb, '<li>one</li>'), 'formatted text keeps bold and lists');
     check(!str_contains($rb, 'onclick') && !str_contains($rb, '<script') && !str_contains($rb, '<iframe') && !str_contains($rb, 'javascript:'), 'and drops scripts, frames, event handlers and javascript links');
@@ -976,42 +976,42 @@ if (Noksha\Catalog\WcProduct::active()) {
     Pages::update($wc_page, ['sections' => $tt_payload['sections']]);
     Pages::forget_cached($wc_page);
     $tt_html = Renderer::article_for_post($wc_page);
-    check(str_contains($tt_html, 'nk-table-scroll') && str_contains($tt_html, '<th scope="col">Size</th>') && str_contains($tt_html, 'Measured flat.'), 'the page shows the table, scrollable on phones');
+    check(str_contains($tt_html, 'bpr-table-scroll') && str_contains($tt_html, '<th scope="col">Size</th>') && str_contains($tt_html, 'Measured flat.'), 'the page shows the table, scrollable on phones');
     preg_match('~<table.*?</table>~s', $tt_html, $tt_table);
     check(isset($tt_table[0]) && !str_contains($tt_table[0], '{price}'), 'live words work in table cells');
-    check(str_contains($tt_html, '<em>this</em>') && str_contains($tt_html, 'nk-rich'), 'the page shows the formatted text');
+    check(str_contains($tt_html, '<em>this</em>') && str_contains($tt_html, 'bpr-rich'), 'the page shows the formatted text');
     Pages::update($wc_page, ['sections' => $tt_before]);
     Pages::forget_cached($wc_page);
 
     // ---- Version history ----
     $vh_page = Pages::create('single', 'en', 'Smoke versions');
     Pages::update($vh_page, ['title' => 'Smoke versions']);
-    check(Noksha\Pages\Versions::all($vh_page) === [], 'a new page has no versions (its first save is the template)');
+    check(Bepari\Pages\Versions::all($vh_page) === [], 'a new page has no versions (its first save is the template)');
     $vh_doc = Pages::document($vh_page);
     $vh_count = count($vh_doc['sections']);
     Pages::update($vh_page, ['sections' => array_slice($vh_doc['sections'], 0, 2)]);
     Pages::update($vh_page, ['sections' => array_slice($vh_doc['sections'], 0, 1)]);
-    $vh_rows = Noksha\Pages\Versions::all($vh_page);
+    $vh_rows = Bepari\Pages\Versions::all($vh_page);
     check(count($vh_rows) === 1 && $vh_rows[0]['sections'] === $vh_count && $vh_rows[0]['reason'] === 'auto', 'saves while editing are grouped into one version: the state before editing');
-    add_filter('noksha_version_gap', '__return_zero');
+    add_filter('bepari_version_gap', '__return_zero');
     Pages::update($vh_page, ['sections' => array_slice($vh_doc['sections'], 0, 3)]);
-    check(count(Noksha\Pages\Versions::all($vh_page)) === 2, 'a later editing session adds another');
+    check(count(Bepari\Pages\Versions::all($vh_page)) === 2, 'a later editing session adds another');
     Pages::update($vh_page, ['sections' => array_slice($vh_doc['sections'], 0, 3)]);
-    check(count(Noksha\Pages\Versions::all($vh_page)) === 2, 'a save that changes nothing adds none');
+    check(count(Bepari\Pages\Versions::all($vh_page)) === 2, 'a save that changes nothing adds none');
     Pages::update($vh_page, ['status' => 'publish', 'sections' => array_slice($vh_doc['sections'], 0, 2)]);
-    check(Noksha\Pages\Versions::all($vh_page)[0]['reason'] === 'publish', 'going live keeps the state before it');
-    $vh_restored = Noksha\Pages\Versions::restore($vh_page, $vh_rows[0]['id']);
+    check(Bepari\Pages\Versions::all($vh_page)[0]['reason'] === 'publish', 'going live keeps the state before it');
+    $vh_restored = Bepari\Pages\Versions::restore($vh_page, $vh_rows[0]['id']);
     check(is_array($vh_restored) && count($vh_restored['sections']) === $vh_count, 'restore puts the page back');
-    $vh_after = Noksha\Pages\Versions::all($vh_page);
+    $vh_after = Bepari\Pages\Versions::all($vh_page);
     check($vh_after[0]['reason'] === 'restore' && $vh_after[0]['sections'] === 2, 'and keeps the state it replaced, so a restore can be undone');
-    check(is_wp_error(Noksha\Pages\Versions::restore($wc_page, $vh_rows[0]['id'])), 'a version restores only its own page');
+    check(is_wp_error(Bepari\Pages\Versions::restore($wc_page, $vh_rows[0]['id'])), 'a version restores only its own page');
     for ($i = 0; $i < 25; $i++) {
         Pages::update($vh_page, ['sections' => array_slice($vh_doc['sections'], 0, 1 + $i % 2)]);
     }
-    $vh_n = count(Noksha\Pages\Versions::all($vh_page));
-    check($vh_n === Noksha\Pages\Versions::KEEP, 'the newest 20 are kept (' . $vh_n . ')');
-    remove_filter('noksha_version_gap', '__return_zero');
-    $vh_ids = wp_list_pluck(get_posts(['post_type' => 'noksha_version', 'post_status' => 'private', 'post_parent' => $vh_page, 'numberposts' => -1]), 'ID');
+    $vh_n = count(Bepari\Pages\Versions::all($vh_page));
+    check($vh_n === Bepari\Pages\Versions::KEEP, 'the newest 20 are kept (' . $vh_n . ')');
+    remove_filter('bepari_version_gap', '__return_zero');
+    $vh_ids = wp_list_pluck(get_posts(['post_type' => 'bepari_version', 'post_status' => 'private', 'post_parent' => $vh_page, 'numberposts' => -1]), 'ID');
     wp_delete_post($vh_page, true);
     check($vh_ids !== [] && array_filter(array_map('get_post', $vh_ids)) === [], 'deleting the page deletes its versions');
 
@@ -1019,45 +1019,45 @@ if (Noksha\Catalog\WcProduct::active()) {
     $bl_en = Pages::create('single', 'en', 'Smoke bilingual');
     Pages::update($bl_en, ['status' => 'publish']);
     $bl_other_en = Pages::create('single', 'en', 'Smoke other en');
-    check(is_wp_error(Noksha\Pages\Translation::link($bl_en, $bl_other_en)), 'two pages in the same language cannot be linked');
-    $bl_bn = Noksha\Pages\Translation::create_copy($bl_en);
+    check(is_wp_error(Bepari\Pages\Translation::link($bl_en, $bl_other_en)), 'two pages in the same language cannot be linked');
+    $bl_bn = Bepari\Pages\Translation::create_copy($bl_en);
     check(is_int($bl_bn) && Pages::document($bl_bn)['language'] === 'bn' && get_post_status($bl_bn) === 'draft', 'the other-language copy is a Bangla draft');
     $bl_pay = Pages::payload($bl_en);
     check(($bl_pay['translation']['id'] ?? 0) === $bl_bn && (Pages::payload($bl_bn)['translation']['id'] ?? 0) === $bl_en, 'both pages know each other');
-    check(!str_contains(Renderer::article_for_post($bl_en), 'nk-lang-switch'), 'no switch while the other page is a draft');
-    check(str_contains(Renderer::article($bl_pay, true), 'nk-lang-switch'), 'the editor preview shows it already');
+    check(!str_contains(Renderer::article_for_post($bl_en), 'bpr-lang-switch'), 'no switch while the other page is a draft');
+    check(str_contains(Renderer::article($bl_pay, true), 'bpr-lang-switch'), 'the editor preview shows it already');
     $bl_purged = [];
     $bl_spy = static function ($page_id) use (&$bl_purged) { $bl_purged[] = (int) $page_id; };
-    add_action('noksha_page_cache_purged', $bl_spy);
+    add_action('bepari_page_cache_purged', $bl_spy);
     Pages::update($bl_bn, ['status' => 'publish']);
-    remove_action('noksha_page_cache_purged', $bl_spy);
+    remove_action('bepari_page_cache_purged', $bl_spy);
     check(in_array($bl_en, $bl_purged, true), 'the Bangla page going live clears the English page\'s cache');
     $bl_html = Renderer::article_for_post($bl_en);
-    check(str_contains($bl_html, 'nk-lang-switch') && str_contains($bl_html, 'hreflang="bn"') && str_contains($bl_html, (string) get_permalink($bl_bn)), 'once both are live, the page links to the Bangla one');
+    check(str_contains($bl_html, 'bpr-lang-switch') && str_contains($bl_html, 'hreflang="bn"') && str_contains($bl_html, (string) get_permalink($bl_bn)), 'once both are live, the page links to the Bangla one');
     $bl_head = Renderer::seo_tags(Pages::payload($bl_en))['html'];
     check(str_contains($bl_head, 'rel="alternate" hreflang="en"') && str_contains($bl_head, 'rel="alternate" hreflang="bn"'), 'and tells search engines about both');
     $bl_third = Pages::create('single', 'bn', 'Smoke other bn');
-    Noksha\Pages\Translation::link($bl_en, $bl_third);
-    check(Noksha\Pages\Translation::of($bl_bn) === null && (Noksha\Pages\Translation::of($bl_third)['id'] ?? 0) === $bl_en, 'linking another page unlinks the old one');
+    Bepari\Pages\Translation::link($bl_en, $bl_third);
+    check(Bepari\Pages\Translation::of($bl_bn) === null && (Bepari\Pages\Translation::of($bl_third)['id'] ?? 0) === $bl_en, 'linking another page unlinks the old one');
     wp_delete_post($bl_third, true);
-    check(Noksha\Pages\Translation::of($bl_en) === null, 'deleting a page removes the link');
+    check(Bepari\Pages\Translation::of($bl_en) === null, 'deleting a page removes the link');
     foreach ([$bl_en, $bl_bn, $bl_other_en] as $bl_id) {
         wp_delete_post($bl_id, true);
     }
 
     // ---- Export and import ----
-    $tr_shared = Noksha\Pages\Library::save_shared(['type' => 'guarantee', 'props' => ['title' => 'Exported promise', 'text' => 'x']], 'Export shared');
+    $tr_shared = Bepari\Pages\Library::save_shared(['type' => 'guarantee', 'props' => ['title' => 'Exported promise', 'text' => 'x']], 'Export shared');
     $tr_doc = Pages::document($wc_page);
     $tr_sections = $tr_doc['sections'];
     $tr_doc['sections'][] = ['id' => 's_trshar1', 'type' => 'shared', 'hidden' => false, 'props' => ['ref' => $tr_shared['id'], 'name' => 'Export shared'], 'style' => []];
     Pages::update($wc_page, ['sections' => $tr_doc['sections']]);
     Pages::forget_cached($wc_page);
-    $tr_file = Noksha\Pages\Transfer::export($wc_page);
-    check(is_array($tr_file) && $tr_file['format'] === 'noksha-page' && !isset($tr_file['offer']['wc']), 'a page exports as one file without live store data');
+    $tr_file = Bepari\Pages\Transfer::export($wc_page);
+    check(is_array($tr_file) && $tr_file['format'] === 'bepari-page' && !isset($tr_file['offer']['wc']), 'a page exports as one file without live store data');
     check(!in_array('shared', array_column($tr_file['sections'], 'type'), true) && str_contains(wp_json_encode($tr_file), 'Exported promise'), 'shared blocks are written out as normal sections');
     check(!str_contains(wp_json_encode($tr_file), (string) home_url()), 'the file does not hold the site address');
     $tr_json = json_decode(wp_json_encode($tr_file), true);
-    $tr_same = Noksha\Pages\Transfer::import($tr_json);
+    $tr_same = Bepari\Pages\Transfer::import($tr_json);
     check(is_array($tr_same) && $tr_same['productKept'] && get_post_status($tr_same['id']) === 'draft', 'importing on the same site keeps the product, as a draft');
     $tr_same_doc = Pages::document($tr_same['id']);
     check(count($tr_same_doc['sections']) === count($tr_file['sections']) && $tr_same_doc['sections'][0]['id'] !== $tr_file['sections'][0]['id'], 'every section comes in, with new ids');
@@ -1065,42 +1065,42 @@ if (Noksha\Catalog\WcProduct::active()) {
     $tr_other = $tr_json;
     $tr_other['site'] = 'another-site';
     $tr_other['offer']['productSku'] = 'no-such-sku-' . wp_generate_password(6, false);
-    $tr_other_result = Noksha\Pages\Transfer::import($tr_other, 'From another site');
+    $tr_other_result = Bepari\Pages\Transfer::import($tr_other, 'From another site');
     $tr_other_doc = Pages::document($tr_other_result['id']);
     check($tr_other_result['productDropped'] && $tr_other_doc['offer']['source'] === 'custom' && (int) $tr_other_doc['offer']['productId'] === 0, 'from another site without the SKU, the product is left out');
     check(get_the_title($tr_other_result['id']) === 'From another site', 'the import can take a new title');
-    check(is_wp_error(Noksha\Pages\Transfer::import(['format' => 'other'])) && is_wp_error(Noksha\Pages\Transfer::import(['format' => 'noksha-page', 'version' => 99, 'sections' => []])), 'other files and newer formats are refused');
+    check(is_wp_error(Bepari\Pages\Transfer::import(['format' => 'other'])) && is_wp_error(Bepari\Pages\Transfer::import(['format' => 'bepari-page', 'version' => 99, 'sections' => []])), 'other files and newer formats are refused');
     $tr_bad = $tr_json;
     $tr_bad['sections'][] = ['type' => 'html', 'props' => ['html' => '<script>alert(1)</script><p>ok</p>']];
-    $tr_bad_result = Noksha\Pages\Transfer::import($tr_bad);
+    $tr_bad_result = Bepari\Pages\Transfer::import($tr_bad);
     check(!str_contains(wp_json_encode(Pages::document($tr_bad_result['id'])['sections']), '<script'), 'imported content is cleaned like any edit');
     foreach ([$tr_same['id'], $tr_other_result['id'], $tr_bad_result['id']] as $tr_id) {
         wp_delete_post($tr_id, true);
     }
-    Noksha\Pages\Library::delete($tr_shared['id']);
+    Bepari\Pages\Library::delete($tr_shared['id']);
     Pages::update($wc_page, ['sections' => $tr_sections]);
     Pages::forget_cached($wc_page);
 
     // ---- Two-step order form ----
     $ms_doc = Pages::document($wc_page);
     $ms_before = $ms_doc['checkout'];
-    check(Noksha\Pages\Sanitizer::checkout(['multiStep' => 1] + $ms_before)['multiStep'] === true, 'the two-step setting is kept');
-    check(str_contains(Renderer::article_for_post($wc_page), '<div class="nk-step"') === false, 'the form has one step by default');
+    check(Bepari\Pages\Sanitizer::checkout(['multiStep' => 1] + $ms_before)['multiStep'] === true, 'the two-step setting is kept');
+    check(str_contains(Renderer::article_for_post($wc_page), '<div class="bpr-step"') === false, 'the form has one step by default');
     Pages::update($wc_page, ['checkout' => ['multiStep' => true] + $ms_before]);
     Pages::forget_cached($wc_page);
     $ms_html = Renderer::article_for_post($wc_page);
     $ms_step1 = (string) strstr((string) strstr($ms_html, 'data-step="1"'), 'data-step="2"', true);
     $ms_step2 = (string) strstr((string) strstr($ms_html, 'data-step="2"'), '</form>', true);
     check(str_contains($ms_step1, 'name="phone"') && !str_contains($ms_step1, 'payment_method'), 'step 1 holds the details');
-    check(str_contains($ms_step2, 'payment_method') && str_contains($ms_step2, 'nk-submit') && !str_contains($ms_step2, 'name="phone"'), 'step 2 holds payment and the order button');
+    check(str_contains($ms_step2, 'payment_method') && str_contains($ms_step2, 'bpr-submit') && !str_contains($ms_step2, 'name="phone"'), 'step 2 holds payment and the order button');
     check(str_contains($ms_html, 'data-step="2" hidden') && str_contains($ms_html, 'Step 1 of 2'), 'step 2 starts hidden, with a step count');
     Pages::update($wc_page, ['checkout' => $ms_before]);
     Pages::forget_cached($wc_page);
 
     // ---- "Show when" sections ----
-    $wn_style = Noksha\Pages\Sanitizer::style('text', ['when' => 'party', 'from' => 'tomorrow', 'to' => '2030-01-02T10:30']);
+    $wn_style = Bepari\Pages\Sanitizer::style('text', ['when' => 'party', 'from' => 'tomorrow', 'to' => '2030-01-02T10:30']);
     check($wn_style['when'] === 'always' && $wn_style['from'] === '' && $wn_style['to'] === '2030-01-02T10:30', 'unknown conditions and bad dates are dropped');
-    check(Noksha\Pages\Sanitizer::style('order_form', ['when' => 'sold_out'])['when'] === 'always', 'the order form always shows');
+    check(Bepari\Pages\Sanitizer::style('order_form', ['when' => 'sold_out'])['when'] === 'always', 'the order form always shows');
     $wn_payload = Pages::payload($wc_page);
     $wn_before = $wn_payload['sections'];
     $wn_text = static fn(string $title, array $style): array => ['id' => 's_' . substr(md5($title), 0, 8), 'type' => 'text', 'hidden' => false, 'props' => ['title' => $title, 'body' => '<p>x</p>'], 'style' => $style];
@@ -1114,15 +1114,15 @@ if (Noksha\Catalog\WcProduct::active()) {
     $wn_hidden = static fn(string $title): bool => (bool) preg_match('/<section[^>]*hidden[^>]*>(?:(?!<\/section>).)*' . preg_quote($title, '/') . '/s', $wn_html);
     check($wn_hidden('When past') && !$wn_hidden('When open'), 'a section outside its dates starts hidden; inside them it shows');
     check($wn_hidden('When sold') && !$wn_hidden('When stock'), 'sold-out and in-stock sections follow the product stock');
-    check(str_contains($wn_html, 'data-nk-when="dates"') && str_contains($wn_html, 'data-nk-to="'), 'the condition is on the page for the visitor\'s browser to check again');
+    check(str_contains($wn_html, 'data-bpr-when="dates"') && str_contains($wn_html, 'data-bpr-to="'), 'the condition is on the page for the visitor\'s browser to check again');
     $wn_preview = Renderer::article(Pages::payload($wc_page), true);
     check(!preg_match('/<section[^>]*hidden[^>]*>(?:(?!<\/section>).)*When past/s', $wn_preview), 'the editor preview shows every section');
-    check(str_contains($wn_preview, 'data-nk-when-preview'), 'and marks the ones with a condition');
+    check(str_contains($wn_preview, 'data-bpr-when-preview'), 'and marks the ones with a condition');
     Pages::update($wc_page, ['sections' => $wn_before]);
     Pages::forget_cached($wc_page);
 
     // ---- Sales by product ----
-    $by_product = Noksha\Analytics\Tracker::by_product(wp_date('Y-m-d 00:00:00', current_time('timestamp') - DAY_IN_SECONDS), 1000);
+    $by_product = Bepari\Analytics\Tracker::by_product(wp_date('Y-m-d 00:00:00', current_time('timestamp') - DAY_IN_SECONDS), 1000);
     $rows_by_key = array_column($by_product, null, 'key');
     $main_row = $rows_by_key['p' . $simple_id] ?? null;
     check(is_array($main_row) && $main_row['orders'] >= 3 && $main_row['units'] >= $main_row['orders'] && $main_row['revenue'] > 0, 'sales by product: the store product has orders, pieces and sales');
@@ -1151,7 +1151,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         $product->set_status('publish');
         return $product->save();
     };
-    $mp_sku = 'NKMP' . wp_generate_password(6, false, false);
+    $mp_sku = 'BPRMP' . wp_generate_password(6, false, false);
     $mp_a = $mp_simple('Smoke book A', '295', null, $mp_sku . 'A');
     $mp_b = $mp_simple('Smoke book B', '262', 3, $mp_sku . 'B');
     $mp_c = $mp_simple('Smoke book C', '100', 0);
@@ -1178,7 +1178,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     }
     WC_Product_Variable::sync($mp_parent_id);
 
-    $found = Noksha\Catalog\WcProduct::search('Smoke shirt', 5, false, true);
+    $found = Bepari\Catalog\WcProduct::search('Smoke shirt', 5, false, true);
     check(count($found[0]['options'] ?? []) === 2 && str_contains($found[0]['options'][0]['name'], 'Smoke shirt - '), 'the picker lists each option of a product');
 
     $mp_page = Pages::create('single', 'en', 'Smoke many products');
@@ -1209,9 +1209,9 @@ if (Noksha\Catalog\WcProduct::active()) {
     check($mp['multi'] === true && count($mp['items']) === 5, 'the page keeps its product list, each product once');
     check($mp['items'][1]['name'] === 'Smoke book A' && $mp['items'][1]['price'] === 295.0, 'names and prices are read live, never from the browser');
     check($mp['items'][0]['available'] === false && $mp['productId'] === $mp_a, 'the first ticked product in stock leads the page');
-    $mp_stored = get_post_meta($mp_page, '_noksha_offer', true);
+    $mp_stored = get_post_meta($mp_page, '_bepari_offer', true);
     check(!isset($mp_stored['items'][1]['name'], $mp_stored['items'][1]['price']), 'only ids and ticks are stored');
-    check(WcRates::source($mp) === 'noksha', 'a buyer-picked area replaces the store zones');
+    check(WcRates::source($mp) === 'bepari', 'a buyer-picked area replaces the store zones');
     check(in_array($mp_page, CachePurge::pages_using($mp_b), true), 'a change to any listed product clears the page cache');
 
     $mp_html = Renderer::article_for_post($mp_page);
@@ -1227,15 +1227,15 @@ if (Noksha\Catalog\WcProduct::active()) {
     ];
     $mp_try = static fn(string $phone, array $more) => $checkout->place($more + ['phone' => $phone] + $mp_base);
     $code = static fn($result): string => is_wp_error($result) ? $result->get_error_code() : '';
-    check($code($mp_try('01712340101', ['items' => []])) === 'noksha_choose_product', 'an order with nothing ticked is refused');
-    check($code($mp_try('01712340102', ['items' => [['id' => $mp_c, 'qty' => 1]]])) === 'noksha_out_of_stock', 'a sold-out product is refused');
-    check($code($mp_try('01712340103', ['items' => [['id' => $simple_id, 'qty' => 1]]])) === 'noksha_out_of_stock', 'a product that is not on the page is refused');
-    check($code($mp_try('01712340104', ['items' => [['id' => $mp_b, 'qty' => 4]]])) === 'noksha_stock_limit', 'more than the stock is refused');
-    check($code($mp_try('01712340105', ['items' => [['id' => $mp_sizes['M'], 'qty' => 3], ['id' => $mp_sizes['XL'], 'qty' => 2]]])) === 'noksha_stock_limit', 'options sharing stock are counted together');
+    check($code($mp_try('01712340101', ['items' => []])) === 'bepari_choose_product', 'an order with nothing ticked is refused');
+    check($code($mp_try('01712340102', ['items' => [['id' => $mp_c, 'qty' => 1]]])) === 'bepari_out_of_stock', 'a sold-out product is refused');
+    check($code($mp_try('01712340103', ['items' => [['id' => $simple_id, 'qty' => 1]]])) === 'bepari_out_of_stock', 'a product that is not on the page is refused');
+    check($code($mp_try('01712340104', ['items' => [['id' => $mp_b, 'qty' => 4]]])) === 'bepari_stock_limit', 'more than the stock is refused');
+    check($code($mp_try('01712340105', ['items' => [['id' => $mp_sizes['M'], 'qty' => 3], ['id' => $mp_sizes['XL'], 'qty' => 2]]])) === 'bepari_stock_limit', 'options sharing stock are counted together');
     $two = [['id' => $mp_a, 'qty' => 2], ['id' => $mp_b, 'qty' => 1]];
-    check($code($mp_try('01712340106', ['items' => $two, 'shipping_zone' => 'moon'])) === 'noksha_choose_delivery', 'an unknown delivery area is refused');
-    check($code($mp_try('01712340107', ['items' => $two, 'expected_items_total' => 10])) === 'noksha_price_changed', 'a page showing old prices must confirm the new total');
-    check($code($mp_try('01712340108', ['items' => $two, 'expected_shipping' => 85])) === 'noksha_price_changed', 'a wrong delivery charge must be confirmed');
+    check($code($mp_try('01712340106', ['items' => $two, 'shipping_zone' => 'moon'])) === 'bepari_choose_delivery', 'an unknown delivery area is refused');
+    check($code($mp_try('01712340107', ['items' => $two, 'expected_items_total' => 10])) === 'bepari_price_changed', 'a page showing old prices must confirm the new total');
+    check($code($mp_try('01712340108', ['items' => $two, 'expected_shipping' => 85])) === 'bepari_price_changed', 'a wrong delivery charge must be confirmed');
 
     $mp_order = $mp_try('01712340109', ['items' => $two, 'expected_items_total' => 852, 'expected_shipping' => 55, 'expected_tier_discount' => 50]);
     check(is_array($mp_order), 'order with two products placed ' . $code($mp_order));
@@ -1251,7 +1251,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         check($wc_order && (float) $wc_order->get_shipping_total() === 55.0 && $wc_order->get_shipping_method() === 'Dhaka city', 'the WooCommerce order names the delivery area');
         check((int) wc_get_product($mp_b)->get_stock_quantity() === 2, 'stock goes down for each product');
         check(count($mp_order['purchase']['content_ids']) === 2 && $mp_order['purchase']['num_items'] === 3, 'the purchase event lists both products');
-        $mp_sales = array_column(Noksha\Analytics\Tracker::by_product(wp_date('Y-m-d 00:00:00', current_time('timestamp') - DAY_IN_SECONDS), 1000), null, 'key');
+        $mp_sales = array_column(Bepari\Analytics\Tracker::by_product(wp_date('Y-m-d 00:00:00', current_time('timestamp') - DAY_IN_SECONDS), 1000), null, 'key');
         check(($mp_sales['p' . $mp_b]['units'] ?? 0) === 1 && ($mp_sales['p' . $mp_b]['addonUnits'] ?? -1) === 0, 'sales by product: a ticked product is not counted as an add-on');
     }
     $mp_mix = $mp_try('01712340110', ['items' => [['id' => $mp_sizes['XL'], 'qty' => 1]]]);
@@ -1262,20 +1262,20 @@ if (Noksha\Catalog\WcProduct::active()) {
     }
 
     $mp_coupon = new WC_Coupon();
-    $mp_coupon->set_code('nkmulti10');
+    $mp_coupon->set_code('bprmulti10');
     $mp_coupon->set_discount_type('percent');
     $mp_coupon->set_amount(10);
     $mp_coupon_id = $mp_coupon->save();
-    $mp_with = $mp_try('01712340111', ['items' => [['id' => $mp_a, 'qty' => 1], ['id' => $mp_sizes['M'], 'qty' => 1]], 'coupon' => 'nkmulti10']);
+    $mp_with = $mp_try('01712340111', ['items' => [['id' => $mp_a, 'qty' => 1], ['id' => $mp_sizes['M'], 'qty' => 1]], 'coupon' => 'bprmulti10']);
     check(is_array($mp_with) && (float) $mp_with['value'] === round(795 - 79.5 + 55, 2), 'a coupon applies to all the ticked products ' . (is_array($mp_with) ? $mp_with['value'] : $code($mp_with)));
-    $coupon_req = new WP_REST_Request('POST', '/noksha/v1/coupon');
-    $coupon_req->set_body(wp_json_encode(['nonce' => PublicNonce::create(), 'page_id' => $mp_page, 'code' => 'nkmulti10', 'items' => [['id' => $mp_a, 'qty' => 2]]]));
+    $coupon_req = new WP_REST_Request('POST', '/bepari/v1/coupon');
+    $coupon_req->set_body(wp_json_encode(['nonce' => PublicNonce::create(), 'page_id' => $mp_page, 'code' => 'bprmulti10', 'items' => [['id' => $mp_a, 'qty' => 2]]]));
     $coupon_req->set_header('content-type', 'application/json');
     $coupon_res = rest_do_request($coupon_req);
     check((float) ($coupon_res->get_data()['discount'] ?? 0) === 59.0, 'the coupon preview uses the ticked products ' . wp_json_encode($coupon_res->get_data()));
 
     Pages::forget_cached($mp_page);
-    $live_req = new WP_REST_Request('GET', '/noksha/v1/live');
+    $live_req = new WP_REST_Request('GET', '/bepari/v1/live');
     $live_req->set_query_params(['page_id' => $mp_page]);
     $live_items = rest_do_request($live_req)->get_data()->data ?? null;
     $live_items = $live_items ?? rest_do_request($live_req)->get_data();
@@ -1287,28 +1287,28 @@ if (Noksha\Catalog\WcProduct::active()) {
     Pages::update($mp_page, ['offer' => $mp_zone_offer]);
     Pages::forget_cached($mp_page);
     $basket = Pages::document($mp_page)['offer'];
-    $basket['cart'] = Noksha\Orders\Cart::from_input($basket, [$mp_a . ':2', $mp_sizes['M'] . ':1'])['lines'];
-    check(count($basket['cart']) === 2 && Noksha\Orders\Cart::total($basket['cart']) === 1090.0, 'the delivery quote reads id:qty picks');
-    check(Noksha\Orders\Cart::areas($basket, 'bn') === [], 'no areas when the charge follows the address');
-    $default_areas = Noksha\Orders\Cart::areas(['shippingChoice' => true, 'shippingInside' => 60, 'shippingOutside' => 120], 'bn');
+    $basket['cart'] = Bepari\Orders\Cart::from_input($basket, [$mp_a . ':2', $mp_sizes['M'] . ':1'])['lines'];
+    check(count($basket['cart']) === 2 && Bepari\Orders\Cart::total($basket['cart']) === 1090.0, 'the delivery quote reads id:qty picks');
+    check(Bepari\Orders\Cart::areas($basket, 'bn') === [], 'no areas when the charge follows the address');
+    $default_areas = Bepari\Orders\Cart::areas(['shippingChoice' => true, 'shippingInside' => 60, 'shippingOutside' => 120], 'bn');
     check($default_areas[0]['label'] === 'ঢাকার ভেতরে' && $default_areas[1]['price'] === 120.0, 'unnamed areas use inside and outside Dhaka in the page language');
 
-    $mp_file = Noksha\Pages\Transfer::export($mp_page);
+    $mp_file = Bepari\Pages\Transfer::export($mp_page);
     check(($mp_file['offer']['items'][1]['sku'] ?? '') === $mp_sku . 'A' && !isset($mp_file['offer']['items'][1]['price']), 'export keeps ids and SKUs');
     $mp_file['site'] = 'elsewhere';
     foreach ($mp_file['offer']['items'] as $i => $item) {
         $mp_file['offer']['items'][$i]['productId'] = 999999;
         $mp_file['offer']['items'][$i]['variationId'] = 0;
     }
-    $mp_in = Noksha\Pages\Transfer::import($mp_file);
+    $mp_in = Bepari\Pages\Transfer::import($mp_file);
     $in_items = is_array($mp_in) ? Pages::payload($mp_in['id'])['offer']['items'] : [];
     check(count($in_items) === 2 && $in_items[0]['productId'] === $mp_a && $mp_in['productDropped'] === true, 'on another site products are matched by SKU and the rest reported');
-    $stripped = Noksha\Pages\Library::without_product($basket);
+    $stripped = Bepari\Pages\Library::without_product($basket);
     check($stripped['multi'] === false && $stripped['items'] === [], 'a copy without a product drops the list');
 
     // ---- Easy setup and the look-over before publishing ----
     $quick_try = static function (array $input) {
-        $result = Noksha\Pages\QuickSetup::create($input);
+        $result = Bepari\Pages\QuickSetup::create($input);
         if (!is_wp_error($result)) {
             Pages::forget_cached($result);
         }
@@ -1316,11 +1316,11 @@ if (Noksha\Catalog\WcProduct::active()) {
     };
     $check_codes = static function (int $page): array {
         Pages::forget_cached($page);
-        return array_column(Noksha\Pages\Checkup::run(Pages::document($page) + ['language' => 'en']), 'code');
+        return array_column(Bepari\Pages\Checkup::run(Pages::document($page) + ['language' => 'en']), 'code');
     };
-    check($code($quick_try(['source' => 'custom', 'price' => 100])) === 'noksha_quick_name', 'easy setup asks for the product name');
-    check($code($quick_try(['source' => 'custom', 'name' => 'Honey'])) === 'noksha_quick_price', 'and the price');
-    check($code($quick_try(['source' => 'woocommerce', 'productIds' => [999999]])) === 'noksha_quick_product', 'and a store product that exists');
+    check($code($quick_try(['source' => 'custom', 'price' => 100])) === 'bepari_quick_name', 'easy setup asks for the product name');
+    check($code($quick_try(['source' => 'custom', 'name' => 'Honey'])) === 'bepari_quick_price', 'and the price');
+    check($code($quick_try(['source' => 'woocommerce', 'productIds' => [999999]])) === 'bepari_quick_product', 'and a store product that exists');
 
     $hand = $quick_try(['source' => 'custom', 'name' => 'Pure honey 500 g', 'price' => 650, 'compareAt' => 500, 'description' => 'From our own bee boxes.', 'inside' => 55, 'outside' => 130, 'shortForm' => true, 'design' => 'food', 'language' => 'bn']);
     check(is_int($hand), 'easy setup makes a page from a name and a price');
@@ -1346,21 +1346,21 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(in_array('free_delivery', $many_codes, true) && !in_array('sample_text', $many_codes, true), 'zero delivery is pointed out ' . wp_json_encode($many_codes));
 
     $sample = Pages::create('single', 'en', 'Smoke untouched template');
-    $sample_issues = Noksha\Pages\Checkup::run(Pages::document($sample));
+    $sample_issues = Bepari\Pages\Checkup::run(Pages::document($sample));
     $sample_sections = array_column(array_filter($sample_issues, static fn($issue) => $issue['code'] === 'sample_text'), 'sectionType');
     check(in_array('reviews', $sample_sections, true) && in_array('hero', $sample_sections, true), 'sample reviews and headline left in a template are pointed out');
     $bare = Pages::document($sample);
     $bare['sections'] = [];
     $bare['offer'] = array_merge($bare['offer'], ['price' => 0]);
     $bare['checkout']['payments'] = ['manual_bkash'];
-    add_filter('option_noksha_settings', $no_wallet = static function ($value) {
+    add_filter('option_bepari_settings', $no_wallet = static function ($value) {
         $value['gateways']['manual_bkash']['number'] = '';
         return $value;
     });
-    $bare_issues = Noksha\Pages\Checkup::run($bare);
-    remove_filter('option_noksha_settings', $no_wallet);
+    $bare_issues = Bepari\Pages\Checkup::run($bare);
+    remove_filter('option_bepari_settings', $no_wallet);
     check($bare_issues[0]['level'] === 'error' && in_array('no_order_form', array_column($bare_issues, 'code'), true) && in_array('no_price', array_column($bare_issues, 'code'), true), 'a page without an order form is an error, listed first');
-    $check_req = new WP_REST_Request('POST', '/noksha/v1/pages/check');
+    $check_req = new WP_REST_Request('POST', '/bepari/v1/pages/check');
     $check_req->set_header('content-type', 'application/json');
     $check_req->set_body(wp_json_encode(Pages::payload($sample)));
     wp_set_current_user(0);
@@ -1394,14 +1394,14 @@ if (Noksha\Catalog\WcProduct::active()) {
     $cc_code = Renderer::custom_code($cc);
     check(count($cc_code['js']) === 2 && $cc_code['js'][0] === $cc['code']['js'] && !str_contains($cc_code['css'], 'cc-hidden'), 'page code first, then each shown block; hidden blocks add nothing');
     $cc_live = Renderer::document($cc, false);
-    check(str_contains($cc_live, '<style id="noksha-custom-css">body{--cc:1}') && str_contains($cc_live, '<\/script><b>x</b></script>'), 'the live page has the CSS and the scripts, which cannot end early');
+    check(str_contains($cc_live, '<style id="bepari-custom-css">body{--cc:1}') && str_contains($cc_live, '<\/script><b>x</b></script>'), 'the live page has the CSS and the scripts, which cannot end early');
     $cc_preview = Renderer::document($cc, true);
     check(str_contains($cc_preview, 'cc-box{color:red}') && !str_contains($cc_preview, 'data-cc'), 'the editor preview shows the CSS but runs no scripts');
 
     // Someone who may not post unfiltered HTML: scripts stay as they were.
-    $cc_mgr = wp_insert_user(['user_login' => 'nk_cc_mgr_' . wp_generate_password(4, false, false), 'user_pass' => wp_generate_password(), 'role' => 'noksha_manager']);
+    $cc_mgr = wp_insert_user(['user_login' => 'bpr_cc_mgr_' . wp_generate_password(4, false, false), 'user_pass' => wp_generate_password(), 'role' => 'bepari_manager']);
     wp_set_current_user((int) $cc_mgr);
-    check(!Noksha\Pages\Sanitizer::can_script(), 'a shop manager may not add scripts');
+    check(!Bepari\Pages\Sanitizer::can_script(), 'a shop manager may not add scripts');
     $cc_edit = $cc['sections'];
     foreach ($cc_edit as $i => $s) {
         if ($s['id'] === 's_cchtml1') {
@@ -1420,8 +1420,8 @@ if (Noksha\Catalog\WcProduct::active()) {
     require_once ABSPATH . 'wp-admin/includes/user.php';
     wp_delete_user((int) $cc_mgr);
 
-    $cc_file = Noksha\Pages\Transfer::export($cc_page);
-    $cc_copy = Noksha\Pages\Transfer::import($cc_file);
+    $cc_file = Bepari\Pages\Transfer::export($cc_page);
+    $cc_copy = Bepari\Pages\Transfer::import($cc_file);
     $cc_copy_doc = is_array($cc_copy) ? Pages::payload($cc_copy['id']) : [];
     check(($cc_copy_doc['code']['js'] ?? '') === $cc_after['code']['js'], 'export and import carry the page code');
     $cc_dup = Pages::duplicate($cc_page);
@@ -1440,7 +1440,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         $value['sms']['otp_mode'] = 'off';
         return $value;
     };
-    add_filter('option_noksha_settings', $ad_wallet);
+    add_filter('option_bepari_settings', $ad_wallet);
     wp_set_current_user($cc_admin);
     $ad_page = Pages::create('single', 'en', 'Smoke advance');
     $ad_doc = Pages::payload($ad_page);
@@ -1470,31 +1470,31 @@ if (Noksha\Catalog\WcProduct::active()) {
     $ad_dhaka_row = is_array($ad_dhaka) ? Orders::find_by_number($ad_dhaka['orderNumber']) : null;
     check($ad_dhaka_row && (float) $ad_dhaka_row['advance'] === 0.0 && $ad_dhaka_row['status'] === 'pending', 'inside Dhaka: no advance, a normal COD order');
     $ad_ask = $ad_try($ad_sylhet);
-    check($code($ad_ask) === 'noksha_advance_required' && (float) $ad_ask->get_error_data()['advance'] === $ad_out, 'outside Dhaka without a transaction id: the advance (the delivery charge) is asked');
-    check($code($ad_try($ad_sylhet + ['advance_trx' => 'ADV' . wp_generate_password(8, false, false), 'expected_advance' => 1])) === 'noksha_advance_required', 'a page that showed another amount asks again');
+    check($code($ad_ask) === 'bepari_advance_required' && (float) $ad_ask->get_error_data()['advance'] === $ad_out, 'outside Dhaka without a transaction id: the advance (the delivery charge) is asked');
+    check($code($ad_try($ad_sylhet + ['advance_trx' => 'ADV' . wp_generate_password(8, false, false), 'expected_advance' => 1])) === 'bepari_advance_required', 'a page that showed another amount asks again');
     $ad_trx = 'ADV' . strtoupper(wp_generate_password(8, false, false));
     $ad_paid = $ad_try($ad_sylhet + ['advance_trx' => $ad_trx, 'expected_advance' => $ad_out]);
     $ad_row = is_array($ad_paid) ? Orders::find_by_number($ad_paid['orderNumber']) : null;
     check($ad_row && $ad_row['status'] === 'awaiting_payment' && (float) $ad_row['advance'] === $ad_out && $ad_row['advance_method'] === 'manual_bkash' && $ad_row['trx_id'] === $ad_trx, 'with the advance: the order waits for it, with its wallet and transaction id ' . $code($ad_paid));
     check($ad_row && abs((float) $ad_row['collect_amount'] - ((float) $ad_row['total'] - $ad_out)) < 0.01 && $ad_row['payment_method'] === 'cod', 'the courier collects the total minus the advance');
-    check($code($ad_try($ad_sylhet + ['advance_trx' => $ad_trx, 'expected_advance' => $ad_out])) === 'noksha_trx_required', 'a transaction id cannot be used twice');
+    check($code($ad_try($ad_sylhet + ['advance_trx' => $ad_trx, 'expected_advance' => $ad_out])) === 'bepari_trx_required', 'a transaction id cannot be used twice');
     check($code($ad_try($ad_sylhet + ['payment_method' => 'manual_bkash', 'trx_id' => 'FULL' . strtoupper(wp_generate_password(8, false, false))])) === '', 'paying everything by bKash needs no advance');
     if ($ad_row) {
-        $ad_req = new WP_REST_Request('POST', '/noksha/v1/orders/' . $ad_row['id'] . '/confirm-trx');
+        $ad_req = new WP_REST_Request('POST', '/bepari/v1/orders/' . $ad_row['id'] . '/confirm-trx');
         $ad_res = rest_do_request($ad_req);
         $ad_after = Orders::find((int) $ad_row['id']);
         check($ad_res->get_status() === 200 && $ad_after['status'] === 'confirmed' && (int) $ad_after['trx_verified'] === 1 && (float) $ad_after['collect_amount'] === (float) $ad_row['collect_amount'], '"advance received" confirms the order and keeps what the courier collects');
         global $wpdb;
-        $ad_pays = $wpdb->get_results($wpdb->prepare("SELECT gateway, amount, status FROM {$wpdb->prefix}noksha_payments WHERE order_id = %d ORDER BY id", $ad_row['id']), ARRAY_A);
+        $ad_pays = $wpdb->get_results($wpdb->prepare("SELECT gateway, amount, status FROM {$wpdb->prefix}bepari_payments WHERE order_id = %d ORDER BY id", $ad_row['id']), ARRAY_A);
         check(count($ad_pays) === 2 && $ad_pays[1]['gateway'] === 'manual_bkash' && $ad_pays[1]['status'] === 'paid' && $ad_pays[0]['status'] !== 'paid', 'the advance has its own payment row; the cash part is still due');
-        check(Noksha\Payments\WalletVerifier::method_of($ad_row) === 'manual_bkash', 'the API check looks at the advance wallet');
+        check(Bepari\Payments\WalletVerifier::method_of($ad_row) === 'manual_bkash', 'the API check looks at the advance wallet');
     }
 
     $ad_checkout['advance'] = ['mode' => 'fixed', 'amount' => 150, 'who' => 'all'];
     Pages::update($ad_page, ['checkout' => $ad_checkout]);
     Pages::forget_cached($ad_page);
     $ad_fixed = $ad_try([]);
-    check($code($ad_fixed) === 'noksha_advance_required' && (float) $ad_fixed->get_error_data()['advance'] === 150.0, 'a set amount, from everyone, also inside Dhaka');
+    check($code($ad_fixed) === 'bepari_advance_required' && (float) $ad_fixed->get_error_data()['advance'] === 150.0, 'a set amount, from everyone, also inside Dhaka');
 
     $ad_checkout['advance'] = ['mode' => 'delivery', 'who' => 'risky'];
     Pages::update($ad_page, ['checkout' => $ad_checkout]);
@@ -1503,10 +1503,10 @@ if (Noksha\Catalog\WcProduct::active()) {
     $ad_first = $ad_try(['phone' => $ad_phone]);
     $ad_second = $ad_try(['phone' => $ad_phone]);
     $ad_third = $ad_try(['phone' => $ad_phone]);
-    check(is_array($ad_first) && is_array($ad_second) && $code($ad_third) === 'noksha_advance_required', 'risky buyers only: a phone ordering a third time in a week is asked for the advance');
+    check(is_array($ad_first) && is_array($ad_second) && $code($ad_third) === 'bepari_advance_required', 'risky buyers only: a phone ordering a third time in a week is asked for the advance');
 
-    remove_filter('option_noksha_settings', $ad_wallet);
-    add_filter('option_noksha_settings', $ad_no_wallet = static function ($value) {
+    remove_filter('option_bepari_settings', $ad_wallet);
+    add_filter('option_bepari_settings', $ad_no_wallet = static function ($value) {
         $value['gateways']['manual_bkash']['number'] = '';
         $value['gateways']['manual_nagad']['number'] = '';
         return $value;
@@ -1515,8 +1515,8 @@ if (Noksha\Catalog\WcProduct::active()) {
     Pages::update($ad_page, ['checkout' => $ad_checkout]);
     Pages::forget_cached($ad_page);
     check(is_array($ad_try($ad_sylhet)), 'without a wallet number no advance is asked');
-    check(in_array('advance_no_wallet', array_column(Noksha\Pages\Checkup::run(Pages::document($ad_page)), 'code'), true), 'and the look-over before publishing says so');
-    remove_filter('option_noksha_settings', $ad_no_wallet);
+    check(in_array('advance_no_wallet', array_column(Bepari\Pages\Checkup::run(Pages::document($ad_page)), 'code'), true), 'and the look-over before publishing says so');
+    remove_filter('option_bepari_settings', $ad_no_wallet);
     wp_delete_post($ad_page, true);
     wp_set_current_user($cc_user_before);
 
@@ -1535,39 +1535,39 @@ if (Noksha\Catalog\WcProduct::active()) {
     };
     $bc_row = $bc_place();
     check($bc_row && $bc_row['status'] === 'pending', 'a COD order waits for confirmation');
-    $bc_link_off = Noksha\Notify\Sms::message('placed', $bc_row);
-    check(is_string($bc_link_off) && !str_contains($bc_link_off, 'nkc='), 'with the setting off, the SMS has no link');
-    add_filter('option_noksha_settings', $bc_on = static function ($value) {
+    $bc_link_off = Bepari\Notify\Sms::message('placed', $bc_row);
+    check(is_string($bc_link_off) && !str_contains($bc_link_off, 'bprc='), 'with the setting off, the SMS has no link');
+    add_filter('option_bepari_settings', $bc_on = static function ($value) {
         $value['sms']['confirm_link'] = true;
         return $value;
     });
-    $bc_link = Noksha\Front\BuyerConfirm::link($bc_row);
-    $bc_sms = Noksha\Notify\Sms::message('placed', $bc_row);
-    check(str_contains($bc_link, 'nkc=' . $bc_row['order_number'] . '.') && str_ends_with($bc_sms, $bc_link), 'with it on, the "order placed" SMS ends with the link');
-    add_filter('option_noksha_settings', $bc_text = static function ($value) {
+    $bc_link = Bepari\Front\BuyerConfirm::link($bc_row);
+    $bc_sms = Bepari\Notify\Sms::message('placed', $bc_row);
+    check(str_contains($bc_link, 'bprc=' . $bc_row['order_number'] . '.') && str_ends_with($bc_sms, $bc_link), 'with it on, the "order placed" SMS ends with the link');
+    add_filter('option_bepari_settings', $bc_text = static function ($value) {
         $value['sms']['events']['placed']['en'] = 'Order {order}.{confirm} Thanks!';
         return $value;
     });
-    check(str_contains(Noksha\Notify\Sms::message('placed', $bc_row), 'Confirm or cancel: ' . $bc_link . ' Thanks!'), '{confirm} puts the link where the seller wrote it');
-    remove_filter('option_noksha_settings', $bc_text);
-    $bc_code = substr($bc_link, strpos($bc_link, 'nkc=') + 4);
-    check(Noksha\Front\BuyerConfirm::order_for(rawurldecode($bc_code))['id'] === $bc_row['id'], 'the link finds its order');
-    check(Noksha\Front\BuyerConfirm::order_for($bc_row['order_number'] . '.0000000000') === null && Noksha\Front\BuyerConfirm::order_for($bc_row['order_number']) === null, 'a wrong or missing key finds nothing');
-    $bc_html = Noksha\Front\BuyerConfirm::page($bc_row, $bc_code);
+    check(str_contains(Bepari\Notify\Sms::message('placed', $bc_row), 'Confirm or cancel: ' . $bc_link . ' Thanks!'), '{confirm} puts the link where the seller wrote it');
+    remove_filter('option_bepari_settings', $bc_text);
+    $bc_code = substr($bc_link, strpos($bc_link, 'bprc=') + 4);
+    check(Bepari\Front\BuyerConfirm::order_for(rawurldecode($bc_code))['id'] === $bc_row['id'], 'the link finds its order');
+    check(Bepari\Front\BuyerConfirm::order_for($bc_row['order_number'] . '.0000000000') === null && Bepari\Front\BuyerConfirm::order_for($bc_row['order_number']) === null, 'a wrong or missing key finds nothing');
+    $bc_html = Bepari\Front\BuyerConfirm::page($bc_row, $bc_code);
     check(str_contains($bc_html, 'value="yes"') && str_contains($bc_html, 'value="no"') && str_contains($bc_html, 'Link Buyer, Road 7') && str_contains($bc_html, 'noindex'), 'the page shows the order, the address and both buttons');
     check(Orders::find((int) $bc_row['id'])['status'] === 'pending', 'opening the page changes nothing');
-    check(str_contains(Noksha\Front\BuyerConfirm::page(null, 'x.y'), 'This link is not valid'), 'a bad link says so');
+    check(str_contains(Bepari\Front\BuyerConfirm::page(null, 'x.y'), 'This link is not valid'), 'a bad link says so');
     check(Orders::detail($bc_row)['confirmLink'] === $bc_link, 'the order screen shows the link to send by hand');
 
-    check(Noksha\Front\BuyerConfirm::answer($bc_row, 'yes'), '"Yes" confirms the order');
+    check(Bepari\Front\BuyerConfirm::answer($bc_row, 'yes'), '"Yes" confirms the order');
     $bc_after = Orders::find((int) $bc_row['id']);
     check($bc_after['status'] === 'confirmed' && in_array('The buyer confirmed the order with the SMS link.', array_column(Orders::notes((int) $bc_row['id']), 'note'), true), 'and the order notes say who confirmed it');
-    check(!Noksha\Front\BuyerConfirm::answer($bc_after, 'no') && Orders::find((int) $bc_row['id'])['status'] === 'confirmed', 'a confirmed order cannot be cancelled from the link');
-    check(str_contains(Noksha\Front\BuyerConfirm::page($bc_after, $bc_code), 'Your order is confirmed') && Noksha\Front\BuyerConfirm::link($bc_after) === '', 'the page then says it is confirmed, and no new link is made');
+    check(!Bepari\Front\BuyerConfirm::answer($bc_after, 'no') && Orders::find((int) $bc_row['id'])['status'] === 'confirmed', 'a confirmed order cannot be cancelled from the link');
+    check(str_contains(Bepari\Front\BuyerConfirm::page($bc_after, $bc_code), 'Your order is confirmed') && Bepari\Front\BuyerConfirm::link($bc_after) === '', 'the page then says it is confirmed, and no new link is made');
     $bc_second = $bc_place();
-    check($bc_second && Noksha\Front\BuyerConfirm::answer($bc_second, 'no') && Orders::find((int) $bc_second['id'])['status'] === 'cancelled', '"Cancel" cancels a waiting order');
-    check(Noksha\Front\BuyerConfirm::link(['status' => 'awaiting_payment', 'order_number' => 'NK-X', 'phone' => '017']) === '', 'an order waiting for its advance gets no link');
-    remove_filter('option_noksha_settings', $bc_on);
+    check($bc_second && Bepari\Front\BuyerConfirm::answer($bc_second, 'no') && Orders::find((int) $bc_second['id'])['status'] === 'cancelled', '"Cancel" cancels a waiting order');
+    check(Bepari\Front\BuyerConfirm::link(['status' => 'awaiting_payment', 'order_number' => 'BP-X', 'phone' => '017']) === '', 'an order waiting for its advance gets no link');
+    remove_filter('option_bepari_settings', $bc_on);
     wp_delete_post($bc_page, true);
 
     // ---- The buyer's order tracking page ----
@@ -1582,31 +1582,31 @@ if (Noksha\Catalog\WcProduct::active()) {
         'payment_method' => 'cod', 'session_id' => 'smoketrack01',
     ]);
     $tr_row = is_array($tr_place) ? Orders::find_by_number($tr_place['orderNumber']) : null;
-    $tr_find = Noksha\Front\TrackOrder::class;
+    $tr_find = Bepari\Front\TrackOrder::class;
     check($tr_row && $tr_find::find($tr_phone, $tr_row['order_number'])['id'] === $tr_row['id'], 'the page finds an order by phone and order number');
-    check($tr_find::find('+88' . $tr_phone, strtolower(substr($tr_row['order_number'], 3)))['id'] === $tr_row['id'], 'a +88 phone and a number without "NK-", in small letters, work too');
+    check($tr_find::find('+88' . $tr_phone, strtolower(substr($tr_row['order_number'], 3)))['id'] === $tr_row['id'], 'a +88 phone and a number without "BP-", in small letters, work too');
     check($tr_find::find('01799999999', $tr_row['order_number']) === null && $tr_find::find($tr_phone, '') === null, 'another phone, or no number, finds nothing');
-    $tr_html = $tr_find::body('/x', 'en', ['nk_track_phone' => $tr_phone, 'nk_track_number' => $tr_row['order_number']]);
+    $tr_html = $tr_find::body('/x', 'en', ['bpr_track_phone' => $tr_phone, 'bpr_track_number' => $tr_row['order_number']]);
     check(str_contains($tr_html, '<li class="is-now" aria-current="step">Order placed</li>') && str_contains($tr_html, 'Confirm or cancel this order') && str_contains($tr_html, 'Track Buyer') === false, 'a waiting order: first step, a confirm link, and no name or address on show');
-    check(str_contains($tr_find::body('/x', 'en', ['nk_track_phone' => $tr_phone, 'nk_track_number' => 'NK-000000-ZZZZ']), 'No order matches'), 'a wrong number says so');
-    check(str_contains($tr_find::body('/x', 'en', []), 'name="nk_track_phone"') && !str_contains($tr_find::body('/x', 'en', []), 'nk-t-result'), 'with nothing asked yet, only the form');
+    check(str_contains($tr_find::body('/x', 'en', ['bpr_track_phone' => $tr_phone, 'bpr_track_number' => 'BP-000000-ZZZZ']), 'No order matches'), 'a wrong number says so');
+    check(str_contains($tr_find::body('/x', 'en', []), 'name="bpr_track_phone"') && !str_contains($tr_find::body('/x', 'en', []), 'bpr-t-result'), 'with nothing asked yet, only the form');
     Orders::update((int) $tr_row['id'], ['status' => 'confirmed']);
     Orders::update((int) $tr_row['id'], ['status' => 'shipped', 'courier' => 'redx', 'tracking_code' => 'RX12345']);
     $tr_ship = $tr_find::order(Orders::find((int) $tr_row['id']), 'en');
     check(str_contains($tr_ship, '<li class="is-done">Confirmed</li>') && str_contains($tr_ship, 'aria-current="step">With the courier') && str_contains($tr_ship, 'RedX') && str_contains($tr_ship, 'redx.com.bd/track-global-parcel/?trackingId=RX12345'), 'a shipped order shows its step, courier, code and the courier\'s tracking link');
     Orders::update((int) $tr_row['id'], ['status' => 'cancelled']);
     check(str_contains($tr_find::order(Orders::find((int) $tr_row['id']), 'bn'), 'এই অর্ডারটি বাতিল হয়েছে'), 'a cancelled order gets a note instead of steps, in Bangla too');
-    check(shortcode_exists('noksha_track_order') && str_contains(do_shortcode('[noksha_track_order lang="bn"]'), 'আপনার অর্ডার ট্র্যাক করুন'), 'the shortcode shows the form');
-    add_filter('option_noksha_settings', $tr_text = static function ($value) {
+    check(shortcode_exists('bepari_track_order') && str_contains(do_shortcode('[bepari_track_order lang="bn"]'), 'আপনার অর্ডার ট্র্যাক করুন'), 'the shortcode shows the form');
+    add_filter('option_bepari_settings', $tr_text = static function ($value) {
         $value['sms']['events']['delivered']['en'] = 'Delivered. Track: {track_page}';
         return $value;
     });
-    check(str_contains((string) Noksha\Notify\Sms::message('delivered', $tr_row), '?nktrack=1&lang=en'), '{track_page} puts the tracking address in an SMS');
-    remove_filter('option_noksha_settings', $tr_text);
+    check(str_contains((string) Bepari\Notify\Sms::message('delivered', $tr_row), '?bprtrack=1&lang=en'), '{track_page} puts the tracking address in an SMS');
+    remove_filter('option_bepari_settings', $tr_text);
     wp_delete_post($tr_page, true);
 
     // ---- A reminder SMS to visitors who left without ordering ----
-    $rm = Noksha\Leads\Reminders::class;
+    $rm = Bepari\Leads\Reminders::class;
     check(!$rm::enabled() && $rm::run() === 0, 'off by default: nothing is sent');
     // No SMS leaves this test: every request to the SMS provider is caught and kept here.
     $rm_sent = [];
@@ -1617,13 +1617,13 @@ if (Noksha\Catalog\WcProduct::active()) {
         }
         return $pre;
     }, 10, 3);
-    add_filter('option_noksha_settings', $rm_on = static function ($value) {
+    add_filter('option_bepari_settings', $rm_on = static function ($value) {
         $value['sms']['enabled'] = true;
         $value['sms']['events']['abandoned']['enabled'] = true;
         $value['sms']['reminder_delay'] = 30;
         return $value;
     });
-    add_filter('option_noksha_secrets', $rm_key = static function ($value) {
+    add_filter('option_bepari_secrets', $rm_key = static function ($value) {
         $value['sms_api_key'] = 'smoke-key';
         return $value;
     });
@@ -1635,16 +1635,16 @@ if (Noksha\Catalog\WcProduct::active()) {
     Pages::update($rm_page, ['status' => 'publish', 'offer' => $rm_offer, 'checkout' => $rm_checkout]);
     global $wpdb;
     $rm_visit = static function (int $page, string $session) use ($wpdb): void {
-        $wpdb->insert(Noksha\Analytics\Tracker::table(), ['page_id' => $page, 'session_id' => $session, 'event_name' => 'page_view', 'created_at' => wp_date('Y-m-d H:i:s', current_time('timestamp') - 55 * MINUTE_IN_SECONDS)]);
+        $wpdb->insert(Bepari\Analytics\Tracker::table(), ['page_id' => $page, 'session_id' => $session, 'event_name' => 'page_view', 'created_at' => wp_date('Y-m-d H:i:s', current_time('timestamp') - 55 * MINUTE_IN_SECONDS)]);
     };
     $rm_lead = static function (string $phone, int $minutes_ago, bool $visited = true) use ($rm_page, $wpdb, $rm_visit): int {
         if ($visited) {
             $rm_visit($rm_page, 'smokelead' . $phone);
         }
-        Noksha\Leads\Repository::capture($rm_page, $phone, 'smokelead' . $phone, 'Lead ' . substr($phone, -2));
-        $id = (int) $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . Noksha\Leads\Repository::table() . ' WHERE page_id = %d AND phone = %s', $rm_page, $phone));
+        Bepari\Leads\Repository::capture($rm_page, $phone, 'smokelead' . $phone, 'Lead ' . substr($phone, -2));
+        $id = (int) $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . Bepari\Leads\Repository::table() . ' WHERE page_id = %d AND phone = %s', $rm_page, $phone));
         $when = wp_date('Y-m-d H:i:s', current_time('timestamp') - $minutes_ago * MINUTE_IN_SECONDS);
-        $wpdb->update(Noksha\Leads\Repository::table(), ['created_at' => $when, 'updated_at' => $when], ['id' => $id]);
+        $wpdb->update(Bepari\Leads\Repository::table(), ['created_at' => $when, 'updated_at' => $when], ['id' => $id]);
         return $id;
     };
     $rm_n = wp_rand(100, 999);
@@ -1653,13 +1653,13 @@ if (Noksha\Catalog\WcProduct::active()) {
     $rm_old = $rm_lead('01712' . $rm_n . '003', 60 * 30);
     $rm_ordered = $rm_lead('01712' . $rm_n . '004', 45);
     $rm_blocked = $rm_lead('01712' . $rm_n . '005', 45);
-    Noksha\Orders\Repository::insert(['page_id' => 0, 'order_number' => 'NK-SMOKE-' . $rm_n, 'status' => 'pending', 'phone' => '01712' . $rm_n . '004', 'total' => 1], []);
-    Noksha\Fraud\Blacklist::add('01712' . $rm_n . '005', 'smoke');
+    Bepari\Orders\Repository::insert(['page_id' => 0, 'order_number' => 'BP-SMOKE-' . $rm_n, 'status' => 'pending', 'phone' => '01712' . $rm_n . '004', 'total' => 1], []);
+    Bepari\Fraud\Blacklist::add('01712' . $rm_n . '005', 'smoke');
     // The same phone also left its number on another page.
     $rm_visit($id, 'smokeleadother' . $rm_n);
-    Noksha\Leads\Repository::capture($id, '01712' . $rm_n . '001', 'smokeleadother' . $rm_n, 'Lead 01');
-    $wpdb->query($wpdb->prepare('UPDATE ' . Noksha\Leads\Repository::table() . ' SET created_at = %s WHERE page_id = %d AND phone = %s', wp_date('Y-m-d H:i:s', current_time('timestamp') - 50 * MINUTE_IN_SECONDS), $id, '01712' . $rm_n . '001'));
-    $rm_row = static fn(int $id) => $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Noksha\Leads\Repository::table() . ' WHERE id = %d', $id), ARRAY_A);
+    Bepari\Leads\Repository::capture($id, '01712' . $rm_n . '001', 'smokeleadother' . $rm_n, 'Lead 01');
+    $wpdb->query($wpdb->prepare('UPDATE ' . Bepari\Leads\Repository::table() . ' SET created_at = %s WHERE page_id = %d AND phone = %s', wp_date('Y-m-d H:i:s', current_time('timestamp') - 50 * MINUTE_IN_SECONDS), $id, '01712' . $rm_n . '001'));
+    $rm_row = static fn(int $id) => $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Bepari\Leads\Repository::table() . ' WHERE id = %d', $id), ARRAY_A);
 
     // Other leads on the site may be due too; only this test's numbers are looked at.
     // (It takes the list as an argument: an arrow function would keep a copy from when it was made.)
@@ -1678,8 +1678,8 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(count($rm_ours($rm_sent)) === 1, 'a lead is never reminded twice');
 
     // The daily cap counts SMS sent, not numbers set aside.
-    $rm_today = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Noksha\Leads\Repository::table() . ' WHERE reminded_at >= %s', wp_date('Y-m-d H:i:s', current_time('timestamp') - DAY_IN_SECONDS)));
-    add_filter('noksha_reminder_daily_cap', $rm_cap = static fn() => $rm_today + 1);
+    $rm_today = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Bepari\Leads\Repository::table() . ' WHERE reminded_at >= %s', wp_date('Y-m-d H:i:s', current_time('timestamp') - DAY_IN_SECONDS)));
+    add_filter('bepari_reminder_daily_cap', $rm_cap = static fn() => $rm_today + 1);
     $rm_fake = [$rm_lead('01712' . $rm_n . '011', 45, false), $rm_lead('01712' . $rm_n . '012', 45, false), $rm_lead('01712' . $rm_n . '013', 45, false)];
     $rm::run();
     check(count($rm_ours($rm_sent)) === 1 && (int) $rm_row($rm_fake[0])['reminder_skipped'] === 1 && $rm_row($rm_fake[0])['reminded_at'] === null, 'numbers with no page visit get no SMS and are not shown as reminded');
@@ -1689,9 +1689,9 @@ if (Noksha\Catalog\WcProduct::active()) {
     $rm_over = $rm_lead('01712' . $rm_n . '015', 45);
     $rm::run();
     check(count($rm_ours($rm_sent)) === 2 && $rm_row($rm_over)['reminded_at'] === null && (int) $rm_row($rm_over)['reminder_skipped'] === 0, 'at the cap nothing more goes out, and the lead keeps waiting');
-    remove_filter('noksha_reminder_daily_cap', $rm_cap);
+    remove_filter('bepari_reminder_daily_cap', $rm_cap);
     $rm_visit($rm_page, 'smokelead01712' . $rm_n . '011');
-    Noksha\Leads\Repository::capture($rm_page, '01712' . $rm_n . '011', 'smokelead01712' . $rm_n . '011', 'Lead 11');
+    Bepari\Leads\Repository::capture($rm_page, '01712' . $rm_n . '011', 'smokelead01712' . $rm_n . '011', 'Lead 11');
     $rm::run();
     check($rm_row($rm_fake[0])['reminded_at'] !== null && count($rm_ours($rm_sent)) === 4, 'a number typed again on a real visit is considered afresh ' . count($rm_ours($rm_sent)));
 
@@ -1708,17 +1708,17 @@ if (Noksha\Catalog\WcProduct::active()) {
 
     $rm::ensure_scheduled();
     check((bool) wp_next_scheduled($rm::HOOK), 'switched on, the task is scheduled');
-    remove_filter('option_noksha_settings', $rm_on);
+    remove_filter('option_bepari_settings', $rm_on);
     $rm::ensure_scheduled();
     check(!wp_next_scheduled($rm::HOOK), 'switched off, the task is removed');
-    check(Noksha\Notify\Sms::message('abandoned', ['language' => 'en']) === null, 'the reminder text is off unless turned on');
+    check(Bepari\Notify\Sms::message('abandoned', ['language' => 'en']) === null, 'the reminder text is off unless turned on');
 
-    remove_filter('option_noksha_secrets', $rm_key);
+    remove_filter('option_bepari_secrets', $rm_key);
     remove_filter('pre_http_request', $rm_catch, 10);
-    Noksha\Fraud\Blacklist::remove('01712' . $rm_n . '005');
-    $wpdb->delete(Noksha\Orders\Repository::table(), ['order_number' => 'NK-SMOKE-' . $rm_n]);
-    $wpdb->query($wpdb->prepare('DELETE FROM ' . Noksha\Leads\Repository::table() . ' WHERE page_id = %d OR phone LIKE %s', $rm_page, '01712' . $rm_n . '%'));
-    $wpdb->query($wpdb->prepare('DELETE FROM ' . Noksha\Analytics\Tracker::table() . ' WHERE session_id LIKE %s OR session_id = %s', 'smokelead01712' . $rm_n . '%', 'smokeleadother' . $rm_n));
+    Bepari\Fraud\Blacklist::remove('01712' . $rm_n . '005');
+    $wpdb->delete(Bepari\Orders\Repository::table(), ['order_number' => 'BP-SMOKE-' . $rm_n]);
+    $wpdb->query($wpdb->prepare('DELETE FROM ' . Bepari\Leads\Repository::table() . ' WHERE page_id = %d OR phone LIKE %s', $rm_page, '01712' . $rm_n . '%'));
+    $wpdb->query($wpdb->prepare('DELETE FROM ' . Bepari\Analytics\Tracker::table() . ' WHERE session_id LIKE %s OR session_id = %s', 'smokelead01712' . $rm_n . '%', 'smokeleadother' . $rm_n));
     wp_delete_post($rm_page, true);
 
     // ---- Long input, a failed save, and a wallet answer without an amount ----
@@ -1737,19 +1737,19 @@ if (Noksha\Catalog\WcProduct::active()) {
     $hd_count = static fn(): int => (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Orders::table() . ' WHERE page_id = %d', $hd_page));
     $hd_before = $hd_count();
     $hd_quiet = $wpdb->suppress_errors(true);
-    add_filter('query', $hd_break = static fn($q) => str_starts_with(ltrim($q), 'INSERT INTO `' . Orders::items_table() . '`') ? 'INSERT INTO noksha_smoke_no_such_table VALUES (1)' : $q);
+    add_filter('query', $hd_break = static fn($q) => str_starts_with(ltrim($q), 'INSERT INTO `' . Orders::items_table() . '`') ? 'INSERT INTO bepari_smoke_no_such_table VALUES (1)' : $q);
     $hd_failed = $hd_place('Broken Save', 'Road 5', '017128' . wp_rand(10000, 99999));
     remove_filter('query', $hd_break);
     $wpdb->suppress_errors($hd_quiet);
     check(is_wp_error($hd_failed) && $hd_count() === $hd_before, 'when a product line cannot be saved, no order is left behind');
-    add_filter('pre_transient_noksha_bkash_token', $hd_token = static fn() => 'smoke-token');
-    add_filter('option_noksha_secrets', $hd_secret = static fn($v) => ['nagad_verify_url' => 'https://nagad.invalid/verify'] + (array) $v);
+    add_filter('pre_transient_bepari_bkash_token', $hd_token = static fn() => 'smoke-token');
+    add_filter('option_bepari_secrets', $hd_secret = static fn($v) => ['nagad_verify_url' => 'https://nagad.invalid/verify'] + (array) $v);
     $hd_answer = [];
     add_filter('pre_http_request', $hd_http = static function () use (&$hd_answer) {
         return ['headers' => [], 'body' => wp_json_encode($hd_answer), 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => []];
     });
     foreach (['bkash_search' => ['transactionStatus' => 'Completed'], 'nagad_search' => ['status' => 'success']] as $hd_method => $hd_ok) {
-        $hd_call = new ReflectionMethod(Noksha\Payments\WalletVerifier::class, $hd_method);
+        $hd_call = new ReflectionMethod(Bepari\Payments\WalletVerifier::class, $hd_method);
         $hd_call->setAccessible(true);
         $hd_answer = $hd_ok;
         $hd_none = $hd_call->invoke(null, 'SMOKETRX1', 500.0);
@@ -1758,12 +1758,12 @@ if (Noksha\Catalog\WcProduct::active()) {
         check(empty($hd_none['verified']) && !empty($hd_none['terminal']) && !empty($hd_full['verified']), $hd_method . ': paid only when the answer names the amount');
     }
     remove_filter('pre_http_request', $hd_http);
-    remove_filter('option_noksha_secrets', $hd_secret);
-    remove_filter('pre_transient_noksha_bkash_token', $hd_token);
+    remove_filter('option_bepari_secrets', $hd_secret);
+    remove_filter('pre_transient_bepari_bkash_token', $hd_token);
     wp_delete_post($hd_page, true);
 
     // ---- The offer after the order ----
-    $up = Noksha\Orders\Upsell::class;
+    $up = Bepari\Orders\Upsell::class;
     $up_page = Pages::create('single', 'en', 'Smoke upsell');
     $up_doc = Pages::payload($up_page);
     $up_offer = $up_doc['offer'];
@@ -1782,11 +1782,11 @@ if (Noksha\Catalog\WcProduct::active()) {
     $up_row = $up_place($up_page, '1');
     $up_offer_now = $up_row ? $up::offer_for($up_row) : null;
     check($up_offer_now && $up_offer_now['price'] === 200.0 && $up_offer_now['compareAt'] === 250.0 && $up_offer_now['title'] === 'One more?', 'a fresh order is offered the product');
-    $_GET['nk_order'] = $up_row['order_number'];
-    $_GET['nk_key'] = Renderer::order_key($up_row);
+    $_GET['bpr_order'] = $up_row['order_number'];
+    $_GET['bpr_key'] = Renderer::order_key($up_row);
     Pages::forget_cached($up_page);
     $up_thanks = Renderer::article_for_post($up_page);
-    unset($_GET['nk_order'], $_GET['nk_key']);
+    unset($_GET['bpr_order'], $_GET['bpr_key']);
     check(str_contains($up_thanks, 'data-upsell ') && str_contains($up_thanks, 'Smoke Oil Small') && str_contains($up_thanks, 'data-upsell-yes'), 'the thank-you message shows the offer card');
     $up_res = $up::accept($up_row);
     $up_after = Orders::find((int) $up_row['id']);
@@ -1805,7 +1805,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     check($up::offer_for(Orders::find((int) $up_ship['id'])) === null, 'a shipped order gets no offer');
     $up_rest = $up_place($up_page, '5');
     $up_req = static function (array $body): WP_REST_Response {
-        $req = new WP_REST_Request('POST', '/noksha/v1/upsell');
+        $req = new WP_REST_Request('POST', '/bepari/v1/upsell');
         $req->set_header('content-type', 'application/json');
         $req->set_body(wp_json_encode($body + ['nonce' => PublicNonce::create()]));
         return rest_do_request($req);
@@ -1833,13 +1833,13 @@ if (Noksha\Catalog\WcProduct::active()) {
     $up_wc_after = Orders::find((int) $up_wc_row['id']);
     check(is_array($up_wc_res) && count($up_wc_order->get_items()) === 2 && (float) $up_wc_order->get_total() === (float) $up_wc_after['total'] && (float) $up_wc_after['total'] === (float) $up_wc_row['total'] + 200, 'the WooCommerce order gets the line and both totals agree');
     check((int) wc_get_product($mp_b)->get_stock_quantity() === $up_stock - 1, 'the store stock goes down by one');
-    $up_custom = Noksha\Pages\Sanitizer::offer(['source' => 'custom', 'upsell' => ['enabled' => true, 'source' => 'woocommerce', 'productId' => $mp_b]]);
+    $up_custom = Bepari\Pages\Sanitizer::offer(['source' => 'custom', 'upsell' => ['enabled' => true, 'source' => 'woocommerce', 'productId' => $mp_b]]);
     check($up_custom['upsell']['source'] === 'custom' && $up_custom['upsell']['productId'] === 0, 'a page with a written product cannot offer a store product after the order');
     wp_delete_post($up_page, true);
     wp_delete_post($up_wc_page, true);
 
     // ---- A discount for paying everything now ----
-    add_filter('option_noksha_settings', $pp_wallet = static function ($value) {
+    add_filter('option_bepari_settings', $pp_wallet = static function ($value) {
         $value['gateways']['manual_bkash'] = ['enabled' => true, 'number' => '01700000001', 'instructions' => '', 'auto_verify' => false] + (array) ($value['gateways']['manual_bkash'] ?? []);
         $value['sms']['otp_mode'] = 'off';
         return $value;
@@ -1865,17 +1865,17 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(is_array($pp_cod) && is_array($pp_bk) && (float) $pp_cod['discount'] === 0.0 && (float) $pp_bk['discount'] === 50.0, 'cash on delivery pays the full price; bKash gets the 50 off');
     check(abs((float) $pp_bk['total'] - ((float) $pp_cod['total'] - 50)) < 0.01, 'and its total is 50 lower');
     $pp_stale = $pp_place($pp_page, ['payment_method' => 'manual_bkash', 'trx_id' => $pp_trx(), 'expected_prepaid' => 20]);
-    check(is_wp_error($pp_stale) && $pp_stale->get_error_code() === 'noksha_price_changed' && (float) $pp_stale->get_error_data()['prepaid'] === 50.0, 'a page that showed another discount asks to confirm the new total');
+    check(is_wp_error($pp_stale) && $pp_stale->get_error_code() === 'bepari_price_changed' && (float) $pp_stale->get_error_data()['prepaid'] === 50.0, 'a page that showed another discount asks to confirm the new total');
     $pp_html = Renderer::article_for_post($pp_page);
-    check(str_contains($pp_html, 'value="manual_bkash"') && substr_count($pp_html, 'nk-pay-save') === 1 && str_contains($pp_html, 'Save ৳50') && str_contains($pp_html, 'data-prepaid-row hidden'), 'the page shows "Save ৳50" beside bKash only, and a hidden summary line');
+    check(str_contains($pp_html, 'value="manual_bkash"') && substr_count($pp_html, 'bpr-pay-save') === 1 && str_contains($pp_html, 'Save ৳50') && str_contains($pp_html, 'data-prepaid-row hidden'), 'the page shows "Save ৳50" beside bKash only, and a hidden summary line');
     $pp_checkout['prepaid'] = ['type' => 'percent', 'amount' => 10];
     Pages::update($pp_page, ['checkout' => $pp_checkout]);
     Pages::forget_cached($pp_page);
     $pp_pct = $pp_place($pp_page, ['payment_method' => 'manual_bkash', 'trx_id' => $pp_trx()]);
     check(is_array($pp_pct) && (float) $pp_pct['discount'] === round($pp_price * 0.1, 2), 'a percentage is taken off the products, not the delivery');
-    check(Noksha\Orders\Prepaid::label(['prepaid' => ['type' => 'percent', 'amount' => 10]], 'bn') === '10% ছাড়', 'the label reads "10% ছাড়" in Bangla');
-    check(Noksha\Orders\Prepaid::amount(['prepaid' => ['type' => 'fixed', 'amount' => 900]], 'sslcommerz', 480.0) === 480.0, 'a discount never goes below zero');
-    check(Noksha\Orders\Prepaid::clean(['type' => 'percent', 'amount' => 90])['amount'] === 50.0, 'a percentage is capped at 50');
+    check(Bepari\Orders\Prepaid::label(['prepaid' => ['type' => 'percent', 'amount' => 10]], 'bn') === '10% ছাড়', 'the label reads "10% ছাড়" in Bangla');
+    check(Bepari\Orders\Prepaid::amount(['prepaid' => ['type' => 'fixed', 'amount' => 900]], 'sslcommerz', 480.0) === 480.0, 'a discount never goes below zero');
+    check(Bepari\Orders\Prepaid::clean(['type' => 'percent', 'amount' => 90])['amount'] === 50.0, 'a percentage is capped at 50');
 
     // A store product: the WooCommerce order gets a "Prepaid discount" line and the totals agree.
     $pp_wc = Pages::create('single', 'en', 'Smoke prepaid store');
@@ -1888,12 +1888,12 @@ if (Noksha\Catalog\WcProduct::active()) {
     $pp_wc_order = is_array($pp_wc_row) ? wc_get_order((int) $pp_wc_row['wc_order_id']) : null;
     $pp_fees = $pp_wc_order ? array_map(static fn($fee) => $fee->get_name() . '=' . $fee->get_total(), array_values($pp_wc_order->get_fees())) : [];
     check($pp_wc_order && in_array('Prepaid discount=-40', $pp_fees, true) && (float) $pp_wc_order->get_total() === (float) $pp_wc_row['total'], 'the WooCommerce order has the discount line and the same total ' . wp_json_encode($pp_fees));
-    remove_filter('option_noksha_settings', $pp_wallet);
+    remove_filter('option_bepari_settings', $pp_wallet);
     wp_delete_post($pp_page, true);
     wp_delete_post($pp_wc, true);
 
     // ---- Columns and shortcodes ----
-    $col_clean = Noksha\Pages\Sanitizer::section(['id' => 's_cols0001', 'type' => 'columns', 'props' => [
+    $col_clean = Bepari\Pages\Sanitizer::section(['id' => 's_cols0001', 'type' => 'columns', 'props' => [
         'layout' => '1-1-1',
         'columns' => [
             ['blocks' => [
@@ -1902,49 +1902,49 @@ if (Noksha\Catalog\WcProduct::active()) {
                 ['type' => 'button', 'label' => 'Reviews', 'link' => '#reviews'],
                 ['type' => 'nonsense'],
             ]],
-            ['blocks' => array_fill(0, 9, ['type' => 'shortcode', 'code' => '<b>[nk_smoke_col]</b>'])],
+            ['blocks' => array_fill(0, 9, ['type' => 'shortcode', 'code' => '<b>[bpr_smoke_col]</b>'])],
             ['blocks' => [['type' => 'html', 'html' => '<div onclick="x()">ok</div><script>y()</script>'], ['type' => 'shortcode', 'code' => 'hello']]],
             ['blocks' => [['type' => 'text', 'body' => 'fourth']]],
         ],
     ]]);
     $col_c = $col_clean['props']['columns'];
-    check(count($col_c) === 3 && Noksha\Pages\Sanitizer::section(['type' => 'columns', 'props' => ['layout' => '9-9']])['props']['layout'] === '1-1', 'three columns for a three-column layout; an unknown layout becomes two');
-    check(count($col_c[0]['blocks']) === 3 && !str_contains($col_c[0]['blocks'][0]['body'], 'script') && $col_c[0]['blocks'][1]['link'] === '#nk-order' && $col_c[0]['blocks'][2]['link'] === '#reviews', 'unknown blocks and scripts are dropped; a javascript: link goes to the order form instead');
-    check(count($col_c[1]['blocks']) === 8 && $col_c[1]['blocks'][0]['code'] === '[nk_smoke_col]', 'at most eight blocks a column; a shortcode keeps only its text');
+    check(count($col_c) === 3 && Bepari\Pages\Sanitizer::section(['type' => 'columns', 'props' => ['layout' => '9-9']])['props']['layout'] === '1-1', 'three columns for a three-column layout; an unknown layout becomes two');
+    check(count($col_c[0]['blocks']) === 3 && !str_contains($col_c[0]['blocks'][0]['body'], 'script') && $col_c[0]['blocks'][1]['link'] === '#bpr-order' && $col_c[0]['blocks'][2]['link'] === '#reviews', 'unknown blocks and scripts are dropped; a javascript: link goes to the order form instead');
+    check(count($col_c[1]['blocks']) === 8 && $col_c[1]['blocks'][0]['code'] === '[bpr_smoke_col]', 'at most eight blocks a column; a shortcode keeps only its text');
     check(!str_contains($col_c[2]['blocks'][0]['html'], 'onclick') && !str_contains($col_c[2]['blocks'][0]['html'], 'script') && $col_c[2]['blocks'][1]['code'] === '', 'HTML is cleaned as in an HTML section; text that is not a shortcode is dropped');
 
-    add_shortcode('nk_smoke_col', static fn() => '<em class="nk-smoke-short">shortcode ran</em>');
+    add_shortcode('bpr_smoke_col', static fn() => '<em class="bpr-smoke-short">shortcode ran</em>');
     $col_page = Pages::create('blank', 'en', 'Smoke columns');
     $col_sections = Pages::payload($col_page)['sections'];
     $col_sections[] = ['id' => 's_cols0002', 'type' => 'columns', 'props' => [
         'title' => 'Side by side', 'layout' => '2-1', 'mobileReverse' => true, 'align' => 'center',
         'columns' => [
-            ['blocks' => [['type' => 'text', 'body' => '<p>Left text</p>'], ['type' => 'button', 'label' => 'Order', 'link' => '#nk-order']]],
-            ['blocks' => [['type' => 'shortcode', 'code' => '[nk_smoke_col]'], ['type' => 'image', 'url' => 'https://example.com/a.jpg', 'alt' => 'A jar']]],
+            ['blocks' => [['type' => 'text', 'body' => '<p>Left text</p>'], ['type' => 'button', 'label' => 'Order', 'link' => '#bpr-order']]],
+            ['blocks' => [['type' => 'shortcode', 'code' => '[bpr_smoke_col]'], ['type' => 'image', 'url' => 'https://example.com/a.jpg', 'alt' => 'A jar']]],
         ],
     ]];
-    $col_sections[] = ['id' => 's_short001', 'type' => 'shortcode', 'props' => ['code' => '[noksha_track_order lang="en"]']];
+    $col_sections[] = ['id' => 's_short001', 'type' => 'shortcode', 'props' => ['code' => '[bepari_track_order lang="en"]']];
     Pages::update($col_page, ['status' => 'publish', 'sections' => $col_sections]);
     Pages::forget_cached($col_page);
     $col_html = Renderer::article_for_post($col_page);
-    check(str_contains($col_html, 'nk-columns nk-cols-reverse nk-cols-center') && str_contains($col_html, 'nk-cols nk-cols-2_1') && substr_count($col_html, 'class="nk-col"') === 2, 'the row draws its columns with the chosen widths, order and alignment');
-    check(str_contains($col_html, '<em class="nk-smoke-short">shortcode ran</em>') && str_contains($col_html, 'href="#nk-order">Order</a>') && str_contains($col_html, 'alt="A jar"'), 'a shortcode in a column runs; the button and the picture are there');
-    check(str_contains($col_html, 'nk-shortcode-section') && str_contains($col_html, 'Track your order'), 'a Shortcode section runs a real shortcode (the tracking form)');
-    remove_shortcode('nk_smoke_col');
+    check(str_contains($col_html, 'bpr-columns bpr-cols-reverse bpr-cols-center') && str_contains($col_html, 'bpr-cols bpr-cols-2_1') && substr_count($col_html, 'class="bpr-col"') === 2, 'the row draws its columns with the chosen widths, order and alignment');
+    check(str_contains($col_html, '<em class="bpr-smoke-short">shortcode ran</em>') && str_contains($col_html, 'href="#bpr-order">Order</a>') && str_contains($col_html, 'alt="A jar"'), 'a shortcode in a column runs; the button and the picture are there');
+    check(str_contains($col_html, 'bpr-shortcode-section') && str_contains($col_html, 'Track your order'), 'a Shortcode section runs a real shortcode (the tracking form)');
+    remove_shortcode('bpr_smoke_col');
     wp_delete_post($col_page, true);
 
     // ---- Section looks, tabs and the order button ----
-    check(Noksha\Region\Phone::normalize('০১৭১২-৩৪৫৬৭৮') === '01712345678' && Noksha\Region\Phone::normalize('+৮৮০১৭১২৩৪৫৬৭৮') === '01712345678', 'a phone typed in Bangla digits is the same number');
-    $lk_style = Noksha\Pages\Sanitizer::section(['type' => 'text', 'name' => ' <b>My part</b> ', 'props' => ['body' => 'x'], 'style' => ['width' => 'full', 'align' => 'right', 'space' => 'none', 'pt' => '999', 'pl' => '-5', 'mt' => '-999', 'mb' => '12.6', 'mr' => '1px;color:red']]);
+    check(Bepari\Region\Phone::normalize('০১৭১২-৩৪৫৬৭৮') === '01712345678' && Bepari\Region\Phone::normalize('+৮৮০১৭১২৩৪৫৬৭৮') === '01712345678', 'a phone typed in Bangla digits is the same number');
+    $lk_style = Bepari\Pages\Sanitizer::section(['type' => 'text', 'name' => ' <b>My part</b> ', 'props' => ['body' => 'x'], 'style' => ['width' => 'full', 'align' => 'right', 'space' => 'none', 'pt' => '999', 'pl' => '-5', 'mt' => '-999', 'mb' => '12.6', 'mr' => '1px;color:red']]);
     $lk_s = $lk_style['style'];
     check($lk_s['width'] === 'full' && $lk_s['align'] === 'right' && $lk_s['space'] === 'none', 'width, alignment and no space are kept');
     check($lk_s['pt'] === '400' && $lk_s['pl'] === '0' && $lk_s['mt'] === '-200' && $lk_s['mb'] === '13' && $lk_s['mr'] === '', 'custom padding and margin stay inside their limits, as whole numbers');
     check($lk_style['name'] === 'My part', 'a section keeps its name as plain text');
-    $lk_bad = Noksha\Pages\Sanitizer::section(['type' => 'text', 'props' => ['body' => 'x'], 'style' => ['width' => 'huge', 'align' => 'justify']]);
+    $lk_bad = Bepari\Pages\Sanitizer::section(['type' => 'text', 'props' => ['body' => 'x'], 'style' => ['width' => 'huge', 'align' => 'justify']]);
     check($lk_bad['style']['width'] === 'normal' && $lk_bad['style']['align'] === '' && !isset($lk_bad['name']), 'unknown choices fall back; no name, no key');
-    $lk_tabs = Noksha\Pages\Sanitizer::section(['type' => 'tabs', 'props' => ['items' => array_merge([['title' => '', 'text' => '']], array_fill(0, 9, ['title' => 'Spec', 'text' => '<i>x</i>']))]]);
+    $lk_tabs = Bepari\Pages\Sanitizer::section(['type' => 'tabs', 'props' => ['items' => array_merge([['title' => '', 'text' => '']], array_fill(0, 9, ['title' => 'Spec', 'text' => '<i>x</i>']))]]);
     check(count($lk_tabs['props']['items']) === 6, 'tabs: empty ones are dropped, at most six');
-    $lk_cols = Noksha\Pages\Sanitizer::section(['type' => 'columns', 'props' => ['layout' => '1', 'gap' => 'wild', 'card' => 'soft', 'columns' => [['blocks' => [
+    $lk_cols = Bepari\Pages\Sanitizer::section(['type' => 'columns', 'props' => ['layout' => '1', 'gap' => 'wild', 'card' => 'soft', 'columns' => [['blocks' => [
         ['type' => 'badge', 'text' => 'New', 'tone' => 'pink'],
         ['type' => 'spacer', 'size' => 'xxl'],
         ['type' => 'icon', 'icon' => '../x', 'title' => 'Fast'],
@@ -1954,7 +1954,7 @@ if (Noksha\Catalog\WcProduct::active()) {
         ['type' => 'divider'],
     ]]]]])['props'];
     $lk_b = $lk_cols['columns'][0]['blocks'];
-    check(Noksha\Pages\Sanitizer::section(['type' => 'columns', 'props' => []])['props']['card'] === '', 'columns without a card choice have none');
+    check(Bepari\Pages\Sanitizer::section(['type' => 'columns', 'props' => []])['props']['card'] === '', 'columns without a card choice have none');
     check($lk_cols['gap'] === 'normal' && $lk_cols['card'] === 'soft' && $lk_b[0]['tone'] === 'brand' && $lk_b[1]['size'] === 'm' && $lk_b[2]['icon'] === 'check', 'new column choices fall back when unknown');
     check(!str_contains($lk_b[3]['link'], 'javascript') && $lk_b[4]['url'] === '' && !str_contains($lk_b[5]['text'], '<'), 'new column blocks drop script links, non-video addresses and tags');
 
@@ -1973,19 +1973,19 @@ if (Noksha\Catalog\WcProduct::active()) {
     ]]);
     Pages::forget_cached($lk_page);
     $lk_html = Renderer::article_for_post($lk_page);
-    preg_match_all('~\sid="(nk-tabs-[^"]+)"~', $lk_html, $lk_ids);
-    preg_match_all('~aria-controls="(nk-tabs-[^"]+)"~', $lk_html, $lk_controls);
+    preg_match_all('~\sid="(bpr-tabs-[^"]+)"~', $lk_html, $lk_ids);
+    preg_match_all('~aria-controls="(bpr-tabs-[^"]+)"~', $lk_html, $lk_controls);
     check(count($lk_ids[1]) === 8 && count(array_unique($lk_ids[1])) === 8, 'two copies of a tabs section get their own ids');
     check(count(array_unique($lk_controls[1])) === 4 && array_diff($lk_controls[1], $lk_ids[1]) === [], 'and every tab button points at a panel of its own');
-    preg_match('~<section[^>]*data-nk-sec="s_look0001"[^>]*>~', $lk_html, $lk_tag);
+    preg_match('~<section[^>]*data-bpr-sec="s_look0001"[^>]*>~', $lk_html, $lk_tag);
     $lk_tag = $lk_tag[0] ?? '';
-    check(str_contains($lk_tag, 'nk-width-wide') && str_contains($lk_tag, 'nk-align-center') && str_contains($lk_tag, 'padding-top:40px;') && str_contains($lk_tag, 'margin-bottom:-10px;'), 'the page draws the width, alignment and custom space');
-    check(str_contains($lk_html, 'data-ship-hint') && str_contains($lk_html, '<p class="nk-assurance">Pay when it arrives.</p>'), 'the order button has the delivery line and the promise under it');
-    check(str_contains($lk_html, 'href="#nk-order">Buy it now</a>'), 'the stuck button takes its own text');
+    check(str_contains($lk_tag, 'bpr-width-wide') && str_contains($lk_tag, 'bpr-align-center') && str_contains($lk_tag, 'padding-top:40px;') && str_contains($lk_tag, 'margin-bottom:-10px;'), 'the page draws the width, alignment and custom space');
+    check(str_contains($lk_html, 'data-ship-hint') && str_contains($lk_html, '<p class="bpr-assurance">Pay when it arrives.</p>'), 'the order button has the delivery line and the promise under it');
+    check(str_contains($lk_html, 'href="#bpr-order">Buy it now</a>'), 'the stuck button takes its own text');
     $lk_form['props']['sticky'] = 'off';
     Pages::update($lk_page, ['sections' => [$lk_form]]);
     Pages::forget_cached($lk_page);
-    check(!str_contains(Renderer::article_for_post($lk_page), 'nk-sticky-cta'), 'and can be turned off');
+    check(!str_contains(Renderer::article_for_post($lk_page), 'bpr-sticky-cta'), 'and can be turned off');
     wp_delete_post($lk_page, true);
 
     // ---- Written products, required items, section ids and the confirmation ----
@@ -2011,85 +2011,85 @@ if (Noksha\Catalog\WcProduct::active()) {
     $mx_sections[0]['anchor'] = '#my offer!';
     $mx_sections[0]['className'] = '.big-top  "x" big-top';
     $mx_sections[1]['anchor'] = 'myoffer';
-    $mx_sections[2]['anchor'] = 'nk-order';
+    $mx_sections[2]['anchor'] = 'bpr-order';
     Pages::update($mx_page, ['status' => 'publish', 'offer' => $mx_offer, 'checkout' => $mx_checkout, 'sections' => $mx_sections]);
     Pages::forget_cached($mx_page);
     $mx_saved = Pages::payload($mx_page);
     check($mx_saved['offer']['multi'] === true && count($mx_saved['offer']['customItems']) === 4 && count($mx_saved['offer']['items']) === 3, 'written products are kept; the one without a name stays off the page');
     check($mx_saved['offer']['customItems'][0]['selected'] === true, 'a required product is also ticked');
-    check($mx_saved['sections'][0]['anchor'] === 'myoffer' && $mx_saved['sections'][1]['anchor'] === 'myoffer-2' && !isset($mx_saved['sections'][2]['anchor']), 'section ids are cleaned, never repeat, and never take Noksha\'s own');
+    check($mx_saved['sections'][0]['anchor'] === 'myoffer' && $mx_saved['sections'][1]['anchor'] === 'myoffer-2' && !isset($mx_saved['sections'][2]['anchor']), 'section ids are cleaned, never repeat, and never take Bepari\'s own');
     check($mx_saved['sections'][0]['className'] === 'big-top x', 'classes are cleaned and listed once');
     $mx_html = Renderer::article_for_post($mx_page);
     check(preg_match('~<header[^>]*\sid="myoffer"[^>]*>~', $mx_html, $mx_tag) === 1 && str_contains($mx_tag[0], 'big-top x'), 'the page carries the id and classes');
-    check(substr_count($mx_html, 'data-pick="') === 3 && str_contains($mx_html, 'nk-pick-included') && preg_match('~data-pick="111111">.{0,80}checked disabled~s', $mx_html) === 1, 'cards: the required one is ticked, locked and marked');
+    check(substr_count($mx_html, 'data-pick="') === 3 && str_contains($mx_html, 'bpr-pick-included') && preg_match('~data-pick="111111">.{0,80}checked disabled~s', $mx_html) === 1, 'cards: the required one is ticked, locked and marked');
     $mx_buy = static fn(array $items, string $phone, array $more = []) => (new Checkout())->place($more + [
         'nonce' => PublicNonce::create(), 'page_id' => $mx_page, 'name' => 'Mira', 'phone' => $phone,
         'payment_method' => 'cod', 'items' => $items, 'session_id' => 'smokemx' . $phone,
     ]);
     $mx_without = $mx_buy([['id' => 222222, 'qty' => 1]], '01712350001');
-    check(is_wp_error($mx_without) && $mx_without->get_error_code() === 'noksha_required_item', 'an order without the required product is refused');
+    check(is_wp_error($mx_without) && $mx_without->get_error_code() === 'bepari_required_item', 'an order without the required product is refused');
     $mx_ok = $mx_buy([['id' => 111111, 'qty' => 2], ['id' => 333333, 'qty' => 1]], '01712350002', ['expected_items_total' => 1080]);
     $mx_order = is_array($mx_ok) ? Orders::find_by_number($mx_ok['orderNumber']) : null;
     $mx_lines = $mx_order ? Orders::items((int) $mx_order['id']) : [];
     check($mx_order && count($mx_lines) === 2 && (float) $mx_order['subtotal'] === 1080.0, 'the order has the written products at their prices');
     $mx_stale = $mx_buy([['id' => 111111, 'qty' => 1]], '01712350003', ['expected_items_total' => 1]);
-    check(is_wp_error($mx_stale) && $mx_stale->get_error_code() === 'noksha_price_changed', 'an old price on screen is not charged');
-    $mx_template = Noksha\Pages\Library::without_product($mx_saved['offer']);
+    check(is_wp_error($mx_stale) && $mx_stale->get_error_code() === 'bepari_price_changed', 'an old price on screen is not charged');
+    $mx_template = Bepari\Pages\Library::without_product($mx_saved['offer']);
     check($mx_template['multi'] === true && count($mx_template['customItems']) === 4, 'a saved template keeps written products');
 
     // Where the buyer lands.
-    check(Noksha\Pages\Sanitizer::checkout(['thanks' => ['mode' => 'elsewhere']])['thanks']['mode'] === 'same', 'an unknown confirmation choice means this page');
-    $mx_url = $mx_order ? Noksha\Front\Confirmation::url($mx_order) : '';
-    check($mx_url !== '' && str_starts_with($mx_url, get_permalink($mx_page)) && str_contains($mx_url, 'nk_key='), 'the confirmation is on the page itself by default');
+    check(Bepari\Pages\Sanitizer::checkout(['thanks' => ['mode' => 'elsewhere']])['thanks']['mode'] === 'same', 'an unknown confirmation choice means this page');
+    $mx_url = $mx_order ? Bepari\Front\Confirmation::url($mx_order) : '';
+    check($mx_url !== '' && str_starts_with($mx_url, get_permalink($mx_page)) && str_contains($mx_url, 'bpr_key='), 'the confirmation is on the page itself by default');
     parse_str((string) wp_parse_url($mx_url, PHP_URL_QUERY), $mx_query);
     $mx_get = $_GET;
-    $_GET['nk_order'] = (string) ($mx_query['nk_order'] ?? '');
-    $_GET['nk_key'] = (string) ($mx_query['nk_key'] ?? '');
+    $_GET['bpr_order'] = (string) ($mx_query['bpr_order'] ?? '');
+    $_GET['bpr_key'] = (string) ($mx_query['bpr_key'] ?? '');
     $mx_same = Renderer::article_for_post($mx_page);
-    check(str_contains($mx_same, 'nk-thanks') && str_contains($mx_same, 'nk-hero'), 'same page: the confirmation sits among the sections');
+    check(str_contains($mx_same, 'bpr-thanks') && str_contains($mx_same, 'bpr-hero'), 'same page: the confirmation sits among the sections');
     $mx_checkout['thanks'] = ['mode' => 'separate'];
     Pages::update($mx_page, ['checkout' => $mx_checkout]);
     Pages::forget_cached($mx_page);
     $mx_alone = Renderer::article_for_post($mx_page);
-    check(str_contains($mx_alone, 'nk-thanks-only') && !str_contains($mx_alone, 'nk-hero') && !str_contains($mx_alone, 'nk-sticky-cta'), 'a screen of its own: only the confirmation');
-    $_GET['nk_key'] = 'wrong';
-    check(str_contains(Renderer::article_for_post($mx_page), 'nk-hero'), 'without the right key the landing page shows as usual');
+    check(str_contains($mx_alone, 'bpr-thanks-only') && !str_contains($mx_alone, 'bpr-hero') && !str_contains($mx_alone, 'bpr-sticky-cta'), 'a screen of its own: only the confirmation');
+    $_GET['bpr_key'] = 'wrong';
+    check(str_contains(Renderer::article_for_post($mx_page), 'bpr-hero'), 'without the right key the landing page shows as usual');
     $_GET = $mx_get;
     $mx_wp = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Smoke thank you', 'post_content' => 'Thanks!']);
     $mx_checkout['thanks'] = ['mode' => 'page', 'pageId' => $mx_wp];
     Pages::update($mx_page, ['checkout' => $mx_checkout]);
     Pages::forget_cached($mx_page);
-    check(str_starts_with(Noksha\Front\Confirmation::url($mx_order), get_permalink($mx_wp)), 'a chosen WordPress page gets the buyer');
+    check(str_starts_with(Bepari\Front\Confirmation::url($mx_order), get_permalink($mx_wp)), 'a chosen WordPress page gets the buyer');
     wp_update_post(['ID' => $mx_wp, 'post_status' => 'draft']);
-    check(str_starts_with(Noksha\Front\Confirmation::url($mx_order), get_permalink($mx_page)), 'an unpublished page is not used');
+    check(str_starts_with(Bepari\Front\Confirmation::url($mx_order), get_permalink($mx_page)), 'an unpublished page is not used');
     wp_delete_post($mx_wp, true);
     wp_delete_post($mx_page, true);
 
     // ---- Updates and deleting the plugin ----
-    check(Noksha\Activator::code_is_current(), 'all of this version\'s code is loaded, so the upgrade can run');
+    check(Bepari\Activator::code_is_current(), 'all of this version\'s code is loaded, so the upgrade can run');
     check(Options::settings()['remove_data'] === false, 'deleting the plugin keeps the data unless the store turns that on');
     global $wpdb;
     $un_orders = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Orders::table());
-    $un_pages = (int) wp_count_posts('noksha_page')->publish;
+    $un_pages = (int) wp_count_posts('bepari_page')->publish;
     if (!defined('WP_UNINSTALL_PLUGIN')) {
-        define('WP_UNINSTALL_PLUGIN', 'noksha/noksha.php');
+        define('WP_UNINSTALL_PLUGIN', 'bepari/bepari.php');
     }
-    include NOKSHA_DIR . 'uninstall.php';
+    include BEPARI_DIR . 'uninstall.php';
     wp_cache_flush();
-    check((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Orders::table()) === $un_orders && (int) wp_count_posts('noksha_page')->publish === $un_pages
-        && get_option('noksha_settings') !== false && get_option('noksha_db_version') === Noksha\Activator::DB_VERSION, 'with it off, uninstall keeps orders, pages and settings');
+    check((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Orders::table()) === $un_orders && (int) wp_count_posts('bepari_page')->publish === $un_pages
+        && get_option('bepari_settings') !== false && get_option('bepari_db_version') === Bepari\Activator::DB_VERSION, 'with it off, uninstall keeps orders, pages and settings');
 
     // ---- Go live ----
-    $gl = Noksha\Admin\GoLive::class;
+    $gl = Bepari\Admin\GoLive::class;
     $gl_state = static function (array $report): array {
         return array_column($report['checks'], 'state', 'id');
     };
     $gl_settings = [];
     $gl_secrets = [];
-    add_filter('option_noksha_settings', $gl_s = static function ($value) use (&$gl_settings) {
+    add_filter('option_bepari_settings', $gl_s = static function ($value) use (&$gl_settings) {
         return array_replace_recursive($value, $gl_settings);
     });
-    add_filter('option_noksha_secrets', $gl_k = static function ($value) use (&$gl_secrets) {
+    add_filter('option_bepari_secrets', $gl_k = static function ($value) use (&$gl_secrets) {
         return array_replace((array) $value, $gl_secrets);
     });
     $gl_settings = [
@@ -2119,15 +2119,15 @@ if (Noksha\Catalog\WcProduct::active()) {
     $gl_settings = ['sms' => ['enabled' => false], 'gateways' => ['cod' => ['enabled' => false], 'manual_bkash' => ['enabled' => false], 'manual_nagad' => ['enabled' => false], 'sslcommerz' => ['enabled' => false]]];
     $gl_s3 = $gl_state($gl::report());
     check($gl_s3['sms_off'] === 'warn' && $gl_s3['payments_on'] === 'fail', 'SMS off is a warning; no way to pay stops orders');
-    remove_filter('option_noksha_settings', $gl_s);
-    remove_filter('option_noksha_secrets', $gl_k);
+    remove_filter('option_bepari_settings', $gl_s);
+    remove_filter('option_bepari_secrets', $gl_k);
     $gl_user = get_current_user_id();
     wp_set_current_user(0);
-    check(in_array(rest_do_request(new WP_REST_Request('GET', '/noksha/v1/go-live'))->get_status(), [401, 403], true), 'only the shop can read the checklist');
+    check(in_array(rest_do_request(new WP_REST_Request('GET', '/bepari/v1/go-live'))->get_status(), [401, 403], true), 'only the shop can read the checklist');
     wp_set_current_user($gl_user);
 
     // ---- Scheduled tasks running late ----
-    $cw = Noksha\Support\CronWatch::class;
+    $cw = Bepari\Support\CronWatch::class;
     $cw_before = get_option($cw::OPTION);
     $cw::ensure_scheduled(); // the uninstall check above cleared it
     check((bool) wp_next_scheduled($cw::HOOK), 'the heartbeat task is scheduled');
@@ -2154,15 +2154,15 @@ if (Noksha\Catalog\WcProduct::active()) {
     check($cw::status($cw_now + 600)['silent'] === 0, 'the first beat is recorded');
     check(str_contains($cw::status()['command'], 'wp-cron.php') && str_contains($cw::status()['define'], 'DISABLE_WP_CRON'), 'with the cron command and the config line to copy');
     $cw_settings = ['sms' => ['enabled' => true, 'events' => ['abandoned' => ['enabled' => true]]]];
-    add_filter('option_noksha_settings', $cw_f = static function ($value) use (&$cw_settings) {
+    add_filter('option_bepari_settings', $cw_f = static function ($value) use (&$cw_settings) {
         return array_replace_recursive($value, $cw_settings);
     });
     $cw_set(['started' => $cw_now - DAY_IN_SECONDS, 'last' => $cw_now - 2 * HOUR_IN_SECONDS, 'gaps' => []]);
-    $cw_report = array_column(Noksha\Admin\GoLive::report()['checks'], 'state', 'id');
+    $cw_report = array_column(Bepari\Admin\GoLive::report()['checks'], 'state', 'id');
     check(($cw_report['cron'] ?? '') === 'warn', 'go live warns when a reminder SMS is on and tasks are late');
     $cw_settings = ['sms' => ['enabled' => false], 'gateways' => ['manual_bkash' => ['auto_verify' => false], 'manual_nagad' => ['auto_verify' => false]]];
-    check(!isset(array_column(Noksha\Admin\GoLive::report()['checks'], 'state', 'id')['cron']), 'and says nothing when no task needs to be on time');
-    remove_filter('option_noksha_settings', $cw_f);
+    check(!isset(array_column(Bepari\Admin\GoLive::report()['checks'], 'state', 'id')['cron']), 'and says nothing when no task needs to be on time');
+    remove_filter('option_bepari_settings', $cw_f);
     if ($cw_before !== false) {
         update_option($cw::OPTION, $cw_before, false);
     }
@@ -2171,14 +2171,14 @@ if (Noksha\Catalog\WcProduct::active()) {
     $se_user = get_current_user_id();
     $se_show = static function (): string {
         ob_start();
-        noksha_activation_notice();
+        bepari_activation_notice();
         return (string) ob_get_clean();
     };
-    update_option('noksha_activation_error', 'Something broke', false);
+    update_option('bepari_activation_error', 'Something broke', false);
     wp_set_current_user(0);
-    check($se_show() === '' && get_option('noksha_activation_error') === 'Something broke', 'a visitor neither sees nor uses up a start-up error');
+    check($se_show() === '' && get_option('bepari_activation_error') === 'Something broke', 'a visitor neither sees nor uses up a start-up error');
     wp_set_current_user((int) get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0]);
-    check(str_contains($se_show(), 'Noksha: Something broke') && $se_show() === '', 'an administrator sees it once, and it does not stay');
+    check(str_contains($se_show(), 'Bepari: Something broke') && $se_show() === '', 'an administrator sees it once, and it does not stay');
     wp_set_current_user($se_user);
 
     // ---- The page link follows the title until it is chosen or published ----
@@ -2215,16 +2215,16 @@ if (Noksha\Catalog\WcProduct::active()) {
     }
 
     // ---- Old data cleanup ----
-    $cl = Noksha\Support\Cleanup::class;
+    $cl = Bepari\Support\Cleanup::class;
     global $wpdb;
-    $cl_events = Noksha\Analytics\Tracker::table();
-    $cl_leads = Noksha\Leads\Repository::table();
+    $cl_events = Bepari\Analytics\Tracker::table();
+    $cl_leads = Bepari\Leads\Repository::table();
     $cl_ago = static fn (int $days): string => wp_date('Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS);
-    $wpdb->query("DELETE FROM {$cl_events} WHERE session_id LIKE 'nkcl-%'"); // phpcs:ignore
-    $wpdb->query("DELETE FROM {$cl_leads} WHERE name LIKE 'NKCL %'"); // phpcs:ignore
+    $wpdb->query("DELETE FROM {$cl_events} WHERE session_id LIKE 'bprcl-%'"); // phpcs:ignore
+    $wpdb->query("DELETE FROM {$cl_leads} WHERE name LIKE 'BPRCL %'"); // phpcs:ignore
     foreach ([['old', 200], ['mid', 100], ['new', 5]] as [$cl_tag, $cl_days]) {
-        $wpdb->insert($cl_events, ['page_id' => 0, 'event_name' => 'page_view', 'session_id' => 'nkcl-' . $cl_tag, 'created_at' => $cl_ago($cl_days)]);
-        $wpdb->insert($cl_leads, ['page_id' => 0, 'phone' => '01711880000', 'name' => 'NKCL ' . $cl_tag, 'created_at' => $cl_ago($cl_days), 'updated_at' => $cl_ago($cl_days)]);
+        $wpdb->insert($cl_events, ['page_id' => 0, 'event_name' => 'page_view', 'session_id' => 'bprcl-' . $cl_tag, 'created_at' => $cl_ago($cl_days)]);
+        $wpdb->insert($cl_leads, ['page_id' => 0, 'phone' => '01711880000', 'name' => 'BPRCL ' . $cl_tag, 'created_at' => $cl_ago($cl_days), 'updated_at' => $cl_ago($cl_days)]);
     }
     $cl_orders = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Orders::table());
     $cl_has = static fn (string $table, string $column, string $like): int => (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE %i LIKE %s', $table, $column, $like));
@@ -2232,17 +2232,17 @@ if (Noksha\Catalog\WcProduct::active()) {
     $cl_before = $cl::status();
     check($cl_before['pending']['events'] >= 1 && $cl_before['pending']['leads'] >= 1, 'the screen can say how much is due');
     $cl_ran = $cl::run();
-    check($cl_ran['events'] >= 1 && $cl_ran['leads'] >= 1 && $cl_has($cl_events, 'session_id', 'nkcl-old') === 0 && $cl_has($cl_leads, 'name', 'NKCL old') === 0, 'a run removes what is older than the limit');
-    check($cl_has($cl_events, 'session_id', 'nkcl-mid') === 1 && $cl_has($cl_events, 'session_id', 'nkcl-new') === 1 && $cl_has($cl_leads, 'name', 'NKCL mid') === 1 && $cl_has($cl_leads, 'name', 'NKCL new') === 1, 'and keeps what is newer');
+    check($cl_ran['events'] >= 1 && $cl_ran['leads'] >= 1 && $cl_has($cl_events, 'session_id', 'bprcl-old') === 0 && $cl_has($cl_leads, 'name', 'BPRCL old') === 0, 'a run removes what is older than the limit');
+    check($cl_has($cl_events, 'session_id', 'bprcl-mid') === 1 && $cl_has($cl_events, 'session_id', 'bprcl-new') === 1 && $cl_has($cl_leads, 'name', 'BPRCL mid') === 1 && $cl_has($cl_leads, 'name', 'BPRCL new') === 1, 'and keeps what is newer');
     check((int) $wpdb->get_var('SELECT COUNT(*) FROM ' . Orders::table()) === $cl_orders, 'orders are never touched');
     check($cl::status()['last']['events'] === $cl_ran['events'] && $cl::status()['pending'] === ['events' => 0, 'leads' => 0], 'the last run is remembered and nothing is left due');
-    add_filter('option_noksha_settings', $cl_s = static function ($value) {
+    add_filter('option_bepari_settings', $cl_s = static function ($value) {
         $value['cleanup'] = ['events_days' => 90, 'leads_days' => 0];
         return $value;
     });
     $cl_90 = $cl::run();
-    check($cl_90['events'] >= 1 && $cl_has($cl_events, 'session_id', 'nkcl-mid') === 0 && $cl_has($cl_events, 'session_id', 'nkcl-new') === 1 && $cl_has($cl_leads, 'name', 'NKCL mid') === 1 && $cl_90['leads'] === 0, '90 days takes the 100-day-old page view; "for ever" leaves the unfinished orders alone');
-    remove_filter('option_noksha_settings', $cl_s);
+    check($cl_90['events'] >= 1 && $cl_has($cl_events, 'session_id', 'bprcl-mid') === 0 && $cl_has($cl_events, 'session_id', 'bprcl-new') === 1 && $cl_has($cl_leads, 'name', 'BPRCL mid') === 1 && $cl_90['leads'] === 0, '90 days takes the 100-day-old page view; "for ever" leaves the unfinished orders alone');
+    remove_filter('option_bepari_settings', $cl_s);
     $cl_saved = Options::update_settings(['cleanup' => ['events_days' => 7, 'leads_days' => 365]]);
     check($cl_saved['cleanup'] === ['events_days' => 180, 'leads_days' => 365], 'a limit that is not on the list becomes the default');
     Options::update_settings(['cleanup' => ['events_days' => 180, 'leads_days' => 180]]);
@@ -2251,22 +2251,22 @@ if (Noksha\Catalog\WcProduct::active()) {
     check((bool) $wpdb->get_row("SHOW INDEX FROM {$cl_events} WHERE Key_name = 'created_at'"), 'page views have an index on their date');
     $cl_user = get_current_user_id();
     wp_set_current_user((int) get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0]);
-    $wpdb->insert($cl_events, ['page_id' => 0, 'event_name' => 'page_view', 'session_id' => 'nkcl-old', 'created_at' => $cl_ago(400)]);
-    check(rest_do_request(new WP_REST_Request('GET', '/noksha/v1/cleanup'))->get_data()['pending']['events'] >= 1, 'REST: the due figures');
-    check(rest_do_request(new WP_REST_Request('POST', '/noksha/v1/cleanup/run'))->get_data()['last']['events'] >= 1 && $cl_has($cl_events, 'session_id', 'nkcl-old') === 0, 'REST: clean now');
+    $wpdb->insert($cl_events, ['page_id' => 0, 'event_name' => 'page_view', 'session_id' => 'bprcl-old', 'created_at' => $cl_ago(400)]);
+    check(rest_do_request(new WP_REST_Request('GET', '/bepari/v1/cleanup'))->get_data()['pending']['events'] >= 1, 'REST: the due figures');
+    check(rest_do_request(new WP_REST_Request('POST', '/bepari/v1/cleanup/run'))->get_data()['last']['events'] >= 1 && $cl_has($cl_events, 'session_id', 'bprcl-old') === 0, 'REST: clean now');
     wp_set_current_user(0);
-    check(in_array(rest_do_request(new WP_REST_Request('POST', '/noksha/v1/cleanup/run'))->get_status(), [401, 403], true), 'only the shop owner can clean');
+    check(in_array(rest_do_request(new WP_REST_Request('POST', '/bepari/v1/cleanup/run'))->get_status(), [401, 403], true), 'only the shop owner can clean');
     wp_set_current_user($cl_user);
-    $wpdb->query("DELETE FROM {$cl_events} WHERE session_id LIKE 'nkcl-%'"); // phpcs:ignore
-    $wpdb->query("DELETE FROM {$cl_leads} WHERE name LIKE 'NKCL %'"); // phpcs:ignore
+    $wpdb->query("DELETE FROM {$cl_events} WHERE session_id LIKE 'bprcl-%'"); // phpcs:ignore
+    $wpdb->query("DELETE FROM {$cl_leads} WHERE name LIKE 'BPRCL %'"); // phpcs:ignore
 
     // ---- A buyer's data: find, copy, erase ----
-    $pd = Noksha\Privacy\PersonalData::class;
+    $pd = Bepari\Privacy\PersonalData::class;
     global $wpdb;
     $pd_orders = Orders::table();
     $pd_phone = '01711990011';
     $pd_other = '01711990022';
-    $wpdb->query("DELETE FROM {$pd_orders} WHERE order_number LIKE 'NKPRIV-%'"); // phpcs:ignore
+    $wpdb->query("DELETE FROM {$pd_orders} WHERE order_number LIKE 'BPRPRIV-%'"); // phpcs:ignore
     $pd_now = current_time('mysql');
     $pd_row = static fn (string $number, string $status, string $phone, string $email) => [
         'order_number' => $number, 'status' => $status, 'customer_name' => 'Rahim Uddin', 'phone' => $phone, 'email' => $email,
@@ -2274,50 +2274,50 @@ if (Noksha\Catalog\WcProduct::active()) {
         'attribution' => '{"utm_source":"facebook","cip":"203.0.113.9","cua":"TestBrowser/1.0"}', 'session_id' => 'sess-priv',
         'extra' => '[{"label":"Size","value":"XL"}]', 'created_at' => $pd_now, 'updated_at' => $pd_now,
     ];
-    $wpdb->insert($pd_orders, $pd_row('NKPRIV-1', 'delivered', $pd_phone, 'rahim@example.com'));
+    $wpdb->insert($pd_orders, $pd_row('BPRPRIV-1', 'delivered', $pd_phone, 'rahim@example.com'));
     $pd_id1 = (int) $wpdb->insert_id;
-    $wpdb->insert($pd_orders, $pd_row('NKPRIV-2', 'pending', $pd_phone, 'rahim@example.com'));
+    $wpdb->insert($pd_orders, $pd_row('BPRPRIV-2', 'pending', $pd_phone, 'rahim@example.com'));
     $pd_id2 = (int) $wpdb->insert_id;
-    $wpdb->insert($pd_orders, $pd_row('NKPRIV-3', 'delivered', $pd_phone, ''));
+    $wpdb->insert($pd_orders, $pd_row('BPRPRIV-3', 'delivered', $pd_phone, ''));
     $pd_id3 = (int) $wpdb->insert_id;
-    $wpdb->insert($pd_orders, $pd_row('NKPRIV-4', 'delivered', $pd_other, 'other@example.com'));
+    $wpdb->insert($pd_orders, $pd_row('BPRPRIV-4', 'delivered', $pd_other, 'other@example.com'));
     $pd_id4 = (int) $wpdb->insert_id;
     $wpdb->insert(Orders::payments_table(), ['order_id' => $pd_id1, 'gateway' => 'sslcommerz', 'raw_response' => '{"cus_name":"Rahim Uddin"}', 'created_at' => $pd_now, 'updated_at' => $pd_now]);
     Orders::add_note($pd_id1, 'Rahim asked to deliver to the office');
-    $wpdb->insert(Noksha\Leads\Repository::table(), ['page_id' => 0, 'phone' => $pd_phone, 'name' => 'Rahim', 'created_at' => $pd_now, 'updated_at' => $pd_now]);
-    $wpdb->insert(Noksha\Leads\Repository::table(), ['page_id' => 0, 'phone' => $pd_other, 'name' => 'Someone else', 'created_at' => $pd_now, 'updated_at' => $pd_now]);
+    $wpdb->insert(Bepari\Leads\Repository::table(), ['page_id' => 0, 'phone' => $pd_phone, 'name' => 'Rahim', 'created_at' => $pd_now, 'updated_at' => $pd_now]);
+    $wpdb->insert(Bepari\Leads\Repository::table(), ['page_id' => 0, 'phone' => $pd_other, 'name' => 'Someone else', 'created_at' => $pd_now, 'updated_at' => $pd_now]);
     $pd_review = wp_insert_comment(['comment_post_ID' => 1, 'comment_author' => 'Rahim', 'comment_content' => 'Good cloth', 'comment_type' => 'review', 'comment_approved' => 1]);
-    update_comment_meta($pd_review, '_noksha_order', $pd_id1);
-    Noksha\Support\Failures::add('sms', '1007', ['phone' => $pd_phone, 'order_id' => $pd_id1]);
-    Noksha\Support\Failures::add('sms', '1007', ['phone' => $pd_other]);
+    update_comment_meta($pd_review, '_bepari_order', $pd_id1);
+    Bepari\Support\Failures::add('sms', '1007', ['phone' => $pd_phone, 'order_id' => $pd_id1]);
+    Bepari\Support\Failures::add('sms', '1007', ['phone' => $pd_other]);
 
     $pd_by_email = $pd::find('Rahim@Example.com', '');
-    check(array_column($pd_by_email['orders'], 'order_number') === ['NKPRIV-1', 'NKPRIV-2'] && count($pd_by_email['leads']) === 1 && $pd_by_email['leads'][0]['phone'] === $pd_phone, 'by email: that email\'s orders, and the unfinished orders on their phone; not another buyer');
+    check(array_column($pd_by_email['orders'], 'order_number') === ['BPRPRIV-1', 'BPRPRIV-2'] && count($pd_by_email['leads']) === 1 && $pd_by_email['leads'][0]['phone'] === $pd_phone, 'by email: that email\'s orders, and the unfinished orders on their phone; not another buyer');
     $pd_by_phone = $pd::find('', '+880 1711-990011');
-    check(array_column($pd_by_phone['orders'], 'order_number') === ['NKPRIV-1', 'NKPRIV-2', 'NKPRIV-3'], 'by phone, written any way: also the order that has no email');
+    check(array_column($pd_by_phone['orders'], 'order_number') === ['BPRPRIV-1', 'BPRPRIV-2', 'BPRPRIV-3'], 'by phone, written any way: also the order that has no email');
     check($pd::find('', '')['orders'] === [] && $pd::find('not an email', '')['orders'] === [], 'nothing typed finds nothing');
-    check($pd::resolve('NKPRIV-3') === ['email' => '', 'phone' => $pd_phone] && $pd::resolve('a@b.com')['email'] === 'a@b.com', 'an order number leads to its phone; an @ is an email');
+    check($pd::resolve('BPRPRIV-3') === ['email' => '', 'phone' => $pd_phone] && $pd::resolve('a@b.com')['email'] === 'a@b.com', 'an order number leads to its phone; an @ is an email');
 
     $pd_groups = $pd::export($pd_by_phone);
     $pd_text = wp_json_encode($pd_groups);
     check(count($pd_groups) === 5 && str_contains($pd_text, '203.0.113.9') && str_contains($pd_text, 'House 5') && str_contains($pd_text, 'facebook') && str_contains($pd_text, 'Good cloth') && str_contains($pd_text, 'Size'), 'the copy has the orders, the unfinished order, the review, the address, IP and campaign');
     $pd_wp = $pd::wp_export('rahim@example.com');
-    check($pd_wp['done'] && count($pd_wp['data']) === 4 && isset(apply_filters('wp_privacy_personal_data_exporters', [])['noksha']) && isset(apply_filters('wp_privacy_personal_data_erasers', [])['noksha']), 'WordPress\'s own export tool includes Noksha');
+    check($pd_wp['done'] && count($pd_wp['data']) === 4 && isset(apply_filters('wp_privacy_personal_data_exporters', [])['bepari']) && isset(apply_filters('wp_privacy_personal_data_erasers', [])['bepari']), 'WordPress\'s own export tool includes Bepari');
 
     $pd_done = $pd::wp_erase('rahim@example.com');
-    check($pd_done['items_removed'] && $pd_done['items_retained'] && count($pd_done['messages']) === 1 && str_contains($pd_done['messages'][0], 'NKPRIV-2'), 'erasing keeps the open order and says so');
+    check($pd_done['items_removed'] && $pd_done['items_retained'] && count($pd_done['messages']) === 1 && str_contains($pd_done['messages'][0], 'BPRPRIV-2'), 'erasing keeps the open order and says so');
     $pd_one = Orders::find($pd_id1);
     check($pd_one['customer_name'] === '[erased]' && $pd_one['phone'] === '' && $pd_one['email'] === '' && $pd_one['address'] === '' && $pd_one['customer_note'] === '' && $pd_one['attribution'] === '' && $pd_one['session_id'] === '' && $pd_one['extra'] === '', 'a finished order loses every personal detail');
-    check((float) $pd_one['total'] === 1250.0 && $pd_one['status'] === 'delivered' && $pd_one['district_name'] === 'Dhaka' && $pd_one['order_number'] === 'NKPRIV-1', 'and keeps what the books and reports need');
+    check((float) $pd_one['total'] === 1250.0 && $pd_one['status'] === 'delivered' && $pd_one['district_name'] === 'Dhaka' && $pd_one['order_number'] === 'BPRPRIV-1', 'and keeps what the books and reports need');
     check(Orders::notes($pd_id1) !== [] && count(Orders::notes($pd_id1)) === 1 && Orders::notes($pd_id1)[0]['note'] === 'Personal data erased.', 'its notes are replaced by one line saying so');
     // get_var() answers null for an empty text, so the row itself is read.
     $pd_pay = $wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE order_id = %d', Orders::payments_table(), $pd_id1), ARRAY_A);
     check(is_array($pd_pay) && $pd_pay['raw_response'] === '' && $pd_pay['gateway'] === 'sslcommerz', 'the payment replies are cleared');
     check(Orders::find($pd_id2)['customer_name'] === 'Rahim Uddin' && Orders::find($pd_id2)['phone'] === $pd_phone, 'the open order is untouched');
-    check((int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE phone = %s', Noksha\Leads\Repository::table(), $pd_phone)) === 0 && (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE phone = %s', Noksha\Leads\Repository::table(), $pd_other)) === 1, 'the unfinished orders go, another buyer\'s stay');
+    check((int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE phone = %s', Bepari\Leads\Repository::table(), $pd_phone)) === 0 && (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE phone = %s', Bepari\Leads\Repository::table(), $pd_other)) === 1, 'the unfinished orders go, another buyer\'s stay');
     $pd_comment = get_comment($pd_review);
     check($pd_comment->comment_author === 'Anonymous' && $pd_comment->comment_content === 'Good cloth', 'the review keeps its words and loses the name');
-    check(array_column(Noksha\Support\Failures::all(), 'phone') === [$pd_other], 'the failure log forgets this buyer, not others');
+    check(array_column(Bepari\Support\Failures::all(), 'phone') === [$pd_other], 'the failure log forgets this buyer, not others');
     check(Orders::find($pd_id4)['customer_name'] === 'Rahim Uddin' && Orders::find($pd_id3)['customer_name'] === 'Rahim Uddin', 'an order not asked for stays; a phone-only order is not reached by an email request');
 
     $pd_again = $pd::erase($pd::find('', $pd_phone));
@@ -2328,34 +2328,34 @@ if (Noksha\Catalog\WcProduct::active()) {
     $pd_user = get_current_user_id();
     $pd_admin = (int) get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0];
     wp_set_current_user($pd_admin);
-    $pd_req = new WP_REST_Request('POST', '/noksha/v1/privacy/find');
-    $pd_req->set_param('query', 'NKPRIV-4');
+    $pd_req = new WP_REST_Request('POST', '/bepari/v1/privacy/find');
+    $pd_req->set_param('query', 'BPRPRIV-4');
     $pd_sum = rest_do_request($pd_req)->get_data();
     check(count($pd_sum['orders']) === 1 && $pd_sum['orders'][0]['erasable'] && $pd_sum['leads'] === 1, 'the screen finds a buyer by order number');
-    $pd_req = new WP_REST_Request('POST', '/noksha/v1/privacy/export');
+    $pd_req = new WP_REST_Request('POST', '/bepari/v1/privacy/export');
     $pd_req->set_param('query', $pd_other);
     check(count(rest_do_request($pd_req)->get_data()['groups']) === 2, 'and downloads a copy');
-    $pd_req = new WP_REST_Request('POST', '/noksha/v1/privacy/erase');
+    $pd_req = new WP_REST_Request('POST', '/bepari/v1/privacy/erase');
     $pd_req->set_param('query', $pd_other);
     $pd_out = rest_do_request($pd_req)->get_data();
     check($pd_out['removed'] === 2 && $pd_out['summary']['orders'] === [] && Orders::find($pd_id4)['email'] === '', 'and erases');
     wp_set_current_user(0);
-    check(in_array(rest_do_request(new WP_REST_Request('POST', '/noksha/v1/privacy/erase'))->get_status(), [401, 403], true), 'only the shop owner can erase');
+    check(in_array(rest_do_request(new WP_REST_Request('POST', '/bepari/v1/privacy/erase'))->get_status(), [401, 403], true), 'only the shop owner can erase');
     wp_set_current_user($pd_user);
-    $pd_policy = wp_json_encode(array_map(static fn () => 1, [])) . (new ReflectionMethod(Noksha\Admin\Privacy::class, 'content'))->invoke(new Noksha\Admin\Privacy());
+    $pd_policy = wp_json_encode(array_map(static fn () => 1, [])) . (new ReflectionMethod(Bepari\Admin\Privacy::class, 'content'))->invoke(new Bepari\Admin\Privacy());
     check(str_contains($pd_policy, 'Delivery problems'), 'the suggested policy text mentions the failure log');
 
-    $wpdb->query("DELETE FROM {$pd_orders} WHERE order_number LIKE 'NKPRIV-%'"); // phpcs:ignore
+    $wpdb->query("DELETE FROM {$pd_orders} WHERE order_number LIKE 'BPRPRIV-%'"); // phpcs:ignore
     $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE order_id IN (%d, %d, %d, %d)', Orders::notes_table(), $pd_id1, $pd_id2, $pd_id3, $pd_id4));
     $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE order_id IN (%d, %d, %d, %d)', Orders::payments_table(), $pd_id1, $pd_id2, $pd_id3, $pd_id4));
-    $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE name IN (%s, %s)', Noksha\Leads\Repository::table(), 'Rahim', 'Someone else'));
+    $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE name IN (%s, %s)', Bepari\Leads\Repository::table(), 'Rahim', 'Someone else'));
     wp_delete_comment($pd_review, true);
-    Noksha\Support\Failures::clear();
+    Bepari\Support\Failures::clear();
 
     // ---- Failure log ----
-    $fl = Noksha\Support\Failures::class;
-    $sb = Noksha\Notify\SmsBalance::class;
-    $sms_class = Noksha\Notify\Sms::class;
+    $fl = Bepari\Support\Failures::class;
+    $sb = Bepari\Notify\SmsBalance::class;
+    $sms_class = Bepari\Notify\Sms::class;
     $fl_before = get_option($fl::OPTION);
     $sb_before = get_option($sb::OPTION);
     $fl::clear();
@@ -2373,20 +2373,20 @@ if (Noksha\Catalog\WcProduct::active()) {
         }
         return $pre;
     }, 10, 3);
-    add_filter('option_noksha_settings', $fl_s = static function ($value) {
+    add_filter('option_bepari_settings', $fl_s = static function ($value) {
         $value['sms']['enabled'] = true;
         $value['sms']['low_balance'] = 100;
         return $value;
     });
-    add_filter('option_noksha_secrets', $fl_k = static function ($value) {
+    add_filter('option_bepari_secrets', $fl_k = static function ($value) {
         return array_replace((array) $value, ['sms_api_key' => 'SECRETKEY123']);
     });
     check($sms_class::mode() === 'wait', 'a command line or scheduled task waits for the SMS provider');
-    $fl_sent = $sms_class::send('01711000000', 'hello', ['context' => 'placed', 'order_id' => 999001, 'order' => 'NK-1']);
+    $fl_sent = $sms_class::send('01711000000', 'hello', ['context' => 'placed', 'order_id' => 999001, 'order' => 'BP-1']);
     $fl_rows = $fl::all();
-    check(!$fl_sent && count($fl_rows) === 1 && $fl_rows[0]['code'] === '1007' && $fl_rows[0]['phone'] === '01711000000' && $fl_rows[0]['order'] === 'NK-1', 'a refusal inside an HTTP 200 answer is a failed SMS, with its order');
+    check(!$fl_sent && count($fl_rows) === 1 && $fl_rows[0]['code'] === '1007' && $fl_rows[0]['phone'] === '01711000000' && $fl_rows[0]['order'] === 'BP-1', 'a refusal inside an HTTP 200 answer is a failed SMS, with its order');
     check($sb::status()['state'] === 'empty', 'a refusal for lack of money marks the balance as used up');
-    $sms_class::send('01711000000', 'hello', ['context' => 'placed', 'order_id' => 999001, 'order' => 'NK-1']);
+    $sms_class::send('01711000000', 'hello', ['context' => 'placed', 'order_id' => 999001, 'order' => 'BP-1']);
     check(count($fl::all()) === 1 && $fl::all()[0]['count'] === 2, 'the same failure again only counts up');
     $fl_answer = '{"response_code":202}';
     check($sms_class::send('01711000000', 'hello') && count($fl::all()) === 1, 'an accepted SMS adds nothing');
@@ -2398,7 +2398,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     $fl_codes = array_count_values(array_column($fl::all(), 'code'));
     check(($fl_codes['request_failed'] ?? 0) === 3 && ($fl_codes['not_checked'] ?? 0) === 2 && !$fl_calls[4]['blocking'], 'a provider that does not answer is waited for three times, then not');
     check(!str_contains(wp_json_encode($fl::all()), 'SECRETKEY123'), 'saved keys never reach the log');
-    add_filter('noksha_sms_mode', $fl_after = static fn () => 'after');
+    add_filter('bepari_sms_mode', $fl_after = static fn () => 'after');
     (new ReflectionProperty($sms_class, 'unanswered'))->setValue(null, 0);
     $fl_answer = '{"response_code":1032}';
     $fl_calls = [];
@@ -2406,7 +2406,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     $fl_early = count($fl_calls);
     $sms_class::flush();
     check($fl_queued && $fl_early === 0 && count($fl_calls) === 1 && $fl_calls[0]['blocking'] && $fl::all()[0]['code'] === '1032', 'on a web request the SMS goes after the page, and its answer is still read');
-    remove_filter('noksha_sms_mode', $fl_after);
+    remove_filter('bepari_sms_mode', $fl_after);
     $fl_answer = '{"response_code":1011}';
     check(!$sms_class::send_test('01711000000')['ok'], 'the test SMS button reports a refusal');
     $fl_answer = '{"response_code":202,"balance":"45.50"}';
@@ -2416,20 +2416,20 @@ if (Noksha\Catalog\WcProduct::active()) {
     $fl_answer = '{"response_code":1011}';
     $fl_unread = $sb::refresh();
     check($fl_unread['state'] === 'unknown' && $fl_unread['error'] === '1011', 'a refused balance question leaves it unknown');
-    $fl_gl = array_column(Noksha\Admin\GoLive::report()['checks'], 'state', 'id');
+    $fl_gl = array_column(Bepari\Admin\GoLive::report()['checks'], 'state', 'id');
     check(!isset($fl_gl['sms_balance']), 'go live says nothing about an unknown balance');
     $fl_answer = '{"balance":0}';
     $sb::refresh();
-    $fl_report = Noksha\Admin\GoLive::report();
+    $fl_report = Bepari\Admin\GoLive::report();
     check(array_column($fl_report['checks'], 'state', 'id')['sms_balance'] === 'fail' && $fl_report['failures'] > 0, 'go live fails on a used up balance and counts the failures');
     $fl::clear();
     $fl::add('courier', 'courier_failed', ['order_id' => 999002, 'context' => 'steadfast', 'detail' => '<b>no</b>']);
     $fl::add('wallet', 'mismatch', ['order_id' => 999002, 'context' => 'manual_bkash']);
     $fl::add('nonsense', 'x');
     check(count($fl::all()) === 2 && $fl::all()[1]['detail'] === 'no', 'courier and wallet failures are kept as plain text');
-    do_action('noksha_order_status_changed', 999002, 'pending', 'confirmed');
+    do_action('bepari_order_status_changed', 999002, 'pending', 'confirmed');
     check(array_column($fl::all(), 'type') === ['courier'], 'confirming the order by hand settles the wallet failure');
-    do_action('noksha_order_status_changed', 999002, 'confirmed', 'shipped');
+    do_action('bepari_order_status_changed', 999002, 'confirmed', 'shipped');
     check($fl::all() === [], 'shipping it settles the courier failure');
     foreach (range(1, 105) as $n) {
         $fl::add('sms', '1007', ['phone' => '0171' . $n]);
@@ -2438,20 +2438,20 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(count($fl::all()) === 101, 'each kind keeps its own last hundred');
     $fl_user = get_current_user_id();
     wp_set_current_user((int) get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0]);
-    $fl_req = new WP_REST_Request('DELETE', '/noksha/v1/failures/' . $fl::all()[0]['id']);
+    $fl_req = new WP_REST_Request('DELETE', '/bepari/v1/failures/' . $fl::all()[0]['id']);
     check(count(rest_do_request($fl_req)->get_data()['rows']) === 100, 'one entry can be dismissed');
-    check(rest_do_request(new WP_REST_Request('DELETE', '/noksha/v1/failures'))->get_data()['rows'] === [], 'the log can be cleared');
+    check(rest_do_request(new WP_REST_Request('DELETE', '/bepari/v1/failures'))->get_data()['rows'] === [], 'the log can be cleared');
     wp_set_current_user(0);
-    check(in_array(rest_do_request(new WP_REST_Request('GET', '/noksha/v1/failures'))->get_status(), [401, 403], true), 'only the shop can read the log');
+    check(in_array(rest_do_request(new WP_REST_Request('GET', '/bepari/v1/failures'))->get_status(), [401, 403], true), 'only the shop can read the log');
     wp_set_current_user($fl_user);
     remove_filter('pre_http_request', $fl_catch, 10);
-    remove_filter('option_noksha_settings', $fl_s);
-    remove_filter('option_noksha_secrets', $fl_k);
+    remove_filter('option_bepari_settings', $fl_s);
+    remove_filter('option_bepari_secrets', $fl_k);
     $fl_before === false ? delete_option($fl::OPTION) : update_option($fl::OPTION, $fl_before, false);
     $sb_before === false ? delete_option($sb::OPTION) : update_option($sb::OPTION, $sb_before, false);
 
     // ---- Ad results ----
-    $ar = Noksha\Analytics\AdResults::class;
+    $ar = Bepari\Analytics\AdResults::class;
     check($ar::source(['utm_source' => 'FB']) === 'facebook' && $ar::source(['utm_source' => 'instagram']) === 'facebook' && $ar::source(['fbclid' => 'x']) === 'facebook'
         && $ar::source(['ttclid' => 'x']) === 'tiktok' && $ar::source(['utm_source' => 'google']) === 'google' && $ar::source(['utm_source' => 'Newsletter May']) === 'newslettermay'
         && $ar::source([]) === 'none', 'ad sources: Meta, TikTok and Google spellings and click ids, any other tag, or none');
@@ -2557,15 +2557,15 @@ if (Noksha\Catalog\WcProduct::active()) {
 
     $ar_user = get_current_user_id();
     wp_set_current_user(0);
-    $ar_rest = rest_do_request(new WP_REST_Request('GET', '/noksha/v1/ad-results'));
-    $ar_post = new WP_REST_Request('POST', '/noksha/v1/ad-spend');
+    $ar_rest = rest_do_request(new WP_REST_Request('GET', '/bepari/v1/ad-results'));
+    $ar_post = new WP_REST_Request('POST', '/bepari/v1/ad-spend');
     $ar_post->set_body_params(['source' => 'facebook', 'campaign' => 'x', 'amount' => 10, 'range' => 7]);
     check(in_array($ar_rest->get_status(), [401, 403], true) && in_array(rest_do_request($ar_post)->get_status(), [401, 403], true), 'only the shop can read it or add spend');
     wp_set_current_user($ar_user);
     wp_delete_post($ar_page, true);
 
     // ---- Fast landing pages ----
-    $fp = Noksha\Front\Assets::class;
+    $fp = Bepari\Front\Assets::class;
     $fp_plain = Pages::create('blank', 'en', 'Smoke fast');
     $fp_short = Pages::create('blank', 'en', 'Smoke fast shortcode');
     $fp_sections = Pages::document($fp_short)['sections'];
@@ -2580,18 +2580,18 @@ if (Noksha\Catalog\WcProduct::active()) {
     $fp_off = Pages::create('blank', 'en', 'Smoke fast off');
     check(Options::settings()['lean_pages'] === true && $fp::lean($fp_plain), 'landing pages are fast by default');
     check(!$fp::lean($fp_short) && !$fp::lean($fp_cols), 'a page with a shortcode (also inside columns) keeps every script ' . wp_json_encode(array_column(Pages::document($fp_cols)['sections'], 'type')));
-    add_filter('option_noksha_settings', $fp_setting = static function ($value) {
+    add_filter('option_bepari_settings', $fp_setting = static function ($value) {
         $value['lean_pages'] = false;
         return $value;
     });
     check(!$fp::lean($fp_off), 'and every page does with the setting off');
-    remove_filter('option_noksha_settings', $fp_setting);
+    remove_filter('option_bepari_settings', $fp_setting);
     $fp_head = '<link rel="preload" href="http://x.test/wp-content/themes/t/fonts/a.woff2" as="font" type="font/woff2" crossorigin>' . "\n"
-        . "<link rel='preload' as='font' href='" . NOKSHA_URL . "assets/fonts/b.woff2'>\n"
+        . "<link rel='preload' as='font' href='" . BEPARI_URL . "assets/fonts/b.woff2'>\n"
         . '<link rel="preload" as="image" href="http://x.test/hero.jpg">' . "\n"
         . '<link rel="stylesheet" href="http://x.test/a.css">';
     $fp_clean = $fp::strip_font_preloads($fp_head);
-    check(!str_contains($fp_clean, 'themes/t/fonts') && str_contains($fp_clean, 'fonts/b.woff2') && str_contains($fp_clean, 'hero.jpg') && str_contains($fp_clean, 'a.css'), 'the theme\'s font preload goes; Noksha\'s fonts, the hero image and styles stay');
+    check(!str_contains($fp_clean, 'themes/t/fonts') && str_contains($fp_clean, 'fonts/b.woff2') && str_contains($fp_clean, 'hero.jpg') && str_contains($fp_clean, 'a.css'), 'the theme\'s font preload goes; Bepari\'s fonts, the hero image and styles stay');
     $fp_before = Options::settings()['lean_pages'];
     $fp_saved = Options::update_settings(['lean_pages' => false]);
     $fp_kept = Options::update_settings(['store_name' => Options::settings()['store_name']]);
@@ -2602,7 +2602,7 @@ if (Noksha\Catalog\WcProduct::active()) {
     }
 
     // ---- Purchase only for real buyers ----
-    $pe = Noksha\Analytics\Capi::class;
+    $pe = Bepari\Analytics\Capi::class;
     $pe_mode = 'order';
     $pe_sent = [];
     add_filter('pre_http_request', $pe_catch = static function ($pre, $args, $url) use (&$pe_sent) {
@@ -2612,13 +2612,13 @@ if (Noksha\Catalog\WcProduct::active()) {
         }
         return $pre;
     }, 10, 3);
-    add_filter('option_noksha_settings', $pe_on = static function ($value) use (&$pe_mode) {
+    add_filter('option_bepari_settings', $pe_on = static function ($value) use (&$pe_mode) {
         $value['pixels']['meta'] = '123456789';
         $value['pixels']['meta_test'] = '';
         $value['pixels']['purchase_when'] = $pe_mode;
         return $value;
     });
-    add_filter('option_noksha_secrets', $pe_key = static function ($value) {
+    add_filter('option_bepari_secrets', $pe_key = static function ($value) {
         $value['meta_capi_token'] = 'smoke-token';
         return $value;
     });
@@ -2673,28 +2673,28 @@ if (Noksha\Catalog\WcProduct::active()) {
     check(count($pe_mine($pe_late)) === 1, 'delivery sends the one Purchase');
 
     // The thank-you page link fires no browser Purchase either.
-    $pe_render = new ReflectionMethod(Noksha\Pages\Renderer::class, 'purchase_payload');
+    $pe_render = new ReflectionMethod(Bepari\Pages\Renderer::class, 'purchase_payload');
     $pe_render->setAccessible(true);
-    $_GET['nk_order'] = $pe_late['order_number'];
-    $pe_order_key = Noksha\Pages\Renderer::order_key($pe_late);
-    $_GET['nk_key'] = $pe_order_key;
+    $_GET['bpr_order'] = $pe_late['order_number'];
+    $pe_order_key = Bepari\Pages\Renderer::order_key($pe_late);
+    $_GET['bpr_key'] = $pe_order_key;
     $pe_later_payload = $pe_render->invoke(null, ['id' => $pe_page, 'offer' => []]);
     $pe_mode = 'order';
     $pe_now_payload = $pe_render->invoke(null, ['id' => $pe_page, 'offer' => []]);
-    unset($_GET['nk_order'], $_GET['nk_key']);
+    unset($_GET['bpr_order'], $_GET['bpr_key']);
     check($pe_later_payload === null && is_array($pe_now_payload), 'the thank-you link fires Purchase in the browser only "when the order is placed"');
-    remove_filter('option_noksha_settings', $pe_on);
+    remove_filter('option_bepari_settings', $pe_on);
     $pe_before = Options::settings()['pixels'];
     $pe_saved = Options::update_settings(['pixels' => ['purchase_when' => 'confirmed'] + $pe_before]);
     $pe_bad = Options::update_settings(['pixels' => ['purchase_when' => 'whenever'] + $pe_before]);
     Options::update_settings(['pixels' => $pe_before]);
     check($pe_saved['pixels']['purchase_when'] === 'confirmed' && $pe_bad['pixels']['purchase_when'] === 'order', 'the setting keeps only the three choices');
-    remove_filter('option_noksha_secrets', $pe_key);
+    remove_filter('option_bepari_secrets', $pe_key);
     remove_filter('pre_http_request', $pe_catch, 10);
     wp_delete_post($pe_page, true);
 
     // ---- Reviews after delivery ----
-    $rv = Noksha\Reviews\Reviews::class;
+    $rv = Bepari\Reviews\Reviews::class;
     $rv_store_page = Pages::create('single', 'en', 'Smoke review store');
     $rv_offer = Pages::payload($rv_store_page)['offer'];
     $rv_offer['source'] = 'woocommerce';
@@ -2721,20 +2721,20 @@ if (Noksha\Catalog\WcProduct::active()) {
     $rv_order = $rv_place($rv_store_page);
     check($rv::link($rv_order) === '' && str_contains($rv::page($rv_order, 'x'), 'once the parcel reaches you'), 'before delivery there is no link, and the page says to wait');
     $rv_order = $rv_deliver($rv_order);
-    check($rv_order['delivered_at'] !== null && str_contains($rv::link($rv_order), 'nkrv=' . $rv_order['order_number'] . '.'), 'delivery is timed, and the order gets its review link');
+    check($rv_order['delivered_at'] !== null && str_contains($rv::link($rv_order), 'bprrv=' . $rv_order['order_number'] . '.'), 'delivery is timed, and the order gets its review link');
     check($rv::order_for($rv_order['order_number'] . '.0000000000') === null, 'a wrong key finds nothing');
     $rv_page_html = $rv::page($rv_order, 'x');
-    check(str_contains($rv_page_html, 'name="nk_rating"') && str_contains($rv_page_html, 'value="Rina"') && str_contains($rv_page_html, 'enctype="multipart/form-data"'), 'the page asks for stars, words, a name (first name filled in) and a photo');
-    $rv_post = ['nk_token' => PublicNonce::create(), 'nk_rating' => 4, 'nk_text' => 'Arrived in two days. <b>Good</b>', 'nk_name' => 'Rina'];
-    check(is_wp_error($rv::submit($rv_order, ['nk_token' => 'bad'] + $rv_post)) && is_wp_error($rv::submit($rv_order, ['nk_rating' => 0] + $rv_post)), 'a bad token or no stars is refused');
+    check(str_contains($rv_page_html, 'name="bpr_rating"') && str_contains($rv_page_html, 'value="Rina"') && str_contains($rv_page_html, 'enctype="multipart/form-data"'), 'the page asks for stars, words, a name (first name filled in) and a photo');
+    $rv_post = ['bpr_token' => PublicNonce::create(), 'bpr_rating' => 4, 'bpr_text' => 'Arrived in two days. <b>Good</b>', 'bpr_name' => 'Rina'];
+    check(is_wp_error($rv::submit($rv_order, ['bpr_token' => 'bad'] + $rv_post)) && is_wp_error($rv::submit($rv_order, ['bpr_rating' => 0] + $rv_post)), 'a bad token or no stars is refused');
     $rv_id = $rv::submit($rv_order, $rv_post);
     $rv_comment = is_int($rv_id) ? get_comment($rv_id) : null;
     check($rv_comment && (int) $rv_comment->comment_post_ID === $mp_a && $rv_comment->comment_type === 'review' && (string) $rv_comment->comment_approved === '0', 'a store product\'s review is a WooCommerce product review, waiting for approval');
     check($rv_comment && (int) get_comment_meta($rv_id, 'rating', true) === 4 && wc_review_is_from_verified_owner($rv_id) && !str_contains($rv_comment->comment_content, '<b>'), 'with its stars, from a verified buyer, without tags');
-    check(is_wp_error($rv::submit($rv_order, ['nk_token' => PublicNonce::create()] + $rv_post)) && str_contains($rv::page($rv_order, 'x'), 'We have your review'), 'one review per order; the link then says thanks');
+    check(is_wp_error($rv::submit($rv_order, ['bpr_token' => PublicNonce::create()] + $rv_post)) && str_contains($rv::page($rv_order, 'x'), 'We have your review'), 'one review per order; the link then says thanks');
 
     $rv_own = $rv_deliver($rv_place($rv_own_page));
-    $rv_own_id = $rv::submit($rv_own, ['nk_token' => PublicNonce::create(), 'nk_rating' => 5, 'nk_text' => 'Lovely', 'nk_name' => '']);
+    $rv_own_id = $rv::submit($rv_own, ['bpr_token' => PublicNonce::create(), 'bpr_rating' => 5, 'bpr_text' => 'Lovely', 'bpr_name' => '']);
     check(is_int($rv_own_id) && (int) get_comment($rv_own_id)->comment_post_ID === $rv_own_page && get_comment($rv_own_id)->comment_author === 'Rina', 'a written product\'s review stays with the page, under the buyer\'s first name');
     $rv_waiting = array_column($rv::all('waiting'), null, 'id');
     check(isset($rv_waiting[$rv_id], $rv_waiting[$rv_own_id]) && $rv_waiting[$rv_id]['store'] === true && $rv_waiting[$rv_id]['orderNumber'] === $rv_order['order_number'], 'the Reviews screen lists both, with the order');
@@ -2757,13 +2757,13 @@ if (Noksha\Catalog\WcProduct::active()) {
         }
         return $pre;
     }, 10, 3);
-    add_filter('option_noksha_settings', $rv_on = static function ($value) {
+    add_filter('option_bepari_settings', $rv_on = static function ($value) {
         $value['sms']['enabled'] = true;
         $value['sms']['events']['review']['enabled'] = true;
         $value['sms']['review_delay'] = 2;
         return $value;
     });
-    add_filter('option_noksha_secrets', $rv_key = static function ($value) {
+    add_filter('option_bepari_secrets', $rv_key = static function ($value) {
         $value['sms_api_key'] = 'smoke-key';
         return $value;
     });
@@ -2775,24 +2775,24 @@ if (Noksha\Catalog\WcProduct::active()) {
     for ($rv_i = 0; $rv_i < 20 && Orders::find((int) $rv_due['id'])['review_asked_at'] === null; $rv_i++) {
         $rv::run();
     }
-    $rv_mine = array_values(array_filter($rv_sent, static fn($body) => str_contains($body['message'], 'nkrv=') && in_array($body['number'], [$rv_due['phone'], $rv_fresh['phone']], true)));
-    check(count($rv_mine) === 1 && $rv_mine[0]['number'] === $rv_due['phone'] && str_contains($rv_mine[0]['message'], 'nkrv=' . $rv_due['order_number']), 'the review SMS goes once the wait is over, with the link ' . wp_json_encode(array_column($rv_mine, 'number')));
+    $rv_mine = array_values(array_filter($rv_sent, static fn($body) => str_contains($body['message'], 'bprrv=') && in_array($body['number'], [$rv_due['phone'], $rv_fresh['phone']], true)));
+    check(count($rv_mine) === 1 && $rv_mine[0]['number'] === $rv_due['phone'] && str_contains($rv_mine[0]['message'], 'bprrv=' . $rv_due['order_number']), 'the review SMS goes once the wait is over, with the link ' . wp_json_encode(array_column($rv_mine, 'number')));
     check(Orders::find((int) $rv_fresh['id'])['review_asked_at'] === null, 'not before');
     $rv::run();
-    check(count(array_filter($rv_sent, static fn($body) => $body['number'] === $rv_due['phone'] && str_contains($body['message'], 'nkrv='))) === 1, 'and never twice');
-    remove_filter('option_noksha_settings', $rv_on);
-    remove_filter('option_noksha_secrets', $rv_key);
+    check(count(array_filter($rv_sent, static fn($body) => $body['number'] === $rv_due['phone'] && str_contains($body['message'], 'bprrv='))) === 1, 'and never twice');
+    remove_filter('option_bepari_settings', $rv_on);
+    remove_filter('option_bepari_secrets', $rv_key);
     remove_filter('pre_http_request', $rv_catch, 10);
     wp_delete_comment($rv_own_id, true);
     wp_delete_post($rv_store_page, true);
     wp_delete_post($rv_own_page, true);
 
     // ---- Home checklist and the admin language ----
-    $board_before = get_option('noksha_onboarding', []);
+    $board_before = get_option('bepari_onboarding', []);
     $board = Options::update_onboarding(['shared' => false]);
     check($board['page'] === true && $board['shared'] === false, 'the checklist sees a live page');
     check(Options::update_onboarding(['shared' => true])['shared'] === true && Options::onboarding()['shared'] === true, 'sharing a page is remembered');
-    update_option('noksha_onboarding', $board_before, false);
+    update_option('bepari_onboarding', $board_before, false);
     add_filter('locale', $bangla_site = static fn() => 'bn_BD');
     $bn_default = Options::default_settings()['default_language'];
     remove_filter('locale', $bangla_site);
@@ -2807,8 +2807,8 @@ if (Noksha\Catalog\WcProduct::active()) {
     echo "skip WooCommerce checks (plugin not active)\n";
 }
 
-if ($GLOBALS['noksha_fail'] > 0) {
-    echo $GLOBALS['noksha_fail'] . " failed\n";
+if ($GLOBALS['bepari_fail'] > 0) {
+    echo $GLOBALS['bepari_fail'] . " failed\n";
     exit(1);
 }
 echo "all checks passed\n";

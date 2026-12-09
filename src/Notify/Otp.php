@@ -2,15 +2,15 @@
 /**
  * Risk-based SMS OTP for checkout.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Notify;
+namespace Bepari\Notify;
 
-use Noksha\Options;
-use Noksha\Orders\Repository as Orders;
-use Noksha\Region\Phone;
-use Noksha\Support\RateLimit;
+use Bepari\Options;
+use Bepari\Orders\Repository as Orders;
+use Bepari\Region\Phone;
+use Bepari\Support\RateLimit;
 
 final class Otp {
     public static function mode(): string {
@@ -46,23 +46,23 @@ final class Otp {
     public static function send(string $phone, string $lang = 'en'): array|\WP_Error {
         $phone = Phone::normalize($phone);
         if (Phone::error($phone)) {
-            return new \WP_Error('noksha_invalid_phone', 'Invalid phone.', ['status' => 400]);
+            return new \WP_Error('bepari_invalid_phone', 'Invalid phone.', ['status' => 400]);
         }
         if (!self::ready()) {
-            return new \WP_Error('noksha_otp_unavailable', 'SMS OTP is not configured.', ['status' => 400]);
+            return new \WP_Error('bepari_otp_unavailable', 'SMS OTP is not configured.', ['status' => 400]);
         }
         $risk = self::risk_for_phone($phone);
         if (!self::required($risk)) {
-            return new \WP_Error('noksha_otp_not_needed', 'OTP is not required for this phone.', ['status' => 400]);
+            return new \WP_Error('bepari_otp_not_needed', 'OTP is not required for this phone.', ['status' => 400]);
         }
         $limits = RateLimit::limits();
         if (RateLimit::hit_phone('phone_otp_day', $phone, (int) $limits['phone_otp_day'], DAY_IN_SECONDS)) {
-            return new \WP_Error('noksha_otp_daily', 'Daily OTP limit reached for this phone.', ['status' => 429]);
+            return new \WP_Error('bepari_otp_daily', 'Daily OTP limit reached for this phone.', ['status' => 429]);
         }
         $key = self::key($phone);
         $existing = get_transient($key);
         if (is_array($existing) && !empty($existing['sent_at']) && (time() - (int) $existing['sent_at']) < 45) {
-            return new \WP_Error('noksha_otp_wait', 'Wait before requesting another code.', ['status' => 429]);
+            return new \WP_Error('bepari_otp_wait', 'Wait before requesting another code.', ['status' => 429]);
         }
         $code = (string) wp_rand(100000, 999999);
         $ttl = max(120, min(900, (int) (Options::settings()['sms']['otp_ttl'] ?? 300)));
@@ -74,8 +74,8 @@ final class Otp {
             'expires_at' => $expires,
         ], $ttl);
         $message = $lang === 'bn'
-            ? "আপনার Noksha OTP: {$code}. কাউকে বলবেন না।"
-            : "Your Noksha OTP: {$code}. Do not share it.";
+            ? "আপনার Bepari OTP: {$code}. কাউকে বলবেন না।"
+            : "Your Bepari OTP: {$code}. Do not share it.";
         Sms::send($phone, $message, ['context' => 'otp']);
         return ['ok' => true, 'ttl' => $ttl];
     }
@@ -112,6 +112,6 @@ final class Otp {
     }
 
     private static function key(string $phone): string {
-        return 'noksha_otp_' . md5($phone);
+        return 'bepari_otp_' . md5($phone);
     }
 }

@@ -39,13 +39,13 @@ function SmsStatus({ t, locale, data, onCheck, checking }) {
       title={t('log.balanceTitle')}
       actions={<Button size="sm" variant="secondary" loading={checking} onClick={onCheck}>{t('log.balanceCheck')}</Button>}
     >
-      <p className="nk-log-balance">
+      <p className="bpr-log-balance">
         {balance.balance === null ? <span>{t('log.balanceUnknown')}</span> : <strong>{formatMoney(balance.balance, locale)}</strong>}
         <Badge variant={variant}>{t('log.balance.' + balance.state)}</Badge>
       </p>
-      {balance.error ? <p className="nk-note-warn">{t('log.balanceError').replace('{code}', balance.error)}</p> : null}
-      <p className="nk-muted">{t('log.balanceHelp').replace('{low}', formatMoney(balance.low, locale))}</p>
-      {data.mode === 'blind' ? <p className="nk-muted">{t('log.blind')}</p> : null}
+      {balance.error ? <p className="bpr-note-warn">{t('log.balanceError').replace('{code}', balance.error)}</p> : null}
+      <p className="bpr-muted">{t('log.balanceHelp').replace('{low}', formatMoney(balance.low, locale))}</p>
+      {data.mode === 'blind' ? <p className="bpr-muted">{t('log.blind')}</p> : null}
     </Card>
   );
 }
@@ -94,13 +94,13 @@ export function Log({ t, locale, go }) {
   const shown = tab === 'all' ? rows : rows.filter((row) => row.type === tab);
 
   return (
-    <div className="nk-screen">
-      <header className="nk-screen-header">
+    <div className="bpr-screen">
+      <header className="bpr-screen-header">
         <div>
           <h1>{t('log.title')}</h1>
-          <p className="nk-muted">{t('log.help')}</p>
+          <p className="bpr-muted">{t('log.help')}</p>
         </div>
-        <div className="nk-screen-actions">
+        <div className="bpr-screen-actions">
           <Button variant="secondary" onClick={load}>{t('log.refresh')}</Button>
           {rows.length > 0 ? <Button variant="ghost" onClick={clearAll}>{t('log.clear')}</Button> : null}
         </div>
@@ -128,13 +128,13 @@ export function Log({ t, locale, go }) {
             <EmptyState title={t('log.empty')} description={t('log.emptyHelp')} />
           ) : (
             <Card>
-              <ul className="nk-log-list">
+              <ul className="bpr-log-list">
                 {shown.map((row) => (
-                  <li key={row.id} className="nk-log-item">
-                    <div className="nk-log-text">
+                  <li key={row.id} className="bpr-log-item">
+                    <div className="bpr-log-text">
                       <strong>{title(t, row)}</strong>
                       <p>{reason(t, row)}</p>
-                      <p className="nk-muted">
+                      <p className="bpr-muted">
                         {formatRelative(new Date(row.time * 1000).toISOString(), locale)}
                         {row.count > 1 ? ' · ' + t('log.times').replace('{n}', formatNumber(row.count, locale)) : ''}
                         {row.order ? ' · ' + row.order : ''}
@@ -147,7 +147,7 @@ export function Log({ t, locale, go }) {
                         </details>
                       ) : null}
                     </div>
-                    <div className="nk-screen-actions">
+                    <div className="bpr-screen-actions">
                       {row.order_id > 0 ? <Button size="sm" onClick={() => go('orders/' + row.order_id)}>{t('log.openOrder')}</Button> : null}
                       <Button size="sm" variant="ghost" onClick={() => send('failures/' + row.id, 'DELETE')}>{t('log.dismiss')}</Button>
                     </div>

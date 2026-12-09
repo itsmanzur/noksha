@@ -7,13 +7,13 @@
  * settings, but not the WooCommerce product it sold, so it can start a page
  * for any product.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
 final class Library {
-    public const OPTION = 'noksha_library';
+    public const OPTION = 'bepari_library';
     public const MAX = 60;
 
     /**
@@ -49,7 +49,7 @@ final class Library {
     public static function save_section(array $section, string $name) {
         $clean = Sanitizer::section($section);
         if ($clean === null) {
-            return new \WP_Error('noksha_invalid_section', 'This section cannot be saved.', ['status' => 400]);
+            return new \WP_Error('bepari_invalid_section', 'This section cannot be saved.', ['status' => 400]);
         }
         unset($clean['id']);
         $clean['hidden'] = false;
@@ -65,7 +65,7 @@ final class Library {
     public static function save_shared(array $section, string $name) {
         $clean = Sanitizer::section($section);
         if ($clean === null || in_array($clean['type'], ['shared', 'order_form'], true)) {
-            return new \WP_Error('noksha_invalid_section', 'This section cannot be shared.', ['status' => 400]);
+            return new \WP_Error('bepari_invalid_section', 'This section cannot be shared.', ['status' => 400]);
         }
         unset($clean['id']);
         $clean['hidden'] = false;
@@ -90,7 +90,7 @@ final class Library {
                 $clean['props']['js'] = (string) ($item['data']['props']['js'] ?? '');
             }
             if ($clean === null) {
-                return new \WP_Error('noksha_invalid_section', 'This section cannot be saved.', ['status' => 400]);
+                return new \WP_Error('bepari_invalid_section', 'This section cannot be saved.', ['status' => 400]);
             }
             unset($clean['id']);
             $clean['hidden'] = false;
@@ -98,11 +98,11 @@ final class Library {
             update_option(self::OPTION, $items, false);
             self::$shared_cache = [];
             foreach (self::pages_using_shared($id) as $page_id) {
-                \Noksha\Front\CachePurge::purge($page_id);
+                \Bepari\Front\CachePurge::purge($page_id);
             }
             return $items[$i];
         }
-        return new \WP_Error('noksha_not_found', 'Shared block not found.', ['status' => 404]);
+        return new \WP_Error('bepari_not_found', 'Shared block not found.', ['status' => 404]);
     }
 
     /** @var array<string, array|null> */
@@ -129,7 +129,7 @@ final class Library {
     public static function pages_using_shared(string $id): array {
         global $wpdb;
         $ids = $wpdb->get_col($wpdb->prepare(
-            "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_noksha_sections' AND meta_value LIKE %s",
+            "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_bepari_sections' AND meta_value LIKE %s",
             '%' . $wpdb->esc_like($id) . '%'
         ));
         return array_map('intval', (array) $ids);
@@ -141,7 +141,7 @@ final class Library {
     public static function save_page(int $page_id, string $name, ?array $current = null) {
         $post = get_post($page_id);
         if (!$post || $post->post_type !== PostType::TYPE) {
-            return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Page not found.', ['status' => 404]);
         }
         // What the editor shows now (unsaved changes included), else the saved page.
         $doc = $current !== null
@@ -163,7 +163,7 @@ final class Library {
     public static function create_page(string $id, string $title) {
         $item = self::find($id);
         if ($item === null || $item['kind'] !== 'page') {
-            return new \WP_Error('noksha_not_found', 'Template not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Template not found.', ['status' => 404]);
         }
         $page_id = Repository::create('blank', $item['language'] === 'bn' ? 'bn' : 'en', $title !== '' ? $title : $item['name']);
         if (is_wp_error($page_id)) {
@@ -206,7 +206,7 @@ final class Library {
         $offer['variationId'] = 0;
         $offer['multi'] = $written;
         $offer['items'] = [];
-        $offer['shippingSource'] = 'noksha';
+        $offer['shippingSource'] = 'bepari';
         $bumps = [];
         foreach ((array) ($offer['bumps'] ?? []) as $bump) {
             if (is_array($bump) && ($bump['source'] ?? '') !== 'woocommerce') {
@@ -237,11 +237,11 @@ final class Library {
     private static function add(string $kind, string $name, array $data, string $language) {
         $items = self::items();
         if (count($items) >= self::MAX) {
-            return new \WP_Error('noksha_library_full', sprintf('The library holds %d items. Delete one first.', self::MAX), ['status' => 409]);
+            return new \WP_Error('bepari_library_full', sprintf('The library holds %d items. Delete one first.', self::MAX), ['status' => 409]);
         }
-        $name = noksha_clip(sanitize_text_field($name), 80);
+        $name = bepari_clip(sanitize_text_field($name), 80);
         if ($name === '') {
-            return new \WP_Error('noksha_invalid_name', 'Give it a name.', ['status' => 400]);
+            return new \WP_Error('bepari_invalid_name', 'Give it a name.', ['status' => 400]);
         }
         $item = [
             'id' => 'l_' . strtolower(wp_generate_password(10, false, false)),

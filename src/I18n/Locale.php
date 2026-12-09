@@ -2,12 +2,12 @@
 /**
  * Per-user admin language. The rest of wp-admin stays on the site locale.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\I18n;
+namespace Bepari\I18n;
 
-use Noksha\Options;
+use Bepari\Options;
 
 final class Locale {
     public function register(): void {
@@ -16,15 +16,15 @@ final class Locale {
     }
 
     public function load_textdomain(): void {
-        load_plugin_textdomain('noksha', false, dirname(plugin_basename(NOKSHA_FILE)) . '/languages');
+        load_plugin_textdomain('bepari', false, dirname(plugin_basename(BEPARI_FILE)) . '/languages');
     }
 
     public function filter_locale($locale): string {
         $locale = is_string($locale) ? $locale : 'en_US';
-        if (!$this->is_noksha_request()) {
+        if (!$this->is_bepari_request()) {
             return $locale;
         }
-        $pref = isset($_COOKIE['noksha_locale']) ? sanitize_key(wp_unslash($_COOKIE['noksha_locale'])) : '';
+        $pref = isset($_COOKIE['bepari_locale']) ? sanitize_key(wp_unslash($_COOKIE['bepari_locale'])) : '';
         if ($pref === 'bn') {
             return 'bn_BD';
         }
@@ -37,7 +37,7 @@ final class Locale {
     public static function preference(): string {
         $pref = '';
         if (is_user_logged_in()) {
-            $pref = (string) get_user_meta(get_current_user_id(), 'noksha_locale', true);
+            $pref = (string) get_user_meta(get_current_user_id(), 'bepari_locale', true);
         }
         // Someone whose WordPress profile is in Bangla reads this screen in Bangla too.
         if ($pref !== 'en' && $pref !== 'bn' && is_user_logged_in() && str_starts_with(get_user_locale(), 'bn')) {
@@ -51,27 +51,27 @@ final class Locale {
 
     public static function persist(string $locale): void {
         $locale = $locale === 'bn' ? 'bn' : 'en';
-        update_user_meta(get_current_user_id(), 'noksha_locale', $locale);
+        update_user_meta(get_current_user_id(), 'bepari_locale', $locale);
         $path = defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/';
-        setcookie('noksha_locale', $locale, [
+        setcookie('bepari_locale', $locale, [
             'expires' => time() + YEAR_IN_SECONDS,
             'path' => $path,
             'secure' => is_ssl(),
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
-        $_COOKIE['noksha_locale'] = $locale;
+        $_COOKIE['bepari_locale'] = $locale;
     }
 
-    private function is_noksha_request(): bool {
+    private function is_bepari_request(): bool {
         $uri = isset($_SERVER['REQUEST_URI']) ? (string) wp_unslash($_SERVER['REQUEST_URI']) : '';
-        if (str_contains($uri, '/wp-json/noksha/')) {
+        if (str_contains($uri, '/wp-json/bepari/')) {
             return true;
         }
         if (!is_admin()) {
             return false;
         }
         $page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        return $page === 'noksha';
+        return $page === 'bepari';
     }
 }

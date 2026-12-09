@@ -1,5 +1,5 @@
 export function api(path, options = {}) {
-  const boot = window.nokshaBoot || {};
+  const boot = window.bepariBoot || {};
   const method = options.method || 'GET';
   return window.fetch(boot.root + String(path).replace(/^\//, ''), {
     method,
@@ -43,33 +43,33 @@ export function when(value) {
 export function tokenStyle(tokens) {
   const color = tokens.color || {};
   return {
-    '--noksha-color-canvas': color.canvas,
-    '--noksha-color-card': color.card,
-    '--noksha-color-text': color.text,
-    '--noksha-color-muted': color.muted,
-    '--noksha-color-border': color.border,
-    '--noksha-color-brand': color.brand,
-    '--noksha-color-brand-foreground': color.brandForeground,
-    '--noksha-color-accent': color.accent,
-    '--noksha-color-success': color.success,
-    '--noksha-color-warning': color.warning,
-    '--noksha-color-danger': color.danger,
-    '--noksha-font-sans': tokens.font ? tokens.font.sans : 'sans-serif',
-    '--noksha-radius': tokens.radius,
-    '--noksha-shadow': tokens.shadow,
-    '--noksha-space': tokens.space || '16px',
+    '--bepari-color-canvas': color.canvas,
+    '--bepari-color-card': color.card,
+    '--bepari-color-text': color.text,
+    '--bepari-color-muted': color.muted,
+    '--bepari-color-border': color.border,
+    '--bepari-color-brand': color.brand,
+    '--bepari-color-brand-foreground': color.brandForeground,
+    '--bepari-color-accent': color.accent,
+    '--bepari-color-success': color.success,
+    '--bepari-color-warning': color.warning,
+    '--bepari-color-danger': color.danger,
+    '--bepari-font-sans': tokens.font ? tokens.font.sans : 'sans-serif',
+    '--bepari-radius': tokens.radius,
+    '--bepari-shadow': tokens.shadow,
+    '--bepari-space': tokens.space || '16px',
   };
 }
 
 export function AsyncView({ status, error, t, onRetry, children }) {
   if (status === 'loading') {
-    return <p className="nk-muted">{t('common.loading')}</p>;
+    return <p className="bpr-muted">{t('common.loading')}</p>;
   }
   if (status === 'error') {
     return (
-      <div className="nk-banner" role="alert">
+      <div className="bpr-banner" role="alert">
         <p>{error || t('common.error')}</p>
-        {onRetry ? <button type="button" className="nk-btn" onClick={onRetry}>{t('common.retry')}</button> : null}
+        {onRetry ? <button type="button" className="bpr-btn" onClick={onRetry}>{t('common.retry')}</button> : null}
       </div>
     );
   }

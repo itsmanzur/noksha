@@ -2,8 +2,8 @@
  * Dashboard font choice. Saved in this browser only (like the digit style);
  * landing pages keep their own font from the Brand screen.
  */
-const KEY = 'noksha_ui_font';
-const EVENT = 'noksha-ui-font';
+const KEY = 'bepari_ui_font';
+const EVENT = 'bepari-ui-font';
 
 export const UI_FONTS = {
   noto: '"Noto Sans Bengali"',
@@ -40,8 +40,8 @@ export function onUiFontChange(callback) {
 export function uiFontStyle(key) {
   const bangla = UI_FONTS[key] || UI_FONTS.noto;
   return {
-    '--nk-font-bn': bangla + ', "Source Sans 3", sans-serif',
-    '--nk-font-en': '"Source Sans 3", ' + bangla + ', sans-serif',
+    '--bpr-font-bn': bangla + ', "Source Sans 3", sans-serif',
+    '--bpr-font-en': '"Source Sans 3", ' + bangla + ', sans-serif',
   };
 }
 
@@ -49,8 +49,8 @@ export function uiFontStyle(key) {
  * Dashboard text size. Bangla glyphs look bigger than Latin at the same size,
  * so Bangla starts a little smaller. Saved in this browser only.
  */
-const SIZE_KEY = 'noksha_ui_size';
-const SIZE_EVENT = 'noksha-ui-size';
+const SIZE_KEY = 'bepari_ui_size';
+const SIZE_EVENT = 'bepari-ui-size';
 const SIZES = { small: 0.93, normal: 1, large: 1.08 };
 
 export function readUiSize() {
@@ -80,5 +80,5 @@ export function onUiSizeChange(callback) {
 
 export function uiSizeStyle(size, lang) {
   const base = lang === 'bn' ? 0.94 : 1;
-  return { '--nk-ui-scale': String(Math.round(base * (SIZES[size] || 1) * 1000) / 1000) };
+  return { '--bpr-ui-scale': String(Math.round(base * (SIZES[size] || 1) * 1000) / 1000) };
 }

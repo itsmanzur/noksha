@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build dist/noksha-{version}.zip with forward-slash paths only.
+ * Build dist/bepari-{version}.zip with forward-slash paths only.
  */
 const fs = require('fs');
 const path = require('path');
@@ -11,10 +11,10 @@ const distDir = path.join(root, 'dist');
 const distignorePath = path.join(root, '.distignore');
 
 function readVersion() {
-  const php = fs.readFileSync(path.join(root, 'noksha.php'), 'utf8');
-  const match = php.match(/^\s*\*\s*Version:\s*([0-9.]+)/m) || php.match(/define\(\s*'NOKSHA_VERSION'\s*,\s*'([^']+)'\s*\)/);
+  const php = fs.readFileSync(path.join(root, 'bepari.php'), 'utf8');
+  const match = php.match(/^\s*\*\s*Version:\s*([0-9.]+)/m) || php.match(/define\(\s*'BEPARI_VERSION'\s*,\s*'([^']+)'\s*\)/);
   if (!match) {
-    throw new Error('Could not read version from noksha.php');
+    throw new Error('Could not read version from bepari.php');
   }
   return match[1];
 }
@@ -81,7 +81,7 @@ async function main() {
   const version = readVersion();
   const stable = readStableTag();
   if (version !== stable) {
-    throw new Error(`Version mismatch: noksha.php=${version}, readme Stable tag=${stable}`);
+    throw new Error(`Version mismatch: bepari.php=${version}, readme Stable tag=${stable}`);
   }
 
   let archiver;
@@ -92,7 +92,7 @@ async function main() {
   }
 
   fs.mkdirSync(distDir, { recursive: true });
-  const zipPath = path.join(distDir, `noksha-${version}.zip`);
+  const zipPath = path.join(distDir, `bepari-${version}.zip`);
   if (fs.existsSync(zipPath)) {
     fs.unlinkSync(zipPath);
   }
@@ -109,7 +109,7 @@ async function main() {
     archive.pipe(output);
     for (const file of files) {
       // Always forward slashes inside the zip.
-      archive.file(file.abs, { name: 'noksha/' + file.rel });
+      archive.file(file.abs, { name: 'bepari/' + file.rel });
     }
     archive.finalize();
   });
@@ -127,11 +127,11 @@ async function main() {
   if (bad.length) {
     throw new Error('Zip contains backslash paths:\n' + bad.slice(0, 10).join('\n'));
   }
-  if (!entries.some((name) => name === 'noksha/noksha.php' || name.replace(/\\/g, '/') === 'noksha/noksha.php')) {
+  if (!entries.some((name) => name === 'bepari/bepari.php' || name.replace(/\\/g, '/') === 'bepari/bepari.php')) {
     // On Windows ZipFile may still report \, but we asserted none above — check forward form.
     const normalized = entries.map((n) => n.replace(/\\/g, '/'));
-    if (!normalized.includes('noksha/noksha.php')) {
-      throw new Error('Zip missing noksha/noksha.php');
+    if (!normalized.includes('bepari/bepari.php')) {
+      throw new Error('Zip missing bepari/bepari.php');
     }
   }
 

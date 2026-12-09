@@ -52,7 +52,7 @@ function weightedReturnRate(byPage) {
 
 function ComboChart({ series, avgOrderValue, t }) {
   if (!series?.length) {
-    return <p className="nk-muted">{t('home.emptyChart')}</p>;
+    return <p className="bpr-muted">{t('home.emptyChart')}</p>;
   }
   const width = 640;
   const height = 220;
@@ -80,13 +80,13 @@ function ComboChart({ series, avgOrderValue, t }) {
   const labelEvery = Math.max(1, Math.ceil(points.length / 7));
 
   return (
-    <svg className="nk-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t('home.chart')}>
+    <svg className="bpr-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t('home.chart')}>
       <line
         x1={pad.left}
         y1={pad.top + innerH}
         x2={pad.left + innerW}
         y2={pad.top + innerH}
-        stroke="var(--nk-border)"
+        stroke="var(--bpr-border)"
         strokeWidth="1"
       />
       {points.map((p, i) => {
@@ -101,14 +101,14 @@ function ComboChart({ series, avgOrderValue, t }) {
             width={barW * 0.7}
             height={Math.max(2, h)}
             rx="3"
-            fill="var(--nk-brand-subtle)"
+            fill="var(--bpr-brand-subtle)"
             opacity="0.9"
           />
         );
       })}
       <polyline
         fill="none"
-        stroke="var(--nk-brand)"
+        stroke="var(--bpr-brand)"
         strokeWidth="2.5"
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -117,7 +117,7 @@ function ComboChart({ series, avgOrderValue, t }) {
       {points.map((p, i) => {
         const x = pad.left + i * barW + barW / 2;
         const y = pad.top + innerH - (p.revenue / maxRevenue) * innerH;
-        return <circle key={`dot-${p.date}`} cx={x} cy={y} r="3.5" fill="var(--nk-brand)" />;
+        return <circle key={`dot-${p.date}`} cx={x} cy={y} r="3.5" fill="var(--bpr-brand)" />;
       })}
       {points.map((p, i) => {
         if (i % labelEvery !== 0 && i !== points.length - 1) {
@@ -131,7 +131,7 @@ function ComboChart({ series, avgOrderValue, t }) {
             x={x}
             y={height - 8}
             textAnchor="middle"
-            fill="var(--nk-text-muted)"
+            fill="var(--bpr-text-muted)"
             fontSize="10"
           >
             {label}
@@ -151,7 +151,7 @@ export function Home({ t, go, locale }) {
   const [shell, setShell] = useState({ needsCall: 0, leadsToday: 0 });
   const [range, setRange] = useState({ preset: '7d' });
 
-  const userName = (window.nokshaBoot && window.nokshaBoot.user) || 'there';
+  const userName = (window.bepariBoot && window.bepariBoot.user) || 'there';
 
   const load = useCallback(() => {
     setStatus('loading');
@@ -229,9 +229,9 @@ export function Home({ t, go, locale }) {
 
   if (status === 'loading' && !data) {
     return (
-      <div className="nk-screen">
+      <div className="bpr-screen">
         <Skeleton height={40} />
-        <div className="nk-kpi-row">
+        <div className="bpr-kpi-row">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <Skeleton key={i} height={96} />
           ))}
@@ -244,24 +244,24 @@ export function Home({ t, go, locale }) {
   if (status === 'error') {
     return (
       <Card>
-        <p className="nk-muted">{error || t('common.error')}</p>
+        <p className="bpr-muted">{error || t('common.error')}</p>
         <Button onClick={load}>{t('common.retry')}</Button>
       </Card>
     );
   }
 
   return (
-    <div className="nk-screen">
-      <header className="nk-screen-header">
+    <div className="bpr-screen">
+      <header className="bpr-screen-header">
         <div>
           <h1>
             {t(greetingKey())},{' '}
-            <span className="nk-muted" style={{ fontWeight: 500 }}>
+            <span className="bpr-muted" style={{ fontWeight: 500 }}>
               {userName}
             </span>
           </h1>
         </div>
-        <div className="nk-screen-actions">
+        <div className="bpr-screen-actions">
           <Button onClick={() => go('quick')}>{t('quick.open')}</Button>
           <DateRangePicker value={range} onChange={setRange} presets={datePresets} />
         </div>
@@ -278,21 +278,21 @@ export function Home({ t, go, locale }) {
             </Button>
           }
         >
-          <p className="nk-muted">{t('onboarding.fourSteps')}</p>
-          <p className="nk-muted" style={{ marginTop: 0 }}>
+          <p className="bpr-muted">{t('onboarding.fourSteps')}</p>
+          <p className="bpr-muted" style={{ marginTop: 0 }}>
             {t('home.checklistProgress')
               .replace('{done}', String(doneCount))
               .replace('{total}', String(CHECKLIST_STEPS.length))}
           </p>
-          <div className="nk-progress" aria-hidden="true">
+          <div className="bpr-progress" aria-hidden="true">
             <span style={{ width: `${(doneCount / CHECKLIST_STEPS.length) * 100}%` }} />
           </div>
-          <ol className="nk-checklist" style={{ listStyle: 'none', margin: '16px 0 0', padding: 0 }}>
+          <ol className="bpr-checklist" style={{ listStyle: 'none', margin: '16px 0 0', padding: 0 }}>
             {checklistState.map((step) => (
-              <li key={step.key} className={['nk-checklist-item', step.done ? 'is-done' : ''].filter(Boolean).join(' ')}>
+              <li key={step.key} className={['bpr-checklist-item', step.done ? 'is-done' : ''].filter(Boolean).join(' ')}>
                 <div style={{ flex: 1 }}>
                   <strong>{t(step.titleKey)}</strong>
-                  {!step.done ? <p className="nk-muted" style={{ margin: '4px 0 8px' }}>{t(step.helpKey)}</p> : null}
+                  {!step.done ? <p className="bpr-muted" style={{ margin: '4px 0 8px' }}>{t(step.helpKey)}</p> : null}
                   {!step.done ? (
                     <Button
                       size="sm"
@@ -314,7 +314,7 @@ export function Home({ t, go, locale }) {
         </Card>
       ) : null}
 
-      <div className="nk-kpi-row">
+      <div className="bpr-kpi-row">
         <StatCard
           label={ordersLabel}
           value={formatNumber(kpi?.orders ?? 0, locale)}
@@ -352,22 +352,22 @@ export function Home({ t, go, locale }) {
 
       {(shell.needsCall > 0 || shell.leadsToday > 0 || codUnsettled > 0) ? (
         <Card title={t('home.actionNeeded')}>
-          <div className="nk-action-needed">
+          <div className="bpr-action-needed">
             {shell.needsCall > 0 ? (
               <button type="button" onClick={() => go('orders')}>
-                <span className="nk-muted">{t('home.actionOrdersHelp')}</span>
+                <span className="bpr-muted">{t('home.actionOrdersHelp')}</span>
                 <strong>{formatNumber(shell.needsCall, locale)}</strong>
               </button>
             ) : null}
             {shell.leadsToday > 0 ? (
               <button type="button" onClick={() => go('leads')}>
-                <span className="nk-muted">{t('home.actionLeadsHelp')}</span>
+                <span className="bpr-muted">{t('home.actionLeadsHelp')}</span>
                 <strong>{formatNumber(shell.leadsToday, locale)}</strong>
               </button>
             ) : null}
             {codUnsettled > 0 ? (
               <button type="button" onClick={() => go('orders')}>
-                <span className="nk-muted">{t('home.actionCodHelp')}</span>
+                <span className="bpr-muted">{t('home.actionCodHelp')}</span>
                 <strong>{formatMoney(codUnsettled, locale)}</strong>
               </button>
             ) : null}
@@ -376,13 +376,13 @@ export function Home({ t, go, locale }) {
       ) : null}
 
       <Card title={chartTitle}>
-        <p className="nk-muted" style={{ marginTop: 0 }}>
+        <p className="bpr-muted" style={{ marginTop: 0 }}>
           {t('home.chartLegend')}
         </p>
         <ComboChart series={data?.series || []} avgOrderValue={avgOrderValue} t={t} />
       </Card>
 
-      <div className="nk-split-2">
+      <div className="bpr-split-2">
         <Card title={t('home.recent')}>
           {(data?.recentOrders || []).length === 0 ? (
             <EmptyState title={t('home.emptyOrders')} />

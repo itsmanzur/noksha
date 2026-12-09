@@ -4,20 +4,20 @@
  *
  * Each page chooses: below on the landing page itself, a clean screen of its
  * own at the same address, or a WordPress page the store made. On that page the
- * order details go where [noksha_order_confirmation] is written, or after the
+ * order details go where [bepari_order_confirmation] is written, or after the
  * page's own text. They show only with the order's number and key in the address.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Front;
+namespace Bepari\Front;
 
-use Noksha\Orders\Repository as Orders;
-use Noksha\Pages\Renderer;
-use Noksha\Pages\Repository as Pages;
+use Bepari\Orders\Repository as Orders;
+use Bepari\Pages\Renderer;
+use Bepari\Pages\Repository as Pages;
 
 final class Confirmation {
-    public const SHORTCODE = 'noksha_order_confirmation';
+    public const SHORTCODE = 'bepari_order_confirmation';
 
     public static function register(): void {
         add_shortcode(self::SHORTCODE, [self::class, 'shortcode']);
@@ -41,15 +41,15 @@ final class Confirmation {
         $chosen = self::chosen_page((array) (Pages::document($page_id)['checkout'] ?? []));
         $base = get_permalink($chosen > 0 ? $chosen : $page_id);
         return add_query_arg([
-            'nk_order' => $order['order_number'],
-            'nk_key' => Renderer::order_key($order),
+            'bpr_order' => $order['order_number'],
+            'bpr_key' => Renderer::order_key($order),
         ], $base ?: home_url('/'));
     }
 
     /** The order named in the address, when its key is right. */
     private static function order(): ?array {
-        $number = isset($_GET['nk_order']) ? sanitize_text_field(wp_unslash($_GET['nk_order'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        $key = isset($_GET['nk_key']) ? sanitize_text_field(wp_unslash($_GET['nk_key'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $number = isset($_GET['bpr_order']) ? sanitize_text_field(wp_unslash($_GET['bpr_order'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $key = isset($_GET['bpr_key']) ? sanitize_text_field(wp_unslash($_GET['bpr_key'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         if ($number === '' || $key === '') {
             return null;
         }

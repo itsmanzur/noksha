@@ -2,16 +2,16 @@
 /**
  * Public landing styles, pixels, and the order form script.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Front;
+namespace Bepari\Front;
 
-use Noksha\Brand\Tokens;
-use Noksha\Options;
-use Noksha\Pages\PostType;
-use Noksha\Pages\Renderer;
-use Noksha\Pages\Repository;
+use Bepari\Brand\Tokens;
+use Bepari\Options;
+use Bepari\Pages\PostType;
+use Bepari\Pages\Renderer;
+use Bepari\Pages\Repository;
 
 final class Assets {
     public function register(): void {
@@ -19,7 +19,7 @@ final class Assets {
         add_action('template_redirect', [$this, 'nocache_thankyou'], 0);
         add_action('wp_enqueue_scripts', [$this, 'enqueue']);
         add_action('wp_print_styles', [$this, 'dequeue_theme'], 100);
-        // A fast page: only Noksha's own files (see lean()).
+        // A fast page: only Bepari's own files (see lean()).
         add_action('template_redirect', [$this, 'lean_head'], 20);
         add_action('wp_enqueue_scripts', [$this, 'lean_scripts'], PHP_INT_MAX);
         add_action('wp_print_footer_scripts', [$this, 'lean_scripts'], 1);
@@ -35,7 +35,7 @@ final class Assets {
         if (!is_singular(PostType::TYPE) && !is_page()) {
             return;
         }
-        $order = isset($_GET['nk_order']) ? sanitize_text_field(wp_unslash($_GET['nk_order'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $order = isset($_GET['bpr_order']) ? sanitize_text_field(wp_unslash($_GET['bpr_order'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         if ($order === '') {
             return;
         }
@@ -62,7 +62,7 @@ final class Assets {
 
     public function template(string $template): string {
         if (is_singular(PostType::TYPE)) {
-            return NOKSHA_DIR . 'templates/landing.php';
+            return BEPARI_DIR . 'templates/landing.php';
         }
         return $template;
     }
@@ -79,17 +79,17 @@ final class Assets {
         }
         $payload = Renderer::apply_variant($payload);
         wp_enqueue_style(
-            'noksha-fonts',
-            NOKSHA_URL . 'assets/fonts.css',
+            'bepari-fonts',
+            BEPARI_URL . 'assets/fonts.css',
             [],
-            NOKSHA_VERSION
+            BEPARI_VERSION
         );
-        wp_enqueue_style('noksha-landing', NOKSHA_URL . 'assets/landing.css', ['noksha-fonts'], NOKSHA_VERSION);
+        wp_enqueue_style('bepari-landing', BEPARI_URL . 'assets/landing.css', ['bepari-fonts'], BEPARI_VERSION);
         $tokens = Tokens::merge(is_array($payload['tokens']) ? $payload['tokens'] : null);
-        wp_add_inline_style('noksha-landing', Tokens::css($tokens));
+        wp_add_inline_style('bepari-landing', Tokens::css($tokens));
         $code = $confirmation === null ? Renderer::custom_code($payload) : ['css' => '', 'js' => []];
         if ($code['css'] !== '') {
-            wp_add_inline_style('noksha-landing', $code['css']);
+            wp_add_inline_style('bepari-landing', $code['css']);
         }
         if ($code['js'] !== []) {
             add_action('wp_footer', static function () use ($code): void {
@@ -112,13 +112,13 @@ final class Assets {
                 echo '<link rel="preload" as="image" href="' . esc_url($hero) . '">' . "\n";
             }, 2);
         }
-        wp_enqueue_script('noksha-landing', NOKSHA_URL . 'assets/landing.js', [], NOKSHA_VERSION, [
+        wp_enqueue_script('bepari-landing', BEPARI_URL . 'assets/landing.js', [], BEPARI_VERSION, [
             'in_footer' => true,
             'strategy' => 'defer',
         ]);
         wp_add_inline_script(
-            'noksha-landing',
-            'window.nokshaFront = ' . wp_json_encode(Renderer::script_config($payload, false)) . ';',
+            'bepari-landing',
+            'window.bepariFront = ' . wp_json_encode(Renderer::script_config($payload, false)) . ';',
             'before'
         );
     }
@@ -132,7 +132,7 @@ final class Assets {
             return;
         }
         foreach ((array) $wp_styles->queue as $handle) {
-            if (in_array($handle, ['admin-bar', 'noksha-landing', 'noksha-fonts'], true)) {
+            if (in_array($handle, ['admin-bar', 'bepari-landing', 'bepari-fonts'], true)) {
                 continue;
             }
             wp_dequeue_style($handle);
@@ -143,7 +143,7 @@ final class Assets {
     private static array $lean = [];
 
     /**
-     * Whether this landing page loads only Noksha's files. Other plugins' and the
+     * Whether this landing page loads only Bepari's files. Other plugins' and the
      * theme's scripts (jQuery, cart scripts, sliders...) cost a slow phone seconds
      * and the page does not use them. A page with a Shortcode section keeps them,
      * since another plugin's shortcode may need its scripts.
@@ -161,19 +161,19 @@ final class Assets {
                 foreach ((array) ($payload['sections'] ?? []) as $section) {
                     // A shared section is stored elsewhere: look inside it too.
                     $sections[] = is_array($section) && ($section['type'] ?? '') === 'shared'
-                        ? (\Noksha\Pages\Library::shared_section((string) ($section['props']['ref'] ?? '')) ?? [])
+                        ? (\Bepari\Pages\Library::shared_section((string) ($section['props']['ref'] ?? '')) ?? [])
                         : $section;
                 }
                 $lean = !str_contains((string) wp_json_encode($sections), '"type":"shortcode"');
             }
         }
         /**
-         * Filters whether a landing page loads only Noksha's own scripts.
+         * Filters whether a landing page loads only Bepari's own scripts.
          *
          * @param bool $lean True for a fast page.
          * @param int  $id   The landing page.
          */
-        return self::$lean[$id] = (bool) apply_filters('noksha_lean_page', $lean, $id);
+        return self::$lean[$id] = (bool) apply_filters('bepari_lean_page', $lean, $id);
     }
 
     public function lean_head(): void {
@@ -199,11 +199,11 @@ final class Assets {
             if (!preg_match('/\brel\s*=\s*["\']?preload/i', $tag) || !preg_match('/\bas\s*=\s*["\']?font/i', $tag)) {
                 return $tag;
             }
-            return str_contains($tag, NOKSHA_URL) ? $tag : '';
+            return str_contains($tag, BEPARI_URL) ? $tag : '';
         }, $html);
     }
 
-    /** Leaves only Noksha's scripts (and the admin bar's) in the queue. */
+    /** Leaves only Bepari's scripts (and the admin bar's) in the queue. */
     public function lean_scripts(): void {
         if (!is_singular(PostType::TYPE) || !self::lean()) {
             return;
@@ -212,7 +212,7 @@ final class Assets {
         if (!$wp_scripts instanceof \WP_Scripts) {
             return;
         }
-        $keep = ['noksha-landing', 'admin-bar'];
+        $keep = ['bepari-landing', 'admin-bar'];
         $payload = Repository::payload((int) get_queried_object_id());
         // The seller's own scripts may use jQuery.
         if (!is_wp_error($payload) && Renderer::custom_code($payload)['js'] !== []) {
@@ -223,7 +223,7 @@ final class Assets {
          *
          * @param string[] $keep Script handles.
          */
-        $keep = (array) apply_filters('noksha_lean_keep_scripts', $keep);
+        $keep = (array) apply_filters('bepari_lean_keep_scripts', $keep);
         foreach ((array) $wp_scripts->queue as $handle) {
             if (!in_array($handle, $keep, true)) {
                 wp_dequeue_script($handle);
@@ -263,7 +263,7 @@ final class Assets {
      */
     public function exclude_cache(array $uris): array {
         $uris[] = '/offer/(.*)';
-        $uris[] = '/wp-json/noksha/v1/(.*)';
+        $uris[] = '/wp-json/bepari/v1/(.*)';
         return $uris;
     }
 
@@ -272,7 +272,7 @@ final class Assets {
      * @return array<int, string>
      */
     public function exclude_js(array $files): array {
-        $files[] = 'noksha-landing';
+        $files[] = 'bepari-landing';
         return $files;
     }
 
@@ -291,15 +291,15 @@ final class Assets {
         // The pixels' own libraries (about 250 KB) load once the page and its order
         // form are ready, so a slow phone spends its bandwidth on the page first.
         // Until then the calls wait in each pixel's queue; nothing is lost.
-        echo "<script>window.nkPixelLoad=function(src){var go=function(){var s=document.createElement('script');s.async=!0;s.src=src;document.head.appendChild(s)};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go):go()};</script>\n";
+        echo "<script>window.bprPixelLoad=function(src){var go=function(){var s=document.createElement('script');s.async=!0;s.src=src;document.head.appendChild(s)};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',go):go()};</script>\n";
         if ($meta !== '') {
-            echo "<script>!function(f){if(f.fbq)return;var n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];nkPixelLoad('https://connect.facebook.net/en_US/fbevents.js')}(window);fbq('init','" . esc_js($meta) . "');fbq('track','PageView');</script>\n";
+            echo "<script>!function(f){if(f.fbq)return;var n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];bprPixelLoad('https://connect.facebook.net/en_US/fbevents.js')}(window);fbq('init','" . esc_js($meta) . "');fbq('track','PageView');</script>\n";
         }
         if ($ga !== '') {
-            echo "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','" . esc_js($ga) . "');nkPixelLoad('https://www.googletagmanager.com/gtag/js?id=" . esc_js($ga) . "');</script>\n";
+            echo "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','" . esc_js($ga) . "');bprPixelLoad('https://www.googletagmanager.com/gtag/js?id=" . esc_js($ga) . "');</script>\n";
         }
         if ($tiktok !== '') {
-            echo "<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=['page','track','identify','instances','debug','on','off','once','ready','alias','group','enableCookie','disableCookie'];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){nkPixelLoad('https://analytics.tiktok.com/i18n/pixel/events.js');ttq._i=ttq._i||{};ttq._i[e]=[];ttq._t=ttq._t||{};ttq._t[e]=+new Date};}(window,document,'ttq');ttq.load('" . esc_js($tiktok) . "');ttq.page();</script>\n";
+            echo "<script>!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=['page','track','identify','instances','debug','on','off','once','ready','alias','group','enableCookie','disableCookie'];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.load=function(e){bprPixelLoad('https://analytics.tiktok.com/i18n/pixel/events.js');ttq._i=ttq._i||{};ttq._i[e]=[];ttq._t=ttq._t||{};ttq._t[e]=+new Date};}(window,document,'ttq');ttq.load('" . esc_js($tiktok) . "');ttq.page();</script>\n";
         }
     }
 }

@@ -11,7 +11,7 @@ export function fixLink(fix, go) {
     return null;
   }
   if (fix.startsWith('wp:')) {
-    const base = (typeof window !== 'undefined' && window.nokshaBoot?.adminUrl) || '/wp-admin/';
+    const base = (typeof window !== 'undefined' && window.bepariBoot?.adminUrl) || '/wp-admin/';
     return () => { window.location.href = base + fix.slice(3); };
   }
   return () => go(fix);
@@ -48,13 +48,13 @@ export function GoLive({ t, go }) {
   });
 
   return (
-    <div className="nk-screen">
-      <header className="nk-screen-header">
+    <div className="bpr-screen">
+      <header className="bpr-screen-header">
         <div>
           <h1>{t('golive.title')}</h1>
-          <p className="nk-muted">{t('golive.help')}</p>
+          <p className="bpr-muted">{t('golive.help')}</p>
         </div>
-        <div className="nk-screen-actions">
+        <div className="bpr-screen-actions">
           <Button variant="secondary" onClick={load} loading={state.status === 'loading' && Boolean(data)}>{t('golive.recheck')}</Button>
         </div>
       </header>
@@ -66,22 +66,22 @@ export function GoLive({ t, go }) {
 
       {data ? (
         <>
-          <p className={'nk-golive-summary ' + (data.ready ? 'is-ready' : 'is-blocked')} role="status">
+          <p className={'bpr-golive-summary ' + (data.ready ? 'is-ready' : 'is-blocked')} role="status">
             {data.ready
               ? t(counts.warn > 0 ? 'golive.readyWithWarnings' : 'golive.ready').replace('{warn}', String(counts.warn))
               : t('golive.blocked').replace('{fail}', String(counts.fail)).replace('{warn}', String(counts.warn))}
           </p>
           <Card>
-            <ul className="nk-golive-list">
+            <ul className="bpr-golive-list">
               {data.checks.map((check) => {
                 const Icon = ICONS[check.state];
                 const onFix = check.state === 'ok' ? null : fixLink(check.fix, go);
                 return (
-                  <li key={check.id} className={'nk-golive-item is-' + check.state}>
+                  <li key={check.id} className={'bpr-golive-item is-' + check.state}>
                     <Icon size={20} aria-hidden="true" />
-                    <div className="nk-golive-text">
+                    <div className="bpr-golive-text">
                       <strong>{message(t, check, check.state === 'ok' ? 'ok' : 'title')}</strong>
-                      {check.state !== 'ok' ? <p className="nk-muted">{message(t, check, 'help')}</p> : null}
+                      {check.state !== 'ok' ? <p className="bpr-muted">{message(t, check, 'help')}</p> : null}
                     </div>
                     {onFix ? (
                       <Button size="sm" variant={check.state === 'fail' ? 'primary' : 'secondary'} onClick={onFix}>{t('golive.fix')}</Button>
@@ -104,8 +104,8 @@ function CronHelp({ t, cron }) {
   return (
     <Card title={t('cron.title')}>
       <p>{t(cron.silent >= 30 ? 'cron.silent' : 'cron.gaps').replace('{minutes}', String(cron.silent >= 30 ? cron.silent : cron.worst))}</p>
-      <p className="nk-muted">{t('cron.why')}</p>
-      <ol className="nk-cron-steps">
+      <p className="bpr-muted">{t('cron.why')}</p>
+      <ol className="bpr-cron-steps">
         <li>{t('cron.step1')}</li>
         <li>
           {t('cron.step2')}
@@ -118,7 +118,7 @@ function CronHelp({ t, cron }) {
           </li>
         ) : null}
       </ol>
-      <p className="nk-muted">{t(cron.disabled ? 'cron.disabledHelp' : 'cron.after')}</p>
+      <p className="bpr-muted">{t(cron.disabled ? 'cron.disabledHelp' : 'cron.after')}</p>
     </Card>
   );
 }
@@ -139,28 +139,28 @@ export function GoLiveBanner({ t, go }) {
   return (
     <>
       {money === 'empty' || money === 'low' ? (
-        <div className={'nk-golive-banner' + (money === 'low' ? ' is-warn' : '')} role="status">
+        <div className={'bpr-golive-banner' + (money === 'low' ? ' is-warn' : '')} role="status">
           <AlertTriangle size={18} aria-hidden="true" />
           <span>{t('log.banner.' + money)}</span>
           <Button size="sm" variant="secondary" onClick={() => go('log')}>{t('log.open')}</Button>
         </div>
       ) : null}
       {data.failures > 0 ? (
-        <div className="nk-golive-banner is-warn" role="status">
+        <div className="bpr-golive-banner is-warn" role="status">
           <AlertTriangle size={18} aria-hidden="true" />
           <span>{t('log.banner.failures').replace('{n}', String(data.failures))}</span>
           <Button size="sm" variant="secondary" onClick={() => go('log')}>{t('log.open')}</Button>
         </div>
       ) : null}
       {blocked ? (
-        <div className="nk-golive-banner" role="status">
+        <div className="bpr-golive-banner" role="status">
           <XCircle size={18} aria-hidden="true" />
           <span>{t('golive.banner').replace('{fail}', String(fails))}</span>
           <Button size="sm" onClick={() => go('go-live')}>{t('golive.open')}</Button>
         </div>
       ) : null}
       {late ? (
-        <div className="nk-golive-banner is-warn" role="status">
+        <div className="bpr-golive-banner is-warn" role="status">
           <AlertTriangle size={18} aria-hidden="true" />
           <span>{t('cron.banner')}</span>
           <Button size="sm" variant="secondary" onClick={() => go('go-live')}>{t('golive.fix')}</Button>

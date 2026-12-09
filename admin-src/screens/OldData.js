@@ -48,8 +48,8 @@ export function OldData({ t, locale, cleanup, onChange }) {
   const due = status ? status.pending.events + status.pending.leads : 0;
 
   return (
-    <Card className="nk-settings-card" title={t('cleanup.title')}>
-      <p className="nk-muted">{t('cleanup.help')}</p>
+    <Card className="bpr-settings-card" title={t('cleanup.title')}>
+      <p className="bpr-muted">{t('cleanup.help')}</p>
       <Select label={t('cleanup.events')} value={String(cleanup.events_days)} onChange={choose('events_days')}>{options}</Select>
       <Select label={t('cleanup.leads')} value={String(cleanup.leads_days)} onChange={choose('leads_days')}>{options}</Select>
       {status ? (
@@ -60,8 +60,8 @@ export function OldData({ t, locale, cleanup, onChange }) {
           {status.last ? ' ' + t('cleanup.last').replace('{when}', formatRelative(new Date(status.last.time * 1000).toISOString(), locale)).replace('{events}', formatNumber(status.last.events, locale)).replace('{leads}', formatNumber(status.last.leads, locale)) : ''}
         </p>
       ) : null}
-      <p className="nk-muted">{t('cleanup.saveFirst')}</p>
-      <div className="nk-screen-actions">
+      <p className="bpr-muted">{t('cleanup.saveFirst')}</p>
+      <div className="bpr-screen-actions">
         <Button variant="secondary" loading={busy} disabled={due === 0} onClick={run}>{t('cleanup.now')}</Button>
       </div>
     </Card>

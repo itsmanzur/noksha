@@ -2,32 +2,32 @@
 /**
  * Admin and public REST routes.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Rest;
+namespace Bepari\Rest;
 
-use Noksha\Admin\Prefs;
-use Noksha\Analytics\Tracker;
-use Noksha\Brand\Tokens;
-use Noksha\Caps;
-use Noksha\Fraud\Blacklist;
-use Noksha\I18n\Locale;
-use Noksha\Leads\Repository as Leads;
-use Noksha\Options;
-use Noksha\Orders\Checkout;
-use Noksha\Orders\Repository as Orders;
-use Noksha\Pages\PostType;
-use Noksha\Pages\Renderer;
-use Noksha\Pages\Repository as Pages;
-use Noksha\Pages\Sanitizer;
-use Noksha\Payments\SslCommerzGateway;
-use Noksha\Region\Geo;
-use Noksha\Region\Phone;
-use Noksha\Payments\WalletVerifier;
-use Noksha\Shipping\Manager as Shipping;
-use Noksha\Shipping\Webhooks;
-use Noksha\Support\RateLimit;
+use Bepari\Admin\Prefs;
+use Bepari\Analytics\Tracker;
+use Bepari\Brand\Tokens;
+use Bepari\Caps;
+use Bepari\Fraud\Blacklist;
+use Bepari\I18n\Locale;
+use Bepari\Leads\Repository as Leads;
+use Bepari\Options;
+use Bepari\Orders\Checkout;
+use Bepari\Orders\Repository as Orders;
+use Bepari\Pages\PostType;
+use Bepari\Pages\Renderer;
+use Bepari\Pages\Repository as Pages;
+use Bepari\Pages\Sanitizer;
+use Bepari\Payments\SslCommerzGateway;
+use Bepari\Region\Geo;
+use Bepari\Region\Phone;
+use Bepari\Payments\WalletVerifier;
+use Bepari\Shipping\Manager as Shipping;
+use Bepari\Shipping\Webhooks;
+use Bepari\Support\RateLimit;
 
 final class Controller {
     public function register(): void {
@@ -42,21 +42,21 @@ final class Controller {
             'permission_callback' => '__return_true',
         ];
 
-        register_rest_route('noksha/v1', '/locale', [
+        register_rest_route('bepari/v1', '/locale', [
             'methods' => 'POST',
             'callback' => [$this, 'locale'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/prefs', [
+        register_rest_route('bepari/v1', '/prefs', [
             ['methods' => 'GET', 'callback' => [$this, 'get_prefs']] + $admin,
             ['methods' => 'PUT', 'callback' => [$this, 'put_prefs']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/shell', [
+        register_rest_route('bepari/v1', '/shell', [
             'methods' => 'GET',
             'callback' => [$this, 'get_shell'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/settings', [
+        register_rest_route('bepari/v1', '/settings', [
             [
                 'methods' => 'GET',
                 'callback' => [$this, 'get_settings'],
@@ -68,211 +68,211 @@ final class Controller {
                 'permission_callback' => [$this, 'can_settings'],
             ],
         ]);
-        register_rest_route('noksha/v1', '/brand', [
+        register_rest_route('bepari/v1', '/brand', [
             ['methods' => 'GET', 'callback' => [$this, 'get_brand']] + $admin,
             ['methods' => 'PUT', 'callback' => [$this, 'put_brand']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/sms/test', [
+        register_rest_route('bepari/v1', '/sms/test', [
             'methods' => 'POST',
             'callback' => [$this, 'sms_test'],
         ] + $admin);
-        register_rest_route('noksha/v1', '/pages', [
+        register_rest_route('bepari/v1', '/pages', [
             ['methods' => 'GET', 'callback' => [$this, 'list_pages']] + $admin,
             ['methods' => 'POST', 'callback' => [$this, 'create_page']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/pages/quick', [
+        register_rest_route('bepari/v1', '/pages/quick', [
             'methods' => 'POST',
             'callback' => [$this, 'quick_page'],
         ] + $admin);
-        register_rest_route('noksha/v1', '/pages/check', [
+        register_rest_route('bepari/v1', '/pages/check', [
             'methods' => 'POST',
             'callback' => [$this, 'check_page'],
         ] + $admin);
-        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)', [
+        register_rest_route('bepari/v1', '/pages/(?P<id>\d+)', [
             ['methods' => 'GET', 'callback' => [$this, 'get_page']] + $admin,
             ['methods' => 'PUT', 'callback' => [$this, 'put_page']] + $admin,
             ['methods' => 'DELETE', 'callback' => [$this, 'delete_page']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/export', [
+        register_rest_route('bepari/v1', '/pages/(?P<id>\d+)/export', [
             ['methods' => 'GET', 'callback' => [$this, 'export_page']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/translation', [
+        register_rest_route('bepari/v1', '/pages/(?P<id>\d+)/translation', [
             ['methods' => 'POST', 'callback' => [$this, 'link_translation']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/translation/copy', [
+        register_rest_route('bepari/v1', '/pages/(?P<id>\d+)/translation/copy', [
             ['methods' => 'POST', 'callback' => [$this, 'copy_translation']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/pages/import', [
+        register_rest_route('bepari/v1', '/pages/import', [
             ['methods' => 'POST', 'callback' => [$this, 'import_page']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/versions', [
+        register_rest_route('bepari/v1', '/pages/(?P<id>\d+)/versions', [
             ['methods' => 'GET', 'callback' => [$this, 'page_versions']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/versions/(?P<version>\d+)/restore', [
+        register_rest_route('bepari/v1', '/pages/(?P<id>\d+)/versions/(?P<version>\d+)/restore', [
             ['methods' => 'POST', 'callback' => [$this, 'restore_page_version']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/duplicate', [
+        register_rest_route('bepari/v1', '/pages/(?P<id>\d+)/duplicate', [
             ['methods' => 'POST', 'callback' => [$this, 'duplicate_page']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/wp-pages', [
+        register_rest_route('bepari/v1', '/wp-pages', [
             ['methods' => 'GET', 'callback' => [$this, 'wp_pages']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/library', [
+        register_rest_route('bepari/v1', '/library', [
             ['methods' => 'GET', 'callback' => [$this, 'get_library']] + $admin,
             ['methods' => 'POST', 'callback' => [$this, 'save_to_library']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/library/(?P<id>[a-z0-9_]+)', [
+        register_rest_route('bepari/v1', '/library/(?P<id>[a-z0-9_]+)', [
             ['methods' => 'DELETE', 'callback' => [$this, 'delete_from_library']] + $admin,
             ['methods' => 'PUT', 'callback' => [$this, 'update_shared_block']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/pages/from-products', [
+        register_rest_route('bepari/v1', '/pages/from-products', [
             ['methods' => 'POST', 'callback' => [$this, 'pages_from_products']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/wc-products', [
+        register_rest_route('bepari/v1', '/wc-products', [
             ['methods' => 'GET', 'callback' => [$this, 'wc_products']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/wc-products/(?P<id>\d+)/suggestions', [
+        register_rest_route('bepari/v1', '/wc-products/(?P<id>\d+)/suggestions', [
             ['methods' => 'GET', 'callback' => [$this, 'wc_suggestions']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/preview', [
+        register_rest_route('bepari/v1', '/preview', [
             'methods' => 'POST',
             'callback' => [$this, 'preview'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/orders', [
+        register_rest_route('bepari/v1', '/orders', [
             'methods' => 'GET',
             'callback' => [$this, 'list_orders'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/orders/counts', [
+        register_rest_route('bepari/v1', '/orders/counts', [
             'methods' => 'GET',
             'callback' => [$this, 'order_counts'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/orders/export', [
+        register_rest_route('bepari/v1', '/orders/export', [
             'methods' => 'GET',
             'callback' => [$this, 'export_orders'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/orders/bulk', [
+        register_rest_route('bepari/v1', '/orders/bulk', [
             'methods' => 'POST',
             'callback' => [$this, 'bulk_orders'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/orders/(?P<id>\d+)', [
+        register_rest_route('bepari/v1', '/orders/(?P<id>\d+)', [
             ['methods' => 'GET', 'callback' => [$this, 'get_order']] + $admin,
             ['methods' => 'PUT', 'callback' => [$this, 'put_order']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/orders/(?P<id>\d+)/confirm-trx', [
+        register_rest_route('bepari/v1', '/orders/(?P<id>\d+)/confirm-trx', [
             'methods' => 'POST',
             'callback' => [$this, 'confirm_trx'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/orders/(?P<id>\d+)/reject-trx', [
+        register_rest_route('bepari/v1', '/orders/(?P<id>\d+)/reject-trx', [
             'methods' => 'POST',
             'callback' => [$this, 'reject_trx'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/orders/(?P<id>\d+)/ship', [
+        register_rest_route('bepari/v1', '/orders/(?P<id>\d+)/ship', [
             'methods' => 'POST',
             'callback' => [$this, 'ship_order'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/orders/(?P<id>\d+)/print', [
+        register_rest_route('bepari/v1', '/orders/(?P<id>\d+)/print', [
             'methods' => 'GET',
             'callback' => [$this, 'print_order'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/orders/(?P<id>\d+)/settle-cod', [
+        register_rest_route('bepari/v1', '/orders/(?P<id>\d+)/settle-cod', [
             'methods' => 'POST',
             'callback' => [$this, 'settle_cod'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/orders/(?P<id>\d+)/verify-trx', [
+        register_rest_route('bepari/v1', '/orders/(?P<id>\d+)/verify-trx', [
             'methods' => 'POST',
             'callback' => [$this, 'verify_trx'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/webhooks/(?P<courier>steadfast|pathao|redx)', [
+        register_rest_route('bepari/v1', '/webhooks/(?P<courier>steadfast|pathao|redx)', [
             'methods' => 'POST',
             'callback' => [$this, 'courier_webhook'],
         ] + $public);
-        register_rest_route('noksha/v1', '/shipping', [
+        register_rest_route('bepari/v1', '/shipping', [
             'methods' => 'GET',
             'callback' => [$this, 'shipping_quote'],
         ] + $public);
-        register_rest_route('noksha/v1', '/recent', [
+        register_rest_route('bepari/v1', '/recent', [
             'methods' => 'GET',
             'callback' => [$this, 'recent_orders'],
         ] + $public);
-        register_rest_route('noksha/v1', '/live', [
+        register_rest_route('bepari/v1', '/live', [
             'methods' => 'GET',
             'callback' => [$this, 'live'],
         ] + $public);
-        register_rest_route('noksha/v1', '/coupon', [
+        register_rest_route('bepari/v1', '/coupon', [
             'methods' => 'POST',
             'callback' => [$this, 'coupon'],
         ] + $public);
-        register_rest_route('noksha/v1', '/reviews', [
+        register_rest_route('bepari/v1', '/reviews', [
             'methods' => 'GET',
             'callback' => [$this, 'list_reviews'],
         ] + $admin);
-        register_rest_route('noksha/v1', '/reviews/(?P<id>\d+)', [
+        register_rest_route('bepari/v1', '/reviews/(?P<id>\d+)', [
             'methods' => 'POST',
             'callback' => [$this, 'review_action'],
         ] + $admin);
-        register_rest_route('noksha/v1', '/upsell', [
+        register_rest_route('bepari/v1', '/upsell', [
             'methods' => 'POST',
             'callback' => [$this, 'upsell'],
         ] + $public);
-        register_rest_route('noksha/v1', '/pages/(?P<id>\d+)/upsell-stats', [
+        register_rest_route('bepari/v1', '/pages/(?P<id>\d+)/upsell-stats', [
             'methods' => 'GET',
             'callback' => [$this, 'upsell_stats'],
         ] + $admin);
-        register_rest_route('noksha/v1', '/otp/send', [
+        register_rest_route('bepari/v1', '/otp/send', [
             'methods' => 'POST',
             'callback' => [$this, 'send_otp'],
         ] + $public);
-        register_rest_route('noksha/v1', '/leads', [
+        register_rest_route('bepari/v1', '/leads', [
             'methods' => 'GET',
             'callback' => [$this, 'list_leads'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/leads/capture', [
+        register_rest_route('bepari/v1', '/leads/capture', [
             'methods' => 'POST',
             'callback' => [$this, 'capture_lead'],
         ] + $public);
-        register_rest_route('noksha/v1', '/blacklist', [
+        register_rest_route('bepari/v1', '/blacklist', [
             ['methods' => 'GET', 'callback' => [$this, 'list_blacklist']] + $admin,
             ['methods' => 'POST', 'callback' => [$this, 'add_blacklist']] + $admin,
             ['methods' => 'DELETE', 'callback' => [$this, 'remove_blacklist']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/onboarding', [
+        register_rest_route('bepari/v1', '/onboarding', [
             ['methods' => 'GET', 'callback' => [$this, 'get_onboarding']] + $admin,
             ['methods' => 'PUT', 'callback' => [$this, 'put_onboarding']] + $admin,
         ]);
-        register_rest_route('noksha/v1', '/analytics', [
+        register_rest_route('bepari/v1', '/analytics', [
             'methods' => 'GET',
             'callback' => [$this, 'analytics'],
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/reach', [
+        register_rest_route('bepari/v1', '/reach', [
             'methods' => 'GET',
             'callback' => static fn (\WP_REST_Request $request): array => Tracker::reach_report((int) $request->get_param('page_id'), (int) $request->get_param('range')),
             'permission_callback' => [$this, 'can_manage'],
         ]);
         // Before real orders: what is still set for testing, or missing.
-        register_rest_route('noksha/v1', '/go-live', [
+        register_rest_route('bepari/v1', '/go-live', [
             'methods' => 'GET',
-            'callback' => static fn (): array => \Noksha\Admin\GoLive::report(),
+            'callback' => static fn (): array => \Bepari\Admin\GoLive::report(),
             'permission_callback' => [$this, 'can_manage'],
         ]);
         // What did not go through, and the money left for SMS.
-        register_rest_route('noksha/v1', '/failures', [
+        register_rest_route('bepari/v1', '/failures', [
             [
                 'methods' => 'GET',
                 'callback' => function (): array {
-                    \Noksha\Notify\SmsBalance::refresh_if_due();
+                    \Bepari\Notify\SmsBalance::refresh_if_due();
                     return $this->failure_report();
                 },
                 'permission_callback' => [$this, 'can_manage'],
@@ -280,103 +280,103 @@ final class Controller {
             [
                 'methods' => 'DELETE',
                 'callback' => function (): array {
-                    \Noksha\Support\Failures::clear();
+                    \Bepari\Support\Failures::clear();
                     return $this->failure_report();
                 },
                 'permission_callback' => [$this, 'can_manage'],
             ],
         ]);
-        register_rest_route('noksha/v1', '/failures/(?P<id>[a-f0-9]{16})', [
+        register_rest_route('bepari/v1', '/failures/(?P<id>[a-f0-9]{16})', [
             'methods' => 'DELETE',
             'callback' => function (\WP_REST_Request $request): array {
-                \Noksha\Support\Failures::dismiss((string) $request['id']);
+                \Bepari\Support\Failures::dismiss((string) $request['id']);
                 return $this->failure_report();
             },
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/failures/balance', [
+        register_rest_route('bepari/v1', '/failures/balance', [
             'methods' => 'POST',
             'callback' => function (): array {
-                \Noksha\Notify\SmsBalance::refresh();
+                \Bepari\Notify\SmsBalance::refresh();
                 return $this->failure_report();
             },
             'permission_callback' => [$this, 'can_manage'],
         ]);
         // One buyer's data: find, copy, erase. By email, phone number or order number.
         foreach (['find' => 'privacy_find', 'export' => 'privacy_export', 'erase' => 'privacy_erase'] as $path => $callback) {
-            register_rest_route('noksha/v1', '/privacy/' . $path, [
+            register_rest_route('bepari/v1', '/privacy/' . $path, [
                 'methods' => 'POST',
                 'callback' => [$this, $callback],
                 'permission_callback' => [$this, 'can_settings'],
             ]);
         }
         // Old page-view records and unfinished orders: what is due, and clean now.
-        register_rest_route('noksha/v1', '/cleanup', [
+        register_rest_route('bepari/v1', '/cleanup', [
             'methods' => 'GET',
-            'callback' => static fn (): array => \Noksha\Support\Cleanup::status(),
+            'callback' => static fn (): array => \Bepari\Support\Cleanup::status(),
             'permission_callback' => [$this, 'can_settings'],
         ]);
-        register_rest_route('noksha/v1', '/cleanup/run', [
+        register_rest_route('bepari/v1', '/cleanup/run', [
             'methods' => 'POST',
             'callback' => static function (): array {
-                \Noksha\Support\Cleanup::run();
-                return \Noksha\Support\Cleanup::status();
+                \Bepari\Support\Cleanup::run();
+                return \Bepari\Support\Cleanup::status();
             },
             'permission_callback' => [$this, 'can_settings'],
         ]);
-        register_rest_route('noksha/v1', '/ad-results', [
+        register_rest_route('bepari/v1', '/ad-results', [
             'methods' => 'GET',
-            'callback' => static fn (\WP_REST_Request $request): array => \Noksha\Analytics\AdResults::report((int) $request->get_param('range')),
+            'callback' => static fn (\WP_REST_Request $request): array => \Bepari\Analytics\AdResults::report((int) $request->get_param('range')),
             'permission_callback' => [$this, 'can_manage'],
         ]);
         // Product costs and courier charges; answers with the fresh report.
-        register_rest_route('noksha/v1', '/ad-costs', [
+        register_rest_route('bepari/v1', '/ad-costs', [
             'methods' => 'POST',
             'callback' => static function (\WP_REST_Request $request): array {
-                \Noksha\Analytics\AdResults::save_costs((array) $request->get_json_params() + (array) $request->get_body_params());
-                return \Noksha\Analytics\AdResults::report((int) $request->get_param('range'));
+                \Bepari\Analytics\AdResults::save_costs((array) $request->get_json_params() + (array) $request->get_body_params());
+                return \Bepari\Analytics\AdResults::report((int) $request->get_param('range'));
             },
             'permission_callback' => [$this, 'can_manage'],
         ]);
         // What a campaign cost over the chosen days; answers with the fresh report.
-        register_rest_route('noksha/v1', '/ad-spend', [
+        register_rest_route('bepari/v1', '/ad-spend', [
             'methods' => 'POST',
             'callback' => static function (\WP_REST_Request $request) {
                 $range = (int) $request->get_param('range');
-                $saved = \Noksha\Analytics\AdResults::save_spend(
+                $saved = \Bepari\Analytics\AdResults::save_spend(
                     (string) $request->get_param('source'),
                     (string) $request->get_param('campaign'),
                     (float) $request->get_param('amount'),
                     $range
                 );
-                return is_wp_error($saved) ? $saved : \Noksha\Analytics\AdResults::report($range);
+                return is_wp_error($saved) ? $saved : \Bepari\Analytics\AdResults::report($range);
             },
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/geo', [
+        register_rest_route('bepari/v1', '/geo', [
             'methods' => 'GET',
             'callback' => static function () {
                 return Geo::data();
             },
             'permission_callback' => [$this, 'can_manage'],
         ]);
-        register_rest_route('noksha/v1', '/events', [
+        register_rest_route('bepari/v1', '/events', [
             'methods' => 'POST',
             'callback' => [$this, 'event'],
         ] + $public);
-        register_rest_route('noksha/v1', '/nonce', [
+        register_rest_route('bepari/v1', '/nonce', [
             'methods' => 'GET',
             'callback' => [$this, 'public_nonce'],
         ] + $public);
-        register_rest_route('noksha/v1', '/checkout', [
+        register_rest_route('bepari/v1', '/checkout', [
             'methods' => 'POST',
             'callback' => [$this, 'checkout'],
         ] + $public);
-        register_rest_route('noksha/v1', '/sslcommerz/return', [
+        register_rest_route('bepari/v1', '/sslcommerz/return', [
             'methods' => ['GET', 'POST'],
             'callback' => [$this, 'ssl_return'],
         ] + $public);
-        register_rest_route('noksha/v1', '/sslcommerz/ipn', [
+        register_rest_route('bepari/v1', '/sslcommerz/ipn', [
             'methods' => 'POST',
             'callback' => [$this, 'ssl_ipn'],
         ] + $public);
@@ -409,29 +409,29 @@ final class Controller {
     /** @return array{rows:list<array<string,mixed>>,balance:array<string,mixed>,mode:string} */
     private function failure_report(): array {
         return [
-            'rows' => \Noksha\Support\Failures::all(),
-            'balance' => \Noksha\Notify\SmsBalance::status(),
-            'mode' => \Noksha\Notify\Sms::mode(),
+            'rows' => \Bepari\Support\Failures::all(),
+            'balance' => \Bepari\Notify\SmsBalance::status(),
+            'mode' => \Bepari\Notify\Sms::mode(),
         ];
     }
 
     private function privacy_found(\WP_REST_Request $request): array {
-        $who = \Noksha\Privacy\PersonalData::resolve((string) $request->get_param('query'));
-        return \Noksha\Privacy\PersonalData::find($who['email'], $who['phone']);
+        $who = \Bepari\Privacy\PersonalData::resolve((string) $request->get_param('query'));
+        return \Bepari\Privacy\PersonalData::find($who['email'], $who['phone']);
     }
 
     public function privacy_find(\WP_REST_Request $request): array {
-        return \Noksha\Privacy\PersonalData::summary($this->privacy_found($request));
+        return \Bepari\Privacy\PersonalData::summary($this->privacy_found($request));
     }
 
     public function privacy_export(\WP_REST_Request $request): array {
-        return ['groups' => \Noksha\Privacy\PersonalData::export($this->privacy_found($request))];
+        return ['groups' => \Bepari\Privacy\PersonalData::export($this->privacy_found($request))];
     }
 
     public function privacy_erase(\WP_REST_Request $request): array {
         $found = $this->privacy_found($request);
-        $result = \Noksha\Privacy\PersonalData::erase($found);
-        return $result + ['summary' => \Noksha\Privacy\PersonalData::summary($this->privacy_found($request))];
+        $result = \Bepari\Privacy\PersonalData::erase($found);
+        return $result + ['summary' => \Bepari\Privacy\PersonalData::summary($this->privacy_found($request))];
     }
 
     public function get_shell(): array {
@@ -449,8 +449,8 @@ final class Controller {
 
     public function sms_test(\WP_REST_Request $request): array {
         $params = $request->get_json_params();
-        $phone = \Noksha\Region\Phone::normalize((string) (is_array($params) ? ($params['phone'] ?? '') : ''));
-        return \Noksha\Notify\Sms::send_test($phone !== '' ? $phone : (string) (is_array($params) ? ($params['phone'] ?? '') : ''));
+        $phone = \Bepari\Region\Phone::normalize((string) (is_array($params) ? ($params['phone'] ?? '') : ''));
+        return \Bepari\Notify\Sms::send_test($phone !== '' ? $phone : (string) (is_array($params) ? ($params['phone'] ?? '') : ''));
     }
 
     public function get_brand(): array {
@@ -492,7 +492,7 @@ final class Controller {
                 'id' => (int) $post->ID,
                 'title' => $post->post_title,
                 'slug' => $post->post_name,
-                'language' => get_post_meta($post->ID, '_noksha_language', true) === 'bn' ? 'bn' : 'en',
+                'language' => get_post_meta($post->ID, '_bepari_language', true) === 'bn' ? 'bn' : 'en',
                 'status' => $post->post_status === 'publish' ? 'publish' : 'draft',
                 'link' => $post->post_status === 'publish' ? get_permalink($post) : '',
                 'visits' => $visits,
@@ -522,7 +522,7 @@ final class Controller {
         // From "My templates" when a library id is given.
         $library = sanitize_key((string) $request->get_param('library'));
         $id = $library !== ''
-            ? \Noksha\Pages\Library::create_page($library, $title)
+            ? \Bepari\Pages\Library::create_page($library, $title)
             : Pages::create($template, $lang, $title);
         if (is_wp_error($id)) {
             return $id;
@@ -533,7 +533,7 @@ final class Controller {
     /** A draft page from the easy setup's answers. */
     public function quick_page(\WP_REST_Request $request) {
         $params = $request->get_json_params();
-        $id = \Noksha\Pages\QuickSetup::create(is_array($params) ? $params : []);
+        $id = \Bepari\Pages\QuickSetup::create(is_array($params) ? $params : []);
         return is_wp_error($id) ? $id : Pages::payload($id);
     }
 
@@ -541,8 +541,8 @@ final class Controller {
     public function check_page(\WP_REST_Request $request): array {
         $params = $request->get_json_params();
         $doc = Sanitizer::document(is_array($params) ? $params : []);
-        $doc['offer'] = \Noksha\Catalog\WcProduct::apply($doc['offer']);
-        return ['issues' => \Noksha\Pages\Checkup::run($doc)];
+        $doc['offer'] = \Bepari\Catalog\WcProduct::apply($doc['offer']);
+        return ['issues' => \Bepari\Pages\Checkup::run($doc)];
     }
 
     public function duplicate_page(\WP_REST_Request $request) {
@@ -567,7 +567,7 @@ final class Controller {
     }
 
     public function get_library(): array {
-        return ['items' => \Noksha\Pages\Library::all()];
+        return ['items' => \Bepari\Pages\Library::all()];
     }
 
     public function save_to_library(\WP_REST_Request $request) {
@@ -576,14 +576,14 @@ final class Controller {
         $name = (string) ($params['name'] ?? '');
         $section = is_array($params['section'] ?? null) ? $params['section'] : [];
         $item = match ((string) ($params['kind'] ?? '')) {
-            'page' => \Noksha\Pages\Library::save_page((int) ($params['pageId'] ?? 0), $name, is_array($params['page'] ?? null) ? $params['page'] : null),
-            'shared' => \Noksha\Pages\Library::save_shared($section, $name),
-            default => \Noksha\Pages\Library::save_section($section, $name),
+            'page' => \Bepari\Pages\Library::save_page((int) ($params['pageId'] ?? 0), $name, is_array($params['page'] ?? null) ? $params['page'] : null),
+            'shared' => \Bepari\Pages\Library::save_shared($section, $name),
+            default => \Bepari\Pages\Library::save_section($section, $name),
         };
         if (is_wp_error($item)) {
             return $item;
         }
-        return ['id' => $item['id'], 'items' => \Noksha\Pages\Library::all()];
+        return ['id' => $item['id'], 'items' => \Bepari\Pages\Library::all()];
     }
 
     /**
@@ -591,18 +591,18 @@ final class Controller {
      */
     public function update_shared_block(\WP_REST_Request $request) {
         $params = $request->get_json_params();
-        $item = \Noksha\Pages\Library::update_shared((string) $request['id'], is_array($params['section'] ?? null) ? $params['section'] : []);
+        $item = \Bepari\Pages\Library::update_shared((string) $request['id'], is_array($params['section'] ?? null) ? $params['section'] : []);
         if (is_wp_error($item)) {
             return $item;
         }
-        return ['items' => \Noksha\Pages\Library::all(), 'pages' => count(\Noksha\Pages\Library::pages_using_shared((string) $request['id']))];
+        return ['items' => \Bepari\Pages\Library::all(), 'pages' => count(\Bepari\Pages\Library::pages_using_shared((string) $request['id']))];
     }
 
     public function delete_from_library(\WP_REST_Request $request) {
-        if (!\Noksha\Pages\Library::delete((string) $request['id'])) {
-            return new \WP_Error('noksha_not_found', 'Not in the library.', ['status' => 404]);
+        if (!\Bepari\Pages\Library::delete((string) $request['id'])) {
+            return new \WP_Error('bepari_not_found', 'Not in the library.', ['status' => 404]);
         }
-        return ['items' => \Noksha\Pages\Library::all()];
+        return ['items' => \Bepari\Pages\Library::all()];
     }
 
     public function get_page(\WP_REST_Request $request) {
@@ -619,11 +619,11 @@ final class Controller {
      */
     public function link_translation(\WP_REST_Request $request) {
         $id = (int) $request['id'];
-        $linked = \Noksha\Pages\Translation::link($id, (int) $request->get_param('pageId'));
+        $linked = \Bepari\Pages\Translation::link($id, (int) $request->get_param('pageId'));
         if (is_wp_error($linked)) {
             return $linked;
         }
-        return ['translation' => \Noksha\Pages\Translation::of($id)];
+        return ['translation' => \Bepari\Pages\Translation::of($id)];
     }
 
     /**
@@ -631,18 +631,18 @@ final class Controller {
      */
     public function copy_translation(\WP_REST_Request $request) {
         $id = (int) $request['id'];
-        $copy = \Noksha\Pages\Translation::create_copy($id);
+        $copy = \Bepari\Pages\Translation::create_copy($id);
         if (is_wp_error($copy)) {
             return $copy;
         }
-        return ['id' => $copy, 'translation' => \Noksha\Pages\Translation::of($id)];
+        return ['id' => $copy, 'translation' => \Bepari\Pages\Translation::of($id)];
     }
 
     /**
      * The whole page as one file's content.
      */
     public function export_page(\WP_REST_Request $request) {
-        return \Noksha\Pages\Transfer::export((int) $request['id']);
+        return \Bepari\Pages\Transfer::export((int) $request['id']);
     }
 
     /**
@@ -651,7 +651,7 @@ final class Controller {
     public function import_page(\WP_REST_Request $request) {
         $params = $request->get_json_params();
         $params = is_array($params) ? $params : [];
-        return \Noksha\Pages\Transfer::import($params['data'] ?? null, sanitize_text_field((string) ($params['title'] ?? '')));
+        return \Bepari\Pages\Transfer::import($params['data'] ?? null, sanitize_text_field((string) ($params['title'] ?? '')));
     }
 
     /**
@@ -660,26 +660,26 @@ final class Controller {
     public function page_versions(\WP_REST_Request $request): array|\WP_Error {
         $post = get_post((int) $request['id']);
         if (!$post || $post->post_type !== PostType::TYPE) {
-            return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Page not found.', ['status' => 404]);
         }
-        return ['versions' => \Noksha\Pages\Versions::all($post->ID)];
+        return ['versions' => \Bepari\Pages\Versions::all($post->ID)];
     }
 
     /**
      * Put a page back to an earlier state (the current one is kept as a version).
      */
     public function restore_page_version(\WP_REST_Request $request) {
-        $result = \Noksha\Pages\Versions::restore((int) $request['id'], (int) $request['version']);
+        $result = \Bepari\Pages\Versions::restore((int) $request['id'], (int) $request['version']);
         if (is_wp_error($result)) {
             return $result;
         }
-        return ['page' => $result, 'versions' => \Noksha\Pages\Versions::all((int) $request['id'])];
+        return ['page' => $result, 'versions' => \Bepari\Pages\Versions::all((int) $request['id'])];
     }
 
     public function delete_page(\WP_REST_Request $request): array|\WP_Error {
         $post = get_post((int) $request['id']);
         if (!$post || $post->post_type !== PostType::TYPE) {
-            return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Page not found.', ['status' => 404]);
         }
         wp_delete_post($post->ID, true);
         return ['deleted' => true];
@@ -690,12 +690,12 @@ final class Controller {
      */
     public function pages_from_products(\WP_REST_Request $request): array {
         $ids = array_values(array_unique(array_filter(array_map('intval', (array) $request->get_param('productIds')))));
-        $ids = array_slice($ids, 0, \Noksha\Pages\FromProduct::MAX);
+        $ids = array_slice($ids, 0, \Bepari\Pages\FromProduct::MAX);
         $lang = $request->get_param('language') === 'bn' ? 'bn' : 'en';
         $made = [];
         $failed = [];
         foreach ($ids as $product_id) {
-            $result = \Noksha\Pages\FromProduct::create($product_id, $lang);
+            $result = \Bepari\Pages\FromProduct::create($product_id, $lang);
             if (is_wp_error($result)) {
                 $failed[] = ['productId' => $product_id, 'message' => $result->get_error_message()];
             } else {
@@ -706,15 +706,15 @@ final class Controller {
     }
 
     public function wc_suggestions(\WP_REST_Request $request) {
-        return \Noksha\Catalog\WcSuggest::for_product((int) $request['id']);
+        return \Bepari\Catalog\WcSuggest::for_product((int) $request['id']);
     }
 
     public function wc_products(\WP_REST_Request $request): array {
-        $active = \Noksha\Catalog\WcProduct::active();
+        $active = \Bepari\Catalog\WcProduct::active();
         return [
             'active' => $active,
             'products' => $active
-                ? \Noksha\Catalog\WcProduct::search(sanitize_text_field((string) $request->get_param('q')), 20, !empty($request->get_param('simple')), !empty($request->get_param('options')))
+                ? \Bepari\Catalog\WcProduct::search(sanitize_text_field((string) $request->get_param('q')), 20, !empty($request->get_param('simple')), !empty($request->get_param('options')))
                 : [],
         ];
     }
@@ -723,11 +723,11 @@ final class Controller {
         $params = $request->get_json_params();
         $params = is_array($params) ? $params : [];
         $doc = Sanitizer::document($params);
-        $doc['offer'] = \Noksha\Catalog\WcProduct::apply($doc['offer']);
+        $doc['offer'] = \Bepari\Catalog\WcProduct::apply($doc['offer']);
         $doc['id'] = (int) ($params['id'] ?? 0);
         $doc['title'] = sanitize_text_field((string) ($params['title'] ?? ''));
         // The linked other-language page is read from the site, not from the request.
-        $doc['translation'] = $doc['id'] > 0 ? \Noksha\Pages\Translation::of($doc['id']) : null;
+        $doc['translation'] = $doc['id'] > 0 ? \Bepari\Pages\Translation::of($doc['id']) : null;
         return ['html' => Renderer::document($doc, true)];
     }
 
@@ -755,7 +755,7 @@ final class Controller {
     public function get_order(\WP_REST_Request $request) {
         $order = Orders::find((int) $request['id']);
         if (!$order) {
-            return new \WP_Error('noksha_not_found', 'Order not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Order not found.', ['status' => 404]);
         }
         return Orders::detail($order);
     }
@@ -763,24 +763,24 @@ final class Controller {
     public function put_order(\WP_REST_Request $request) {
         $order = Orders::find((int) $request['id']);
         if (!$order) {
-            return new \WP_Error('noksha_not_found', 'Order not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Order not found.', ['status' => 404]);
         }
         $params = $this->params($request);
         $fields = [];
         $status = sanitize_key((string) ($params['status'] ?? $request->get_param('status') ?? ''));
         if ($status !== '') {
             if (!in_array($status, Orders::STATUSES, true)) {
-                return new \WP_Error('noksha_invalid_status', 'Unknown status.', ['status' => 400]);
+                return new \WP_Error('bepari_invalid_status', 'Unknown status.', ['status' => 400]);
             }
             if (!Orders::can_transition((string) $order['status'], $status)) {
-                return new \WP_Error('noksha_bad_transition', 'That status change is not allowed.', ['status' => 400]);
+                return new \WP_Error('bepari_bad_transition', 'That status change is not allowed.', ['status' => 400]);
             }
             $fields['status'] = $status;
         }
         if (array_key_exists('collect_amount', $params) || $request->has_param('collect_amount')) {
             $collect = round((float) ($params['collect_amount'] ?? $request->get_param('collect_amount')), 2);
             if ($collect < 0 || $collect > (float) $order['total']) {
-                return new \WP_Error('noksha_invalid_collect', 'Collect amount must be between 0 and the order total.', ['status' => 400]);
+                return new \WP_Error('bepari_invalid_collect', 'Collect amount must be between 0 and the order total.', ['status' => 400]);
             }
             $fields['collect_amount'] = $collect;
         }
@@ -819,7 +819,7 @@ final class Controller {
             Orders::add_note((int) $order['id'], sanitize_textarea_field($params['note']));
         }
         if ($fields === [] && !array_key_exists('note', $params)) {
-            return new \WP_Error('noksha_empty', 'Nothing to update.', ['status' => 400]);
+            return new \WP_Error('bepari_empty', 'Nothing to update.', ['status' => 400]);
         }
         if ($fields !== []) {
             $changed = [];
@@ -847,33 +847,33 @@ final class Controller {
     public function confirm_trx(\WP_REST_Request $request) {
         $order = Orders::find((int) $request['id']);
         if (!$order) {
-            return new \WP_Error('noksha_not_found', 'Order not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Order not found.', ['status' => 404]);
         }
         $advance = (float) ($order['advance'] ?? 0);
         if ($advance > 0 && $order['trx_id'] !== '') {
             // The advance arrived: the order is confirmed, the courier collects the rest.
             if (!Orders::can_transition((string) $order['status'], 'confirmed')) {
-                return new \WP_Error('noksha_bad_transition', 'This order cannot be confirmed from its current status.', ['status' => 409]);
+                return new \WP_Error('bepari_bad_transition', 'This order cannot be confirmed from its current status.', ['status' => 409]);
             }
             Orders::update((int) $order['id'], ['status' => 'confirmed', 'trx_verified' => 1]);
             Orders::update_payment((int) $order['id'], ['status' => 'paid', 'transaction_id' => $order['trx_id']], (string) $order['advance_method']);
             return Orders::detail(Orders::find((int) $order['id']));
         }
         if (!in_array($order['payment_method'], ['manual_bkash', 'manual_nagad'], true) || $order['trx_id'] === '') {
-            return new \WP_Error('noksha_trx_required', 'This order has no TrxID to confirm.', ['status' => 400]);
+            return new \WP_Error('bepari_trx_required', 'This order has no TrxID to confirm.', ['status' => 400]);
         }
         if (Orders::trx_exists($order['trx_id'], (int) $order['id'])) {
-            return new \WP_Error('noksha_trx_duplicate', 'This TrxID is already used on another order.', ['status' => 409]);
+            return new \WP_Error('bepari_trx_duplicate', 'This TrxID is already used on another order.', ['status' => 409]);
         }
         // Wallet already paid in full by default — courier must not collect the total again.
         $collect = $request->has_param('collect_amount')
             ? round((float) $request->get_param('collect_amount'), 2)
             : 0.0;
         if ($collect < 0 || $collect > (float) $order['total']) {
-            return new \WP_Error('noksha_invalid_collect', 'Collect amount must be between 0 and the order total.', ['status' => 400]);
+            return new \WP_Error('bepari_invalid_collect', 'Collect amount must be between 0 and the order total.', ['status' => 400]);
         }
         if (!Orders::can_transition((string) $order['status'], 'paid')) {
-            return new \WP_Error('noksha_bad_transition', 'This order cannot be marked paid from its current status.', ['status' => 409]);
+            return new \WP_Error('bepari_bad_transition', 'This order cannot be marked paid from its current status.', ['status' => 409]);
         }
         Orders::update((int) $order['id'], [
             'status' => 'paid',
@@ -890,14 +890,14 @@ final class Controller {
     public function reject_trx(\WP_REST_Request $request) {
         $order = Orders::find((int) $request['id']);
         if (!$order) {
-            return new \WP_Error('noksha_not_found', 'Order not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Order not found.', ['status' => 404]);
         }
         $advance = (float) ($order['advance'] ?? 0) > 0;
         if ((!$advance && !in_array($order['payment_method'], ['manual_bkash', 'manual_nagad'], true)) || $order['trx_id'] === '') {
-            return new \WP_Error('noksha_trx_required', 'This order has no TrxID to reject.', ['status' => 400]);
+            return new \WP_Error('bepari_trx_required', 'This order has no TrxID to reject.', ['status' => 400]);
         }
         if (!Orders::can_transition((string) $order['status'], 'cancelled')) {
-            return new \WP_Error('noksha_bad_transition', 'This order cannot be cancelled from its current status.', ['status' => 409]);
+            return new \WP_Error('bepari_bad_transition', 'This order cannot be cancelled from its current status.', ['status' => 409]);
         }
         Orders::update((int) $order['id'], [
             'status' => 'cancelled',
@@ -914,7 +914,7 @@ final class Controller {
         $ids = is_array($params['ids'] ?? null) ? $params['ids'] : [];
         $status = sanitize_key((string) ($params['status'] ?? ''));
         if (!in_array($status, Orders::STATUSES, true)) {
-            return new \WP_Error('noksha_invalid_status', 'Unknown status.', ['status' => 400]);
+            return new \WP_Error('bepari_invalid_status', 'Unknown status.', ['status' => 400]);
         }
         $updated = Orders::bulk_status($ids, $status);
         return ['ok' => true, 'updated' => $updated];
@@ -922,7 +922,7 @@ final class Controller {
 
     public function public_nonce(): array {
         return [
-            'nonce' => \Noksha\Support\PublicNonce::create(),
+            'nonce' => \Bepari\Support\PublicNonce::create(),
             'createdAt' => time(),
         ];
     }
@@ -967,7 +967,7 @@ final class Controller {
         }
         // UTF-8 BOM so Excel opens Bangla correctly.
         return [
-            'filename' => 'noksha-orders.csv',
+            'filename' => 'bepari-orders.csv',
             'csv' => "\xEF\xBB\xBF" . implode("\n", $lines),
         ];
     }
@@ -1010,7 +1010,7 @@ final class Controller {
             $details[] = Orders::detail($order);
         }
         if ($details === []) {
-            return new \WP_Error('noksha_not_found', 'Order not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Order not found.', ['status' => 404]);
         }
 
         $layout = sanitize_key((string) ($request->get_param('layout') ?: 'a4'));
@@ -1020,12 +1020,12 @@ final class Controller {
 
         ob_start();
         if (count($details) === 1) {
-            $noksha_order = $details[0];
+            $bepari_order = $details[0];
         } else {
-            $noksha_orders = $details;
+            $bepari_orders = $details;
         }
-        $noksha_layout = $layout;
-        include NOKSHA_DIR . 'templates/packing-slip.php';
+        $bepari_layout = $layout;
+        include BEPARI_DIR . 'templates/packing-slip.php';
         $html = (string) ob_get_clean();
         return ['html' => $html];
     }
@@ -1036,30 +1036,30 @@ final class Controller {
             'per_page' => (int) ($request->get_param('per_page') ?: 50),
         ]) + [
             // The reminder SMS: on or off, and what it brought back.
-            'reminderOn' => \Noksha\Leads\Reminders::enabled(),
-            'recovery' => \Noksha\Leads\Reminders::stats(),
+            'reminderOn' => \Bepari\Leads\Reminders::enabled(),
+            'recovery' => \Bepari\Leads\Reminders::stats(),
         ];
     }
 
     public function capture_lead(\WP_REST_Request $request) {
         if (RateLimit::hit('lead', 40)) {
-            return new \WP_Error('noksha_rate', 'Too many requests.', ['status' => 429]);
+            return new \WP_Error('bepari_rate', 'Too many requests.', ['status' => 429]);
         }
         $params = $this->params($request);
-        if (!\Noksha\Support\PublicNonce::verify((string) ($params['nonce'] ?? ''))) {
-            return new \WP_Error('noksha_nonce', 'The form expired.', ['status' => 403]);
+        if (!\Bepari\Support\PublicNonce::verify((string) ($params['nonce'] ?? ''))) {
+            return new \WP_Error('bepari_nonce', 'The form expired.', ['status' => 403]);
         }
         $page_id = (int) ($params['page_id'] ?? 0);
         $post = get_post($page_id);
         if (!$post || $post->post_type !== PostType::TYPE || $post->post_status !== 'publish') {
-            return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Page not found.', ['status' => 404]);
         }
         $phone = Phone::normalize((string) ($params['phone'] ?? ''));
         if (Phone::error($phone) || Blacklist::has($phone)) {
             return ['ok' => true];
         }
         $session = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($params['session_id'] ?? '')) ?? '';
-        $name = trim(noksha_clip(sanitize_text_field((string) ($params['name'] ?? '')), 100));
+        $name = trim(bepari_clip(sanitize_text_field((string) ($params['name'] ?? '')), 100));
         Leads::capture($page_id, $phone, $session, $name);
         return ['ok' => true];
     }
@@ -1114,20 +1114,20 @@ final class Controller {
 
     public function event(\WP_REST_Request $request) {
         if (RateLimit::hit('event')) {
-            return new \WP_Error('noksha_rate', 'Too many events.', ['status' => 429]);
+            return new \WP_Error('bepari_rate', 'Too many events.', ['status' => 429]);
         }
         $params = $this->params($request);
-        if (!\Noksha\Support\PublicNonce::verify((string) ($params['nonce'] ?? ''))) {
-            return new \WP_Error('noksha_nonce', 'The form expired.', ['status' => 403]);
+        if (!\Bepari\Support\PublicNonce::verify((string) ($params['nonce'] ?? ''))) {
+            return new \WP_Error('bepari_nonce', 'The form expired.', ['status' => 403]);
         }
         $event = sanitize_key((string) ($params['event'] ?? ''));
         if (!in_array($event, ['page_view', 'checkout_start', 'reach'], true)) {
-            return new \WP_Error('noksha_event', 'Unknown event.', ['status' => 400]);
+            return new \WP_Error('bepari_event', 'Unknown event.', ['status' => 400]);
         }
         $page_id = (int) ($params['page_id'] ?? 0);
         $post = get_post($page_id);
         if (!$post || $post->post_type !== PostType::TYPE) {
-            return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Page not found.', ['status' => 404]);
         }
         $session = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($params['session_id'] ?? '')) ?? '';
         if (strlen($session) < 8) {
@@ -1151,11 +1151,11 @@ final class Controller {
     /** Latest orders on a page, as first name + district, for the social proof popup. Cached for a few minutes. */
     public function recent_orders(\WP_REST_Request $request) {
         if (RateLimit::hit('recent', 120)) {
-            return new \WP_Error('noksha_rate', 'Too many requests.', ['status' => 429]);
+            return new \WP_Error('bepari_rate', 'Too many requests.', ['status' => 429]);
         }
         $page_id = (int) $request->get_param('page_id');
         $post = get_post($page_id);
-        if (!$post || $post->post_type !== \Noksha\Pages\PostType::TYPE || $post->post_status !== 'publish') {
+        if (!$post || $post->post_type !== \Bepari\Pages\PostType::TYPE || $post->post_status !== 'publish') {
             return ['orders' => []];
         }
         $days = 7;
@@ -1164,10 +1164,10 @@ final class Controller {
                 $days = (int) $section['props']['days'];
             }
         }
-        $key = 'noksha_recent_' . $page_id . '_' . $days;
+        $key = 'bepari_recent_' . $page_id . '_' . $days;
         $orders = get_transient($key);
         if (!is_array($orders)) {
-            $orders = \Noksha\Orders\Repository::recent_for_page($page_id, $days, 8);
+            $orders = \Bepari\Orders\Repository::recent_for_page($page_id, $days, 8);
             set_transient($key, $orders, 5 * MINUTE_IN_SECONDS);
         }
         return ['orders' => $orders];
@@ -1175,39 +1175,39 @@ final class Controller {
 
     public function shipping_quote(\WP_REST_Request $request) {
         if (RateLimit::hit('shipping', 240)) {
-            return new \WP_Error('noksha_rate', 'Too many requests.', ['status' => 429]);
+            return new \WP_Error('bepari_rate', 'Too many requests.', ['status' => 429]);
         }
         $page_id = (int) $request->get_param('page_id');
         $post = get_post($page_id);
-        if (!$post || $post->post_type !== \Noksha\Pages\PostType::TYPE || $post->post_status !== 'publish') {
-            return new \WP_Error('noksha_page_closed', 'This page is not taking orders.', ['status' => 404]);
+        if (!$post || $post->post_type !== \Bepari\Pages\PostType::TYPE || $post->post_status !== 'publish') {
+            return new \WP_Error('bepari_page_closed', 'This page is not taking orders.', ['status' => 404]);
         }
         $doc = Pages::document($page_id);
-        $offer = \Noksha\Catalog\WcProduct::apply($doc['offer'], max(0, (int) $request->get_param('variation_id')));
-        $source = \Noksha\Shipping\WcRates::source($offer);
+        $offer = \Bepari\Catalog\WcProduct::apply($doc['offer'], max(0, (int) $request->get_param('variation_id')));
+        $source = \Bepari\Shipping\WcRates::source($offer);
         $data = ['source' => $source, 'cost' => null, 'label' => '', 'fallback' => $source === 'auto', 'ready' => true];
-        $district = \Noksha\Region\Geo::district(sanitize_text_field((string) $request->get_param('district_id')));
-        $bumps = \Noksha\Orders\Pricing::chosen_bumps($offer, ['bumps' => (array) $request->get_param('bumps')]);
+        $district = \Bepari\Region\Geo::district(sanitize_text_field((string) $request->get_param('district_id')));
+        $bumps = \Bepari\Orders\Pricing::chosen_bumps($offer, ['bumps' => (array) $request->get_param('bumps')]);
         $qty = max(1, min(10, (int) ($request->get_param('qty') ?: 1)));
         $ready = true;
-        if (\Noksha\Orders\Cart::is_multi($offer)) {
-            $cart = \Noksha\Orders\Cart::from_input($offer, $request->get_param('items'), $bumps);
+        if (\Bepari\Orders\Cart::is_multi($offer)) {
+            $cart = \Bepari\Orders\Cart::from_input($offer, $request->get_param('items'), $bumps);
             $ready = $cart['problem'] === '';
             $offer['cart'] = $cart['lines'];
-            $qty = \Noksha\Orders\Cart::pieces($cart['lines']);
+            $qty = \Bepari\Orders\Cart::pieces($cart['lines']);
             // Nothing picked yet is not "no delivery": the page keeps its own charge.
             $data['ready'] = $ready;
         }
-        if ($source !== 'noksha' && $district !== null && $ready) {
-            $tier = \Noksha\Orders\Pricing::tier_discount($offer, $qty, \Noksha\Orders\Cart::total(\Noksha\Orders\Cart::lines($offer, $qty)));
-            $coupon = \Noksha\Catalog\WcCoupon::clean((string) $request->get_param('coupon'));
+        if ($source !== 'bepari' && $district !== null && $ready) {
+            $tier = \Bepari\Orders\Pricing::tier_discount($offer, $qty, \Bepari\Orders\Cart::total(\Bepari\Orders\Cart::lines($offer, $qty)));
+            $coupon = \Bepari\Catalog\WcCoupon::clean((string) $request->get_param('coupon'));
             $coupon_discount = 0.0;
-            if ($coupon !== '' && \Noksha\Catalog\WcCoupon::enabled_for($doc)) {
-                $checked = \Noksha\Catalog\WcCoupon::preview($offer, $qty, array_column($bumps, 'index'), $coupon);
+            if ($coupon !== '' && \Bepari\Catalog\WcCoupon::enabled_for($doc)) {
+                $checked = \Bepari\Catalog\WcCoupon::preview($offer, $qty, array_column($bumps, 'index'), $coupon);
                 $coupon_discount = is_wp_error($checked) ? 0.0 : (float) $checked['discount'];
                 $coupon = is_wp_error($checked) ? '' : $coupon;
             }
-            $quote = \Noksha\Shipping\WcRates::quote($offer, $qty, $bumps, $district['id'], $district['name'], '', $tier + $coupon_discount, $coupon);
+            $quote = \Bepari\Shipping\WcRates::quote($offer, $qty, $bumps, $district['id'], $district['name'], '', $tier + $coupon_discount, $coupon);
             if ($quote !== null) {
                 $data['cost'] = $quote['cost'];
                 $data['label'] = $quote['label'];
@@ -1224,16 +1224,16 @@ final class Controller {
      */
     public function live(\WP_REST_Request $request) {
         if (RateLimit::hit('live', 240)) {
-            return new \WP_Error('noksha_rate', 'Too many requests.', ['status' => 429]);
+            return new \WP_Error('bepari_rate', 'Too many requests.', ['status' => 429]);
         }
         $page_id = (int) $request->get_param('page_id');
         $post = get_post($page_id);
-        if (!$post || $post->post_type !== \Noksha\Pages\PostType::TYPE || $post->post_status !== 'publish') {
-            return new \WP_Error('noksha_page_closed', 'This page is not taking orders.', ['status' => 404]);
+        if (!$post || $post->post_type !== \Bepari\Pages\PostType::TYPE || $post->post_status !== 'publish') {
+            return new \WP_Error('bepari_page_closed', 'This page is not taking orders.', ['status' => 404]);
         }
         $offer = Pages::document($page_id)['offer'];
         $data = ['source' => 'custom', 'tiers' => $offer['tiers'] ?? []];
-        if (\Noksha\Catalog\WcProduct::is_wc_offer($offer)) {
+        if (\Bepari\Catalog\WcProduct::is_wc_offer($offer)) {
             $wc = is_array($offer['wc'] ?? null) ? $offer['wc'] : [];
             $data = [
                 'source' => 'woocommerce',
@@ -1258,7 +1258,7 @@ final class Controller {
                     return ['enabled' => !empty($bump['enabled']), 'price' => (float) ($bump['price'] ?? 0)];
                 }, is_array($offer['bumps'] ?? null) ? $offer['bumps'] : []),
             ];
-            if (\Noksha\Orders\Cart::is_multi($offer)) {
+            if (\Bepari\Orders\Cart::is_multi($offer)) {
                 $data['items'] = array_map(static function (array $row): array {
                     return [
                         'id' => (int) $row['buyId'],
@@ -1283,112 +1283,112 @@ final class Controller {
      */
     public function upsell(\WP_REST_Request $request) {
         if (RateLimit::hit('upsell', 30)) {
-            return new \WP_Error('noksha_rate', 'Too many requests.', ['status' => 429]);
+            return new \WP_Error('bepari_rate', 'Too many requests.', ['status' => 429]);
         }
         $params = $this->params($request);
-        if (!\Noksha\Support\PublicNonce::verify((string) ($params['nonce'] ?? ''))) {
-            return new \WP_Error('noksha_nonce', 'The form expired.', ['status' => 403]);
+        if (!\Bepari\Support\PublicNonce::verify((string) ($params['nonce'] ?? ''))) {
+            return new \WP_Error('bepari_nonce', 'The form expired.', ['status' => 403]);
         }
         $order = Orders::find_by_number(sanitize_text_field((string) ($params['number'] ?? '')));
         if (!$order || !hash_equals(Renderer::order_key($order), (string) ($params['key'] ?? ''))) {
-            return new \WP_Error('noksha_not_found', 'Order not found.', ['status' => 403]);
+            return new \WP_Error('bepari_not_found', 'Order not found.', ['status' => 403]);
         }
         $lang = ($order['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
         if (($params['answer'] ?? '') !== 'yes') {
-            \Noksha\Orders\Upsell::decline($order);
+            \Bepari\Orders\Upsell::decline($order);
             return ['ok' => true];
         }
-        $result = \Noksha\Orders\Upsell::accept($order);
+        $result = \Bepari\Orders\Upsell::accept($order);
         if (is_wp_error($result)) {
-            return new \WP_Error('noksha_upsell_gone', \Noksha\I18n\Catalog::line($lang, 'upsell_gone'), ['status' => 409]);
+            return new \WP_Error('bepari_upsell_gone', \Bepari\I18n\Catalog::line($lang, 'upsell_gone'), ['status' => 409]);
         }
         $total = Renderer::money($result['total'], $lang);
         return [
             'ok' => true,
             'total' => $result['total'],
             'totalText' => $total,
-            'message' => sprintf(\Noksha\I18n\Catalog::line($lang, 'upsell_added'), $total),
+            'message' => sprintf(\Bepari\I18n\Catalog::line($lang, 'upsell_added'), $total),
         ];
     }
 
     public function list_reviews(\WP_REST_Request $request): array {
         $status = $request->get_param('status') === 'approved' ? 'approved' : 'waiting';
         return [
-            'reviews' => \Noksha\Reviews\Reviews::all($status),
-            'askOn' => \Noksha\Reviews\Reviews::enabled(),
+            'reviews' => \Bepari\Reviews\Reviews::all($status),
+            'askOn' => \Bepari\Reviews\Reviews::enabled(),
         ];
     }
 
     public function review_action(\WP_REST_Request $request) {
         $action = sanitize_key((string) $request->get_param('action'));
         if (!in_array($action, ['approve', 'hold', 'delete', 'show'], true)) {
-            return new \WP_Error('noksha_bad_action', 'Unknown action.', ['status' => 400]);
+            return new \WP_Error('bepari_bad_action', 'Unknown action.', ['status' => 400]);
         }
-        return \Noksha\Reviews\Reviews::act((int) $request['id'], $action);
+        return \Bepari\Reviews\Reviews::act((int) $request['id'], $action);
     }
 
     public function upsell_stats(\WP_REST_Request $request): array {
-        return \Noksha\Orders\Upsell::stats((int) $request['id']);
+        return \Bepari\Orders\Upsell::stats((int) $request['id']);
     }
 
     public function coupon(\WP_REST_Request $request) {
         if (RateLimit::hit('coupon', 30)) {
-            return new \WP_Error('noksha_rate', 'Too many attempts.', ['status' => 429]);
+            return new \WP_Error('bepari_rate', 'Too many attempts.', ['status' => 429]);
         }
         $params = $this->params($request);
-        // Same form token as checkout (dev-noksha): it does not depend on who is signed in.
-        if (!\Noksha\Support\PublicNonce::verify((string) ($params['nonce'] ?? ''))) {
-            return new \WP_Error('noksha_nonce', 'The form expired.', ['status' => 403]);
+        // Same form token as checkout (dev-bepari): it does not depend on who is signed in.
+        if (!\Bepari\Support\PublicNonce::verify((string) ($params['nonce'] ?? ''))) {
+            return new \WP_Error('bepari_nonce', 'The form expired.', ['status' => 403]);
         }
         $page_id = (int) ($params['page_id'] ?? 0);
         $post = get_post($page_id);
-        if (!$post || $post->post_type !== \Noksha\Pages\PostType::TYPE || $post->post_status !== 'publish') {
-            return new \WP_Error('noksha_page_closed', 'This page is not taking orders.', ['status' => 409]);
+        if (!$post || $post->post_type !== \Bepari\Pages\PostType::TYPE || $post->post_status !== 'publish') {
+            return new \WP_Error('bepari_page_closed', 'This page is not taking orders.', ['status' => 409]);
         }
         $doc = Pages::document($page_id);
         $lang = $doc['language'];
-        if (!\Noksha\Catalog\WcCoupon::enabled_for($doc)) {
-            return new \WP_Error('noksha_coupon_invalid', \Noksha\I18n\Catalog::line($lang, 'coupon_invalid'), ['status' => 400]);
+        if (!\Bepari\Catalog\WcCoupon::enabled_for($doc)) {
+            return new \WP_Error('bepari_coupon_invalid', \Bepari\I18n\Catalog::line($lang, 'coupon_invalid'), ['status' => 400]);
         }
-        $offer = \Noksha\Catalog\WcProduct::apply($doc['offer'], max(0, (int) ($params['variation_id'] ?? 0)));
+        $offer = \Bepari\Catalog\WcProduct::apply($doc['offer'], max(0, (int) ($params['variation_id'] ?? 0)));
         $qty = max(1, min(10, (int) ($params['qty'] ?? 1)));
-        $indexes = array_column(\Noksha\Orders\Pricing::chosen_bumps($offer, $params), 'index');
-        if (\Noksha\Orders\Cart::is_multi($offer)) {
-            $cart = \Noksha\Orders\Cart::from_input($offer, $params['items'] ?? []);
+        $indexes = array_column(\Bepari\Orders\Pricing::chosen_bumps($offer, $params), 'index');
+        if (\Bepari\Orders\Cart::is_multi($offer)) {
+            $cart = \Bepari\Orders\Cart::from_input($offer, $params['items'] ?? []);
             if ($cart['problem'] !== '') {
-                return new \WP_Error('noksha_coupon_invalid', \Noksha\I18n\Catalog::line($lang, $cart['problem']), ['status' => 400]);
+                return new \WP_Error('bepari_coupon_invalid', \Bepari\I18n\Catalog::line($lang, $cart['problem']), ['status' => 400]);
             }
             $offer['cart'] = $cart['lines'];
-            $qty = \Noksha\Orders\Cart::pieces($cart['lines']);
+            $qty = \Bepari\Orders\Cart::pieces($cart['lines']);
         }
-        $result = \Noksha\Catalog\WcCoupon::preview($offer, $qty, $indexes, (string) ($params['code'] ?? ''));
+        $result = \Bepari\Catalog\WcCoupon::preview($offer, $qty, $indexes, (string) ($params['code'] ?? ''));
         if (is_wp_error($result)) {
             $message = $result->get_error_message();
-            return new \WP_Error('noksha_coupon_invalid', $message !== '' ? $message : \Noksha\I18n\Catalog::line($lang, 'coupon_invalid'), ['status' => 400]);
+            return new \WP_Error('bepari_coupon_invalid', $message !== '' ? $message : \Bepari\I18n\Catalog::line($lang, 'coupon_invalid'), ['status' => 400]);
         }
         return ['ok' => true, 'discount' => $result['discount'], 'code' => $result['code']];
     }
 
     public function send_otp(\WP_REST_Request $request) {
         if (RateLimit::hit('otp')) {
-            return new \WP_Error('noksha_rate', 'Too many OTP requests.', ['status' => 429]);
+            return new \WP_Error('bepari_rate', 'Too many OTP requests.', ['status' => 429]);
         }
         $params = $this->params($request);
-        if (!\Noksha\Support\PublicNonce::verify((string) ($params['nonce'] ?? ''))) {
-            return new \WP_Error('noksha_nonce', 'The form expired.', ['status' => 403]);
+        if (!\Bepari\Support\PublicNonce::verify((string) ($params['nonce'] ?? ''))) {
+            return new \WP_Error('bepari_nonce', 'The form expired.', ['status' => 403]);
         }
         $lang = ($params['lang'] ?? '') === 'bn' ? 'bn' : 'en';
-        return \Noksha\Notify\Otp::send((string) ($params['phone'] ?? ''), $lang);
+        return \Bepari\Notify\Otp::send((string) ($params['phone'] ?? ''), $lang);
     }
 
     public function verify_trx(\WP_REST_Request $request) {
         $result = WalletVerifier::verify_order((int) $request['id']);
         if (empty($result['ok'])) {
-            return new \WP_Error('noksha_verify_failed', (string) ($result['message'] ?? 'Verify failed.'), ['status' => 400]);
+            return new \WP_Error('bepari_verify_failed', (string) ($result['message'] ?? 'Verify failed.'), ['status' => 400]);
         }
         $order = Orders::find((int) $request['id']);
         if (!$order) {
-            return new \WP_Error('noksha_not_found', 'Order not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Order not found.', ['status' => 404]);
         }
         $detail = Orders::detail($order);
         $detail['verify'] = $result;
@@ -1402,10 +1402,10 @@ final class Controller {
     public function settle_cod(\WP_REST_Request $request) {
         $order = Orders::find((int) $request['id']);
         if (!$order) {
-            return new \WP_Error('noksha_not_found', 'Order not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Order not found.', ['status' => 404]);
         }
         if (($order['payment_method'] ?? '') !== 'cod') {
-            return new \WP_Error('noksha_not_cod', 'Only COD orders can be settled.', ['status' => 400]);
+            return new \WP_Error('bepari_not_cod', 'Only COD orders can be settled.', ['status' => 400]);
         }
         $params = $this->params($request);
         $expected = (float) ($order['collect_amount'] ?? $order['total']);
@@ -1413,7 +1413,7 @@ final class Controller {
             ? round((float) ($params['received'] ?? $request->get_param('received')), 2)
             : $expected;
         if ($received < 0 || $received > ((float) $order['total'] + 1)) {
-            return new \WP_Error('noksha_invalid_collect', 'Received amount looks invalid.', ['status' => 400]);
+            return new \WP_Error('bepari_invalid_collect', 'Received amount looks invalid.', ['status' => 400]);
         }
         $short = max(0, round($expected - $received, 2));
         $fields = [

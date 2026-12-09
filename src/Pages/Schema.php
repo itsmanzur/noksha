@@ -4,12 +4,12 @@
  * price, stock and rating. Everything comes from the live offer: nothing is
  * claimed that the page does not show.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
-use Noksha\Catalog\WcProduct;
+use Bepari\Catalog\WcProduct;
 
 final class Schema {
     /**
@@ -101,7 +101,7 @@ final class Schema {
          * @param array<string, mixed>|null $data
          * @param array<string, mixed>      $payload
          */
-        $data = apply_filters('noksha_product_schema', $data, $payload);
+        $data = apply_filters('bepari_product_schema', $data, $payload);
         return is_array($data) ? $data : null;
     }
 

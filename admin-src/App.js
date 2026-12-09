@@ -168,8 +168,8 @@ function CommandPalette({ open, onClose, t, go, locale }) {
   }
 
   return (
-    <div className="nk-cmd-overlay" role="dialog" aria-modal="true" aria-label={t('top.search')} onClick={onClose}>
-      <div className="nk-cmd" onClick={(event) => event.stopPropagation()}>
+    <div className="bpr-cmd-overlay" role="dialog" aria-modal="true" aria-label={t('top.search')} onClick={onClose}>
+      <div className="bpr-cmd" onClick={(event) => event.stopPropagation()}>
         <input
           autoFocus
           value={query}
@@ -188,13 +188,13 @@ function CommandPalette({ open, onClose, t, go, locale }) {
             }
           }}
         />
-        <ul className="nk-cmd-list">
-          {query && items.length === 0 ? <li className="nk-muted" style={{ padding: 12 }}>{t('top.searchEmpty')}</li> : null}
+        <ul className="bpr-cmd-list">
+          {query && items.length === 0 ? <li className="bpr-muted" style={{ padding: 12 }}>{t('top.searchEmpty')}</li> : null}
           {items.map((item, index) => (
             <li key={item.id}>
               <button
                 type="button"
-                className={index === active ? 'nk-cmd-item is-active' : 'nk-cmd-item'}
+                className={index === active ? 'bpr-cmd-item is-active' : 'bpr-cmd-item'}
                 onMouseEnter={() => setActive(index)}
                 onClick={() => {
                   go(item.path);
@@ -213,13 +213,13 @@ function CommandPalette({ open, onClose, t, go, locale }) {
 }
 
 function ShellApp() {
-  const boot = window.nokshaBoot || {
+  const boot = window.bepariBoot || {
     locale: 'en',
     tokens: { color: {}, font: { sans: 'sans-serif' } },
     sandbox: false,
     theme: 'system',
     counts: { needsCall: 0, leadsToday: 0 },
-    storeName: 'Noksha',
+    storeName: 'Bepari',
     user: '',
     userInitial: 'N',
     debug: false,
@@ -233,8 +233,8 @@ function ShellApp() {
   // The choice is kept apart for wide and narrow screens.
   const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
   const [railPrefs, setRailPrefs] = useState(() => ({
-    wide: readStored('noksha_rail_wide') ?? readStored('noksha_rail'),
-    narrow: readStored('noksha_rail_narrow'),
+    wide: readStored('bepari_rail_wide') ?? readStored('bepari_rail'),
+    narrow: readStored('bepari_rail_narrow'),
   }));
   const railPref = narrow ? railPrefs.narrow : railPrefs.wide;
   const collapsed = railPref === null ? narrow : railPref === '1';
@@ -354,18 +354,18 @@ function ShellApp() {
     success(t('shell.theme.' + next));
   }
 
-  // Full screen: WordPress's own menu steps aside on Noksha's screens.
-  const [fullscreen, setFullscreen] = useState(() => readStored('noksha_fullscreen') === '1');
+  // Full screen: WordPress's own menu steps aside on Bepari's screens.
+  const [fullscreen, setFullscreen] = useState(() => readStored('bepari_fullscreen') === '1');
   useEffect(() => {
-    document.body.classList.toggle('nk-fullscreen', fullscreen);
-    return () => document.body.classList.remove('nk-fullscreen');
+    document.body.classList.toggle('bpr-fullscreen', fullscreen);
+    return () => document.body.classList.remove('bpr-fullscreen');
   }, [fullscreen]);
 
   function toggleFullscreen() {
     const next = !fullscreen;
     setFullscreen(next);
     try {
-      window.localStorage.setItem('noksha_fullscreen', next ? '1' : '0');
+      window.localStorage.setItem('bepari_fullscreen', next ? '1' : '0');
     } catch (e) {
       // Kept for this visit only.
     }
@@ -383,7 +383,7 @@ function ShellApp() {
     const key = narrow ? 'narrow' : 'wide';
     setRailPrefs((current) => ({ ...current, [key]: value }));
     try {
-      window.localStorage.setItem('noksha_rail_' + key, value);
+      window.localStorage.setItem('bepari_rail_' + key, value);
     } catch (e) {
       // Private windows may refuse; the choice then lasts for this visit.
     }
@@ -420,11 +420,11 @@ function ShellApp() {
     if (!key) return null;
     const value = Number(counts[key]) || 0;
     if (value <= 0) return null;
-    return <span className="nk-nav-badge">{formatNumber(value, locale)}</span>;
+    return <span className="bpr-nav-badge">{formatNumber(value, locale)}</span>;
   };
 
   const className = [
-    'nk-app',
+    'bpr-app',
     editing ? 'is-editing' : '',
     collapsed ? 'is-collapsed' : '',
     menu ? 'menu-open' : '',
@@ -438,34 +438,34 @@ function ShellApp() {
       data-lang={locale}
       lang={locale}
     >
-      {menu ? <button type="button" className="nk-scrim" aria-label={t('top.menu')} onClick={() => setMenu(false)} /> : null}
+      {menu ? <button type="button" className="bpr-scrim" aria-label={t('top.menu')} onClick={() => setMenu(false)} /> : null}
 
-      <aside className="nk-rail" aria-label={t('shell.nav')}>
-        <div className="nk-brand-block">
-          <span className="nk-mark" aria-hidden="true">N</span>
-          <div className="nk-brand-copy">
-            <strong>Noksha</strong>
-            <span>{boot.storeName || 'Noksha'}</span>
+      <aside className="bpr-rail" aria-label={t('shell.nav')}>
+        <div className="bpr-brand-block">
+          <span className="bpr-mark" aria-hidden="true">N</span>
+          <div className="bpr-brand-copy">
+            <strong>Bepari</strong>
+            <span>{boot.storeName || 'Bepari'}</span>
           </div>
         </div>
         <nav>
           {NAV_GROUPS.map((group) => (
-            <div key={group.id} className="nk-nav-group">
-              <div className="nk-nav-label">{t(group.labelKey)}</div>
+            <div key={group.id} className="bpr-nav-group">
+              <div className="bpr-nav-label">{t(group.labelKey)}</div>
               {group.items.map((item) => {
                 const Icon = item.icon;
                 return (
                   <button
                     key={item.id}
                     type="button"
-                    className={section === item.id ? 'nk-nav-item is-active' : 'nk-nav-item'}
+                    className={section === item.id ? 'bpr-nav-item is-active' : 'bpr-nav-item'}
                     onClick={() => go(item.id)}
                     title={t('nav.' + item.id)}
                     aria-label={collapsed ? t('nav.' + item.id) : undefined}
                     aria-current={section === item.id ? 'page' : undefined}
                   >
                     <Icon size={18} strokeWidth={1.75} />
-                    <span className="nk-nav-text">{t('nav.' + item.id)}</span>
+                    <span className="bpr-nav-text">{t('nav.' + item.id)}</span>
                     {badgeFor(item.badge)}
                   </button>
                 );
@@ -473,20 +473,20 @@ function ShellApp() {
             </div>
           ))}
           {boot.debug ? (
-            <div className="nk-nav-group">
-              <div className="nk-nav-label">Dev</div>
+            <div className="bpr-nav-group">
+              <div className="bpr-nav-label">Dev</div>
               <button
                 type="button"
-                className={section === 'ui-kit' ? 'nk-nav-item is-active' : 'nk-nav-item'}
+                className={section === 'ui-kit' ? 'bpr-nav-item is-active' : 'bpr-nav-item'}
                 onClick={() => go('ui-kit')}
               >
                 <Palette size={18} />
-                <span className="nk-nav-text">{t('nav.uikit')}</span>
+                <span className="bpr-nav-text">{t('nav.uikit')}</span>
               </button>
             </div>
           ) : null}
         </nav>
-        <div className="nk-rail-foot">
+        <div className="bpr-rail-foot">
           <IconButton
             aria-label={collapsed ? t('shell.expand') : t('shell.collapse')}
             onClick={toggleCollapsed}
@@ -495,23 +495,23 @@ function ShellApp() {
         </div>
       </aside>
 
-      <header className="nk-top">
-        <Button variant="ghost" size="sm" className="nk-menu" onClick={() => setMenu(true)}>{t('top.menu')}</Button>
-        <button type="button" className="nk-search-trigger" onClick={() => setPalette(true)}>
+      <header className="bpr-top">
+        <Button variant="ghost" size="sm" className="bpr-menu" onClick={() => setMenu(true)}>{t('top.menu')}</Button>
+        <button type="button" className="bpr-search-trigger" onClick={() => setPalette(true)}>
           <Search size={16} />
           <span>{t('top.searchWide')}</span>
           <kbd>Ctrl K</kbd>
         </button>
-        <div className="nk-top-tools">
+        <div className="bpr-top-tools">
           <button
             type="button"
-            className={sandbox ? 'nk-mode-pill is-sandbox' : 'nk-mode-pill'}
+            className={sandbox ? 'bpr-mode-pill is-sandbox' : 'bpr-mode-pill'}
             onClick={() => go('go-live')}
             title={t('golive.title')}
           >
             {sandbox ? t('top.sandbox') : t('top.live')}
           </button>
-          <div className="nk-seg" role="group" aria-label={t('settings.language')}>
+          <div className="bpr-seg" role="group" aria-label={t('settings.language')}>
             <button type="button" className={locale === 'en' ? 'is-active' : ''} onClick={() => switchLocale('en')}>EN</button>
             <button type="button" className={locale === 'bn' ? 'is-active' : ''} onClick={() => switchLocale('bn')}>বাংলা</button>
           </div>
@@ -519,7 +519,7 @@ function ShellApp() {
             <IconButton
               aria-label={t(fullscreen ? 'shell.fullscreenOff' : 'shell.fullscreenOn')}
               aria-pressed={fullscreen}
-              className="nk-fullscreen-toggle"
+              className="bpr-fullscreen-toggle"
               onClick={toggleFullscreen}
               icon={fullscreen ? Minimize2 : Maximize2}
             />
@@ -534,13 +534,13 @@ function ShellApp() {
               onClick={() => toast({ message: t('shell.helpBody') })}
             />
           </Tooltip>
-          <span className="nk-avatar" title={boot.user || ''}>{boot.userInitial || 'N'}</span>
+          <span className="bpr-avatar" title={boot.user || ''}>{boot.userInitial || 'N'}</span>
         </div>
       </header>
 
-      <main className="nk-main">
+      <main className="bpr-main">
         {(offline || restError) ? (
-          <div className="nk-banner-bar" role="alert">
+          <div className="bpr-banner-bar" role="alert">
             <span>{offline ? t('shell.offline') : restError}</span>
             <Button
               variant="secondary"
@@ -565,7 +565,7 @@ function ShellApp() {
         </ErrorBoundary>
       </main>
 
-      <nav className="nk-mobile-tabs" aria-label={t('shell.nav')}>
+      <nav className="bpr-mobile-tabs" aria-label={t('shell.nav')}>
         {MOBILE_TABS.map((id) => {
           const Icon = ({
             home: HomeIcon,

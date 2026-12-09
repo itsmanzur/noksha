@@ -6,10 +6,10 @@
  * decides what to use, so text that does not fit never goes live by itself.
  * Reviews are the product's own approved reviews, never invented.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Catalog;
+namespace Bepari\Catalog;
 
 final class WcSuggest {
     /**
@@ -17,11 +17,11 @@ final class WcSuggest {
      */
     public static function for_product(int $product_id) {
         if (!WcProduct::active()) {
-            return new \WP_Error('noksha_wc_inactive', 'WooCommerce is not active.', ['status' => 400]);
+            return new \WP_Error('bepari_wc_inactive', 'WooCommerce is not active.', ['status' => 400]);
         }
         $product = wc_get_product($product_id);
         if (!$product || $product->get_type() === 'variation') {
-            return new \WP_Error('noksha_not_found', 'Product not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Product not found.', ['status' => 404]);
         }
 
         $short_html = (string) $product->get_short_description();
@@ -72,7 +72,7 @@ final class WcSuggest {
 
     private static function clip(string $text, int $limit): string {
         $text = trim(preg_replace('/\s+/', ' ', $text) ?? $text);
-        return noksha_clip($text, $limit);
+        return bepari_clip($text, $limit);
     }
 
     /**

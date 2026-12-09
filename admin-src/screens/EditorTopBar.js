@@ -4,7 +4,7 @@ import { readableUrl } from '../format';
 
 function Icon({ size = 18, children }) {
   return (
-    <svg className="nk-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <svg className="bpr-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {children}
     </svg>
   );
@@ -103,29 +103,29 @@ export function EditorTopBar({
   }
 
   return (
-    <header className="nk-editor-top nk-ed-top">
-      <button type="button" className="nk-ed-back" onClick={() => onLeave('pages')}>
+    <header className="bpr-editor-top bpr-ed-top">
+      <button type="button" className="bpr-ed-back" onClick={() => onLeave('pages')}>
         <Icon size={16}><polyline points="15 18 9 12 15 6" /></Icon>
         <span>{t('editor.back')}</span>
       </button>
 
-      <div className="nk-ed-name nk-editor-title-block">
+      <div className="bpr-ed-name bpr-editor-title-block">
         <input
-          className="nk-editor-title-input"
+          className="bpr-editor-title-input"
           aria-label={t('editor.title')}
           value={page.title}
           placeholder={t('editor.title')}
           onChange={(event) => onTitleChange(event.target.value)}
         />
-        <span className="nk-editor-slug-row">
-          <button type="button" className="nk-editor-slug nk-muted" title={t('editor.slugEdit')} onClick={onEditLink}>{slugPath}</button>
-          <button type="button" className="nk-editor-slug-copy" onClick={copyLink}>{linkCopied ? t('common.copied') : t('common.copy')}</button>
+        <span className="bpr-editor-slug-row">
+          <button type="button" className="bpr-editor-slug bpr-muted" title={t('editor.slugEdit')} onClick={onEditLink}>{slugPath}</button>
+          <button type="button" className="bpr-editor-slug-copy" onClick={copyLink}>{linkCopied ? t('common.copied') : t('common.copy')}</button>
         </span>
       </div>
 
-      <Badge variant={dirty ? 'danger' : 'brand'} className={`nk-editor-save-badge${dirty ? ' is-dirty' : ''}`}>{stateText}</Badge>
+      <Badge variant={dirty ? 'danger' : 'brand'} className={`bpr-editor-save-badge${dirty ? ' is-dirty' : ''}`}>{stateText}</Badge>
 
-      <div className="nk-ed-actions nk-editor-top-actions">
+      <div className="bpr-ed-actions bpr-editor-top-actions">
         <Button variant="ghost" size="sm" disabled={!canUndo} title={t('editor.undo')} onClick={onUndo}>
           {t('editor.undo')}
         </Button>
@@ -136,7 +136,7 @@ export function EditorTopBar({
           {fullscreen ? t('editor.exitFull') : t('editor.fullscreen')}
         </Button>
 
-        <div className="nk-seg nk-ed-device nk-phone-actions" role="group" aria-label={t('editor.device')}>
+        <div className="bpr-seg bpr-ed-device bpr-phone-actions" role="group" aria-label={t('editor.device')}>
           {[
             ['phone', 'mobile', 'phone'],
             ['tablet', 'tablet', 'tablet'],
@@ -157,13 +157,13 @@ export function EditorTopBar({
         </div>
 
         {page.link && liveStatus === 'publish' ? (
-          <a className="nk-btn-ghost nk-btn-icon" href={page.link} target="_blank" rel="noreferrer">
+          <a className="bpr-btn-ghost bpr-btn-icon" href={page.link} target="_blank" rel="noreferrer">
             <Icon size={16}>{BAR_ICONS.external}</Icon>
             {t('editor.viewLive')}
           </a>
         ) : null}
 
-        <div className="nk-editor-publish-split" ref={menuRef}>
+        <div className="bpr-editor-publish-split" ref={menuRef}>
           <Button
             variant="primary"
             size="sm"
@@ -176,7 +176,7 @@ export function EditorTopBar({
           </Button>
           <button
             type="button"
-            className="nk-editor-publish-menu-btn"
+            className="bpr-editor-publish-menu-btn"
             aria-expanded={menuOpen}
             aria-haspopup="true"
             title={t('editor.publishMenu')}
@@ -186,7 +186,7 @@ export function EditorTopBar({
             <Icon size={16}>{BAR_ICONS.chevron}</Icon>
           </button>
           {menuOpen ? (
-            <div className="nk-editor-publish-menu" role="menu">
+            <div className="bpr-editor-publish-menu" role="menu">
               <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onSaveDraft(); }}>
                 {t('editor.saveDraft')}
               </button>

@@ -2,10 +2,10 @@
 /**
  * Request rate limits keyed by real client IP (Cloudflare-aware).
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Support;
+namespace Bepari\Support;
 
 final class RateLimit {
     /**
@@ -20,7 +20,7 @@ final class RateLimit {
             'phone_checkout' => 5,
             'phone_otp_day' => 5,
         ];
-        $filtered = apply_filters('noksha_rate_limits', $defaults);
+        $filtered = apply_filters('bepari_rate_limits', $defaults);
         return is_array($filtered) ? array_merge($defaults, $filtered) : $defaults;
     }
 
@@ -31,7 +31,7 @@ final class RateLimit {
         }
         $window = (int) ($limits['window'] ?? 600);
         $ip = self::client_ip();
-        $key = 'noksha_rl_' . md5($bucket . '|' . $ip);
+        $key = 'bepari_rl_' . md5($bucket . '|' . $ip);
         $count = (int) get_transient($key);
         if ($count >= $max) {
             return true;
@@ -52,7 +52,7 @@ final class RateLimit {
         if ($window <= 0) {
             $window = $bucket === 'phone_otp_day' ? DAY_IN_SECONDS : (int) ($limits['window'] ?? 600);
         }
-        $key = 'noksha_rl_' . md5($bucket . '|' . $phone);
+        $key = 'bepari_rl_' . md5($bucket . '|' . $phone);
         $count = (int) get_transient($key);
         if ($count >= $max) {
             return true;
@@ -63,7 +63,7 @@ final class RateLimit {
 
     public static function client_ip(): string {
         $remote = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '0';
-        $trusted = apply_filters('noksha_trusted_proxies', self::trusted_proxies());
+        $trusted = apply_filters('bepari_trusted_proxies', self::trusted_proxies());
         if (!is_array($trusted)) {
             $trusted = [];
         }
@@ -71,15 +71,15 @@ final class RateLimit {
             return $remote !== '' ? $remote : '0';
         }
 
-        $cf_ranges = apply_filters('noksha_cloudflare_cidrs', self::cloudflare_cidrs());
+        $cf_ranges = apply_filters('bepari_cloudflare_cidrs', self::cloudflare_cidrs());
         if (!is_array($cf_ranges)) {
             $cf_ranges = [];
         }
         // CF-Connecting-IP only when the immediate peer is a Cloudflare edge, or a trusted local
         // proxy (nginx/Varnish on this host) and the site owner confirmed it sits behind Cloudflare
-        // (filter noksha_behind_cloudflare). Otherwise the header is client-spoofable.
+        // (filter bepari_behind_cloudflare). Otherwise the header is client-spoofable.
         $cf_peer = self::ip_in_list($remote, $cf_ranges)
-            || (bool) apply_filters('noksha_behind_cloudflare', false, $remote);
+            || (bool) apply_filters('bepari_behind_cloudflare', false, $remote);
         if ($cf_peer && !empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
             $cf = sanitize_text_field(wp_unslash($_SERVER['HTTP_CF_CONNECTING_IP']));
             if (filter_var($cf, FILTER_VALIDATE_IP)) {
@@ -105,7 +105,7 @@ final class RateLimit {
     }
 
     /**
-     * Trusted reverse proxies (Cloudflare + local). Filterable via noksha_trusted_proxies.
+     * Trusted reverse proxies (Cloudflare + local). Filterable via bepari_trusted_proxies.
      *
      * @return array<int, string>
      */
@@ -114,7 +114,7 @@ final class RateLimit {
     }
 
     /**
-     * Cloudflare published IPv4/IPv6 ranges (filterable via noksha_cloudflare_cidrs).
+     * Cloudflare published IPv4/IPv6 ranges (filterable via bepari_cloudflare_cidrs).
      *
      * @return array<int, string>
      * @see https://www.cloudflare.com/ips/

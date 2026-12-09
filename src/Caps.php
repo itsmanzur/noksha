@@ -1,16 +1,16 @@
 <?php
 /**
- * Capabilities and the Noksha shop manager role.
+ * Capabilities and the Bepari shop manager role.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha;
+namespace Bepari;
 
 final class Caps {
-    public const MANAGE = 'noksha_manage';
-    public const SETTINGS = 'noksha_manage_settings';
-    public const ROLE = 'noksha_manager';
+    public const MANAGE = 'bepari_manage';
+    public const SETTINGS = 'bepari_manage_settings';
+    public const ROLE = 'bepari_manager';
 
     public static function install(): void {
         $admin = get_role('administrator');
@@ -21,7 +21,7 @@ final class Caps {
 
         $role = get_role(self::ROLE);
         if (!$role) {
-            add_role(self::ROLE, 'Noksha Manager', [
+            add_role(self::ROLE, 'Bepari Manager', [
                 'read' => true,
                 self::MANAGE => true,
             ]);

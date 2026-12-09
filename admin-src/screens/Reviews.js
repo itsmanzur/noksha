@@ -55,21 +55,21 @@ export function Reviews({ t, locale, go }) {
   ) : state.reviews.length === 0 ? (
     <EmptyState title={t(tab === 'approved' ? 'reviews.emptyApproved' : 'reviews.empty')} description={state.askOn ? '' : t('reviews.askOff')} />
   ) : (
-    <div className="nk-review-list">
+    <div className="bpr-review-list">
       {state.reviews.map((review) => (
-        <article key={review.id} className="nk-review-row">
+        <article key={review.id} className="bpr-review-row">
           {review.photo ? <img src={review.photo} alt="" width="88" height="88" /> : null}
-          <div className="nk-review-body">
-            <p className="nk-review-stars" aria-label={t('reviews.stars').replace('{n}', String(review.rating))}>
+          <div className="bpr-review-body">
+            <p className="bpr-review-stars" aria-label={t('reviews.stars').replace('{n}', String(review.rating))}>
               {'★'.repeat(review.rating)}<span aria-hidden="true">{'★'.repeat(5 - review.rating)}</span>
             </p>
-            {review.text ? <p className="nk-review-text">{review.text}</p> : <p className="nk-muted">{t('reviews.noText')}</p>}
-            <p className="nk-muted nk-review-meta">
+            {review.text ? <p className="bpr-review-text">{review.text}</p> : <p className="bpr-muted">{t('reviews.noText')}</p>}
+            <p className="bpr-muted bpr-review-meta">
               {review.name} · {review.about} · {review.orderNumber} · {formatRelative(review.date, locale) || review.date}
               {review.store ? <Badge>{t('reviews.store')}</Badge> : null}
               {review.onPage ? <Badge variant="success">{t('reviews.onPage')}</Badge> : null}
             </p>
-            <div className="nk-screen-actions">
+            <div className="bpr-screen-actions">
               {!review.approved ? (
                 <Button size="sm" loading={busy === review.id} onClick={() => act(review, 'approve')}>{t('reviews.approve')}</Button>
               ) : (
@@ -90,15 +90,15 @@ export function Reviews({ t, locale, go }) {
   );
 
   return (
-    <div className="nk-screen">
-      <header className="nk-screen-header">
+    <div className="bpr-screen">
+      <header className="bpr-screen-header">
         <div>
           <h1>{t('reviews.title')}</h1>
-          <p className="nk-muted">{t('reviews.help')}</p>
+          <p className="bpr-muted">{t('reviews.help')}</p>
         </div>
       </header>
       {!state.askOn ? (
-        <p className="nk-recovery">{t('reviews.askOff')}</p>
+        <p className="bpr-recovery">{t('reviews.askOff')}</p>
       ) : null}
       <Card>
         <Tabs

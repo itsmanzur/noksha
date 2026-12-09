@@ -4,7 +4,7 @@ export function IconButton({ icon: Icon, 'aria-label': ariaLabel, size = 'md', c
 	if (!ariaLabel) {
 		throw new Error('IconButton requires aria-label');
 	}
-	const classes = ['nk-ui-icon-btn', `is-${size}`, className].filter(Boolean).join(' ');
+	const classes = ['bpr-ui-icon-btn', `is-${size}`, className].filter(Boolean).join(' ');
 	return createElement(
 		'button',
 		{ type: 'button', className: classes, 'aria-label': ariaLabel, disabled, ...rest },

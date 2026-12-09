@@ -4,23 +4,23 @@ import { FieldWrap } from './FieldWrap';
 
 export function Checkbox({ label, help, error, checked, onChange, disabled, id: idProp, indeterminate }) {
 	const autoId = useId();
-	const id = idProp || `nk-checkbox-${autoId}`;
+	const id = idProp || `bpr-checkbox-${autoId}`;
 	return createElement(
 		'div',
-		{ className: 'nk-ui-checkbox-wrap' + (error ? ' is-error' : '') },
+		{ className: 'bpr-ui-checkbox-wrap' + (error ? ' is-error' : '') },
 		createElement(
 			'label',
-			{ className: 'nk-ui-checkbox-label', htmlFor: id },
+			{ className: 'bpr-ui-checkbox-label', htmlFor: id },
 			createElement(
 				'span',
-				{ className: 'nk-ui-checkbox-box' + (checked ? ' is-checked' : '') + (indeterminate ? ' is-indeterminate' : '') },
+				{ className: 'bpr-ui-checkbox-box' + (checked ? ' is-checked' : '') + (indeterminate ? ' is-indeterminate' : '') },
 				checked || indeterminate
-					? createElement(Check, { size: 14, className: 'nk-ui-checkbox-icon', 'aria-hidden': true })
+					? createElement(Check, { size: 14, className: 'bpr-ui-checkbox-icon', 'aria-hidden': true })
 					: null,
 				createElement('input', {
 					id,
 					type: 'checkbox',
-					className: 'nk-ui-checkbox-input',
+					className: 'bpr-ui-checkbox-input',
 					checked: !!checked,
 					disabled,
 					ref: (el) => {
@@ -32,9 +32,9 @@ export function Checkbox({ label, help, error, checked, onChange, disabled, id: 
 					'aria-invalid': error ? true : undefined,
 				}),
 			),
-			label ? createElement('span', { className: 'nk-ui-checkbox-text' }, label) : null,
+			label ? createElement('span', { className: 'bpr-ui-checkbox-text' }, label) : null,
 		),
-		error ? createElement('p', { className: 'nk-ui-field-error', role: 'alert' }, error) : null,
-		help && !error ? createElement('p', { className: 'nk-ui-field-help' }, help) : null,
+		error ? createElement('p', { className: 'bpr-ui-field-error', role: 'alert' }, error) : null,
+		help && !error ? createElement('p', { className: 'bpr-ui-field-help' }, help) : null,
 	);
 }

@@ -42,7 +42,7 @@ export function PrivacyTools({ t, locale }) {
         const blob = new Blob([JSON.stringify(data.groups, null, 2)], { type: 'application/json' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = 'noksha-buyer-data.json';
+        link.download = 'bepari-buyer-data.json';
         link.click();
         URL.revokeObjectURL(link.href);
       })
@@ -76,10 +76,10 @@ export function PrivacyTools({ t, locale }) {
   const canErase = found && (found.orders.some((order) => order.erasable) || found.leads > 0 || found.reviews > 0);
 
   return (
-    <Card className="nk-settings-card" title={t('privacy.title')}>
-      <p className="nk-muted">{t('privacy.help')}</p>
+    <Card className="bpr-settings-card" title={t('privacy.title')}>
+      <p className="bpr-muted">{t('privacy.help')}</p>
       <div
-        className="nk-privacy-search"
+        className="bpr-privacy-search"
         onKeyDown={(event) => {
           if (event.key === 'Enter' && event.target.tagName === 'INPUT') {
             event.preventDefault();
@@ -91,7 +91,7 @@ export function PrivacyTools({ t, locale }) {
           label={t('privacy.query')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="01XXXXXXXXX, name@example.com, NK-…"
+          placeholder="01XXXXXXXXX, name@example.com, BP-…"
         />
         <Button type="button" variant="secondary" loading={busy === 'find'} disabled={query.trim() === ''} onClick={search}>{t('privacy.find')}</Button>
       </div>
@@ -99,26 +99,26 @@ export function PrivacyTools({ t, locale }) {
       {nothing ? <p role="status">{t('privacy.nothing')}</p> : null}
       {found && !nothing ? (
         <div role="status">
-          <ul className="nk-privacy-orders">
+          <ul className="bpr-privacy-orders">
             {found.orders.map((order) => (
               <li key={order.id}>
                 <strong>{order.number}</strong>
-                <span className="nk-muted">{order.date.slice(0, 10)} · {formatMoney(order.total, locale)}</span>
+                <span className="bpr-muted">{order.date.slice(0, 10)} · {formatMoney(order.total, locale)}</span>
                 <Badge variant={order.erasable ? 'default' : 'brand'}>{order.status}</Badge>
               </li>
             ))}
           </ul>
           {found.leads > 0 ? <p>{t('privacy.leads').replace('{n}', String(found.leads))}</p> : null}
           {found.reviews > 0 ? <p>{t('privacy.reviews').replace('{n}', String(found.reviews))}</p> : null}
-          {found.orders.some((order) => !order.erasable) ? <p className="nk-muted">{t('privacy.open')}</p> : null}
-          {found.blocked ? <p className="nk-muted">{t('privacy.blocked')}</p> : null}
-          <div className="nk-screen-actions">
+          {found.orders.some((order) => !order.erasable) ? <p className="bpr-muted">{t('privacy.open')}</p> : null}
+          {found.blocked ? <p className="bpr-muted">{t('privacy.blocked')}</p> : null}
+          <div className="bpr-screen-actions">
             <Button variant="secondary" loading={busy === 'export'} onClick={download}>{t('privacy.download')}</Button>
             <Button variant="danger" loading={busy === 'erase'} disabled={!canErase} onClick={erase}>{t('privacy.erase')}</Button>
           </div>
         </div>
       ) : null}
-      {notes.length > 0 ? <ul className="nk-muted">{notes.map((note) => <li key={note}>{note}</li>)}</ul> : null}
+      {notes.length > 0 ? <ul className="bpr-muted">{notes.map((note) => <li key={note}>{note}</li>)}</ul> : null}
     </Card>
   );
 }

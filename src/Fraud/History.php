@@ -6,13 +6,13 @@
  * itself knows about a phone number: parcels delivered, parcels sent back.
  * No other shop's data is used and nothing leaves the database.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Fraud;
+namespace Bepari\Fraud;
 
-use Noksha\Options;
-use Noksha\Region\Phone;
+use Bepari\Options;
+use Bepari\Region\Phone;
 
 final class History {
     /**
@@ -25,7 +25,7 @@ final class History {
             return $empty;
         }
         global $wpdb;
-        $table = \Noksha\Orders\Repository::table();
+        $table = \Bepari\Orders\Repository::table();
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT status, COUNT(*) n FROM {$table} WHERE phone = %s AND id <> %d GROUP BY status",
             $phone,

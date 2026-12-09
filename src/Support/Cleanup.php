@@ -3,16 +3,16 @@
  * Old data that nothing shows any more: page-view records and unfinished orders.
  * Orders are never touched.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Support;
+namespace Bepari\Support;
 
-use Noksha\Options;
+use Bepari\Options;
 
 final class Cleanup {
-    public const HOOK = 'noksha_cleanup';
-    public const OPTION = 'noksha_cleanup';
+    public const HOOK = 'bepari_cleanup';
+    public const OPTION = 'bepari_cleanup';
     /** Days to keep; 0 keeps for ever. Reports look back 60 days at most, so 90 is the least. */
     public const CHOICES = [0, 90, 180, 365];
     public const DEFAULT_DAYS = 180;
@@ -47,8 +47,8 @@ final class Cleanup {
         $done = ['events' => 0, 'leads' => 0];
         $stop = microtime(true) + self::BUDGET;
         foreach ([
-            'events' => [\Noksha\Analytics\Tracker::table(), 'created_at'],
-            'leads' => [\Noksha\Leads\Repository::table(), 'updated_at'],
+            'events' => [\Bepari\Analytics\Tracker::table(), 'created_at'],
+            'leads' => [\Bepari\Leads\Repository::table(), 'updated_at'],
         ] as $kind => [$table, $column]) {
             if ($days[$kind] === 0) {
                 continue;
@@ -78,10 +78,10 @@ final class Cleanup {
         $days = self::days();
         $pending = ['events' => 0, 'leads' => 0];
         if ($days['events'] > 0) {
-            $pending['events'] = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE created_at < %s', \Noksha\Analytics\Tracker::table(), self::cutoff($days['events'])));
+            $pending['events'] = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE created_at < %s', \Bepari\Analytics\Tracker::table(), self::cutoff($days['events'])));
         }
         if ($days['leads'] > 0) {
-            $pending['leads'] = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE updated_at < %s', \Noksha\Leads\Repository::table(), self::cutoff($days['leads'])));
+            $pending['leads'] = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE updated_at < %s', \Bepari\Leads\Repository::table(), self::cutoff($days['leads'])));
         }
         $last = get_option(self::OPTION);
         return [

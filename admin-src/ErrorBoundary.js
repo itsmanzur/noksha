@@ -15,7 +15,7 @@ export class ErrorBoundary extends Component {
     if (this.state.error) {
       const t = this.props.t || ((key) => key);
       return (
-        <div className="nk-banner-bar" role="alert">
+        <div className="bpr-banner-bar" role="alert">
           <div>
             <strong>{t('shell.errorTitle')}</strong>
             <div>{this.state.error.message || t('common.error')}</div>

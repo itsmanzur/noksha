@@ -2,17 +2,17 @@
 /**
  * Division, district, and upazila lookup.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Region;
+namespace Bepari\Region;
 
 final class Geo {
     private static ?array $data = null;
 
     public static function data(): array {
         if (self::$data === null) {
-            $path = NOKSHA_DIR . 'data/bd-geo.json';
+            $path = BEPARI_DIR . 'data/bd-geo.json';
             $decoded = [];
             if (is_file($path)) {
                 $decoded = json_decode((string) file_get_contents($path), true);

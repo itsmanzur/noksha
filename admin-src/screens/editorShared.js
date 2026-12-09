@@ -66,7 +66,7 @@ export const SECTION_ICONS = {
 
 export function Icon({ name, size = 18 }) {
   return (
-    <svg className="nk-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <svg className="bpr-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {ICONS[name]}
     </svg>
   );
@@ -74,7 +74,7 @@ export function Icon({ name, size = 18 }) {
 
 export function IconButton({ icon, label, onClick, disabled, danger, active }) {
   return (
-    <button type="button" className={`nk-icon-btn${danger ? ' is-danger' : ''}${active ? ' is-active' : ''}`} aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <button type="button" className={`bpr-icon-btn${danger ? ' is-danger' : ''}${active ? ' is-active' : ''}`} aria-label={label} title={label} disabled={disabled} onClick={onClick}>
       <Icon name={icon} />
     </button>
   );

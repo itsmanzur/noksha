@@ -2,12 +2,12 @@
 /**
  * Cleans page documents before they are stored or previewed.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
-use Noksha\Brand\Tokens;
+use Bepari\Brand\Tokens;
 
 final class Sanitizer {
     /** Characters of CSS, or of JavaScript, in one box. */
@@ -141,11 +141,11 @@ final class Sanitizer {
      * style tag. Print custom CSS only through custom_code().
      */
     public static function css($value): string {
-        return noksha_clip(trim((string) $value), self::CODE_LIMIT);
+        return bepari_clip(trim((string) $value), self::CODE_LIMIT);
     }
 
     private static function js($value): string {
-        return noksha_clip(trim((string) $value), self::CODE_LIMIT);
+        return bepari_clip(trim((string) $value), self::CODE_LIMIT);
     }
 
     /**
@@ -435,7 +435,7 @@ final class Sanitizer {
             'props' => $clean,
             'style' => self::style($type, $section['style'] ?? []),
         ] + ($name !== '' ? ['name' => $name] : [])
-            // The order form already has its own id (#nk-order).
+            // The order form already has its own id (#bpr-order).
             + (($anchor = $type === 'order_form' ? '' : self::anchor($section['anchor'] ?? '')) !== '' ? ['anchor' => $anchor] : [])
             + (($class = self::classes($section['className'] ?? '')) !== '' ? ['className' => $class] : []);
     }
@@ -545,7 +545,7 @@ final class Sanitizer {
             'price' => self::money($offer['price'] ?? 0),
             'compareAt' => self::money($offer['compareAt'] ?? 0),
             // Quantity discounts: "buy 2 or more, save 50".
-            'tiers' => \Noksha\Orders\Pricing::clean_tiers($offer['tiers'] ?? []),
+            'tiers' => \Bepari\Orders\Pricing::clean_tiers($offer['tiers'] ?? []),
             'shipping' => $default_shipping,
             'shippingDefault' => $default_shipping,
             // Delivery is free once the goods (after discounts) reach this amount. 0 turns it off.
@@ -554,13 +554,13 @@ final class Sanitizer {
             'shippingOutside' => $outside,
             'shippingZones' => $zones,
             // Delivery charge: these zones, the store's WooCommerce zones, or WooCommerce first and these when no zone matches.
-            'shippingSource' => $source === 'woocommerce' && in_array($offer['shippingSource'] ?? '', ['woocommerce', 'auto'], true) ? (string) $offer['shippingSource'] : 'noksha',
+            'shippingSource' => $source === 'woocommerce' && in_array($offer['shippingSource'] ?? '', ['woocommerce', 'auto'], true) ? (string) $offer['shippingSource'] : 'bepari',
             'imageUrl' => self::url($offer['imageUrl'] ?? ''),
             // Add-ons beside the order summary (up to 3); 'bump' stays as the first, for older readers.
             'bumps' => $bumps,
             'bump' => $bumps[0] ?? self::bump([], 'custom'),
             // One offer on the thank-you message, added to the same order with a tap.
-            'upsell' => \Noksha\Orders\Upsell::clean($offer['upsell'] ?? [], $source === 'woocommerce'),
+            'upsell' => \Bepari\Orders\Upsell::clean($offer['upsell'] ?? [], $source === 'woocommerce'),
         ];
     }
 
@@ -573,7 +573,7 @@ final class Sanitizer {
      */
     private static function custom_items($items): array {
         $out = [];
-        foreach (array_slice((array) $items, 0, \Noksha\Orders\Cart::MAX_ITEMS) as $item) {
+        foreach (array_slice((array) $items, 0, \Bepari\Orders\Cart::MAX_ITEMS) as $item) {
             if (!is_array($item)) {
                 continue;
             }
@@ -617,7 +617,7 @@ final class Sanitizer {
             $required = !empty($item['required']);
             $out[$key] = ['productId' => $product_id, 'variationId' => $variation_id, 'selected' => $required || !empty($item['selected']), 'required' => $required];
         }
-        return array_slice(array_values($out), 0, \Noksha\Orders\Cart::MAX_ITEMS);
+        return array_slice(array_values($out), 0, \Bepari\Orders\Cart::MAX_ITEMS);
     }
 
     /**
@@ -626,7 +626,7 @@ final class Sanitizer {
      */
     private static function shipping_options($options): array {
         $out = [];
-        foreach (array_slice((array) $options, 0, \Noksha\Orders\Cart::MAX_AREAS) as $option) {
+        foreach (array_slice((array) $options, 0, \Bepari\Orders\Cart::MAX_AREAS) as $option) {
             if (!is_array($option)) {
                 continue;
             }
@@ -774,9 +774,9 @@ final class Sanitizer {
         // Two steps: the buyer's details first, then payment.
         $base['multiStep'] = !empty($checkout['multiStep']);
         // An advance (the delivery charge or a set amount) by bKash or Nagad before a COD order is accepted.
-        $base['advance'] = \Noksha\Orders\Advance::clean($checkout['advance'] ?? []);
+        $base['advance'] = \Bepari\Orders\Advance::clean($checkout['advance'] ?? []);
         // A discount for paying everything now (bKash, Nagad or online).
-        $base['prepaid'] = \Noksha\Orders\Prepaid::clean($checkout['prepaid'] ?? []);
+        $base['prepaid'] = \Bepari\Orders\Prepaid::clean($checkout['prepaid'] ?? []);
         $base['customFields'] = self::custom_fields($checkout['customFields'] ?? []);
         $base['fieldOrder'] = self::field_order($checkout['fieldOrder'] ?? [], $base['customFields']);
         return $base;
@@ -814,7 +814,7 @@ final class Sanitizer {
     /**
      * Formatted text, kept to a few safe tags. Links get rel="noopener".
      */
-    /** A section's own HTML id: letters, digits, - and _, starting with a letter. "nk-" is Noksha's. */
+    /** A section's own HTML id: letters, digits, - and _, starting with a letter. "bpr-" is Bepari's. */
     public static function anchor($raw): string {
         $id = preg_replace('/[^A-Za-z0-9_-]/', '', is_scalar($raw) ? (string) $raw : '') ?? '';
         $id = substr(ltrim($id, '0123456789_-'), 0, 60);
@@ -908,19 +908,19 @@ final class Sanitizer {
     private static function link($value): string {
         $link = trim((string) $value);
         if ($link === '') {
-            return '#nk-order';
+            return '#bpr-order';
         }
         if (preg_match('/^#[A-Za-z][\w-]*$/', $link)) {
             return $link;
         }
         $url = self::url($link);
-        return $url !== '' ? $url : '#nk-order';
+        return $url !== '' ? $url : '#bpr-order';
     }
 
     /** One or more shortcodes as typed: text only, starting with "[". */
     public static function shortcode($value): string {
         $code = trim(wp_strip_all_tags((string) $value));
-        $code = noksha_clip($code, 1000);
+        $code = bepari_clip($code, 1000);
         return str_starts_with($code, '[') ? $code : '';
     }
 
@@ -930,7 +930,7 @@ final class Sanitizer {
             'ul' => [], 'ol' => [], 'li' => [], 'h3' => [], 'h4' => [], 'blockquote' => [],
             'a' => ['href' => true, 'target' => true, 'rel' => true],
         ];
-        $html = wp_kses(noksha_clip((string) $value, 8000), $allowed, ['http', 'https', 'mailto', 'tel']);
+        $html = wp_kses(bepari_clip((string) $value, 8000), $allowed, ['http', 'https', 'mailto', 'tel']);
         $html = (string) preg_replace('/<a /i', '<a rel="noopener" ', $html);
         $html = (string) preg_replace('/(<a [^>]*)rel="noopener" ([^>]*rel=)/i', '$1$2', $html);
         return trim($html);
@@ -1005,17 +1005,17 @@ final class Sanitizer {
 
     private static function short($value, int $limit = 120): string {
         $text = sanitize_text_field((string) $value);
-        return noksha_clip($text, $limit);
+        return bepari_clip($text, $limit);
     }
 
     private static function long($value, int $limit = 800): string {
         $text = sanitize_textarea_field((string) $value);
-        return noksha_clip($text, $limit);
+        return bepari_clip($text, $limit);
     }
 
     private static function html($value, bool $stored = false): string {
         unset($stored);
-        $html = noksha_clip(trim((string) $value), 20000);
+        $html = bepari_clip(trim((string) $value), 20000);
         if ($html === '') {
             return '';
         }
@@ -1059,7 +1059,7 @@ final class Sanitizer {
             'youtube-nocookie.com',
             'player.vimeo.com',
         ];
-        $wrapped = '<div id="noksha-html-root">' . $html . '</div>';
+        $wrapped = '<div id="bepari-html-root">' . $html . '</div>';
         $previous = libxml_use_internal_errors(true);
         $dom = new \DOMDocument('1.0', 'UTF-8');
         $loaded = $dom->loadHTML('<?xml encoding="utf-8" ?>' . $wrapped, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
@@ -1086,7 +1086,7 @@ final class Sanitizer {
         foreach ($remove as $node) {
             $node->parentNode?->removeChild($node);
         }
-        $root = $dom->getElementById('noksha-html-root');
+        $root = $dom->getElementById('bepari-html-root');
         if (!$root) {
             return '';
         }

@@ -6,7 +6,7 @@ export function Tooltip({ content, children, placement = 'top' }) {
 	return createElement(
 		'span',
 		{
-			className: 'nk-ui-tooltip-wrap',
+			className: 'bpr-ui-tooltip-wrap',
 			onMouseEnter: () => setOpen(true),
 			onMouseLeave: () => setOpen(false),
 			onFocus: () => setOpen(true),
@@ -19,7 +19,7 @@ export function Tooltip({ content, children, placement = 'top' }) {
 					{
 						id,
 						role: 'tooltip',
-						className: `nk-ui-tooltip is-${placement}`,
+						className: `bpr-ui-tooltip is-${placement}`,
 					},
 					content,
 				)

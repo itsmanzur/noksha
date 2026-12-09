@@ -3,22 +3,22 @@
  * What did not go through: SMS, courier bookings, wallet and card payment checks.
  * Kept in one short list so the shop sees it, instead of in order notes nobody reads.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Support;
+namespace Bepari\Support;
 
-use Noksha\Options;
+use Bepari\Options;
 
 final class Failures {
-    public const OPTION = 'noksha_failures';
+    public const OPTION = 'bepari_failures';
     public const TYPES = ['sms', 'courier', 'wallet', 'sslcommerz'];
     private const KEEP = 30 * DAY_IN_SECONDS;
     /** Per type, so a run of unsent SMS does not push the others out. */
     private const MAX = 100;
 
     public static function register(): void {
-        add_action('noksha_order_status_changed', [self::class, 'on_status_changed'], 40, 3);
+        add_action('bepari_order_status_changed', [self::class, 'on_status_changed'], 40, 3);
     }
 
     /**
@@ -106,7 +106,7 @@ final class Failures {
                 $detail = str_replace([$secret, rawurlencode($secret)], '***', $detail);
             }
         }
-        return noksha_clip(trim(wp_strip_all_tags($detail)), 300);
+        return bepari_clip(trim(wp_strip_all_tags($detail)), 300);
     }
 
     /** @return list<array<string, mixed>> */

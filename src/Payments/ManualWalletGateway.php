@@ -2,10 +2,10 @@
 /**
  * Customer sends money to a merchant wallet and submits a TrxID.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Payments;
+namespace Bepari\Payments;
 
 final class ManualWalletGateway implements Gateway {
     public function __construct(private string $gateway_id) {
@@ -20,7 +20,7 @@ final class ManualWalletGateway implements Gateway {
         if (!preg_match('/^[A-Z0-9]{6,40}$/', $trx)) {
             return ['error' => 'trx_required'];
         }
-        if (\Noksha\Orders\Repository::trx_exists($trx, (int) ($order['id'] ?? 0))) {
+        if (\Bepari\Orders\Repository::trx_exists($trx, (int) ($order['id'] ?? 0))) {
             return ['error' => 'trx_required'];
         }
         return [

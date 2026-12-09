@@ -88,11 +88,11 @@ export function Welcome({ t, go }) {
 
   let body = null;
   if (loading || !settings) {
-    body = <p className="nk-muted">{t('common.loading')}</p>;
+    body = <p className="bpr-muted">{t('common.loading')}</p>;
   } else if (step === 0) {
     body = (
       <>
-        <p className="nk-muted">{t('welcome.storeHelp')}</p>
+        <p className="bpr-muted">{t('welcome.storeHelp')}</p>
         <Select
           label={t('settings.language')}
           value={settings.default_language}
@@ -111,7 +111,7 @@ export function Welcome({ t, go }) {
   } else if (step === 1) {
     body = (
       <>
-        <p className="nk-muted">{t('welcome.codHelp')}</p>
+        <p className="bpr-muted">{t('welcome.codHelp')}</p>
         <Toggle
           label={t('pay.cod')}
           checked={Boolean(settings.gateways?.cod?.enabled)}
@@ -125,23 +125,23 @@ export function Welcome({ t, go }) {
   } else if (step === 2) {
     body = (
       <>
-        <p className="nk-muted">{t('welcome.courierHelp')}</p>
-        <p className="nk-muted">{t('payments.couriersHelp')}</p>
+        <p className="bpr-muted">{t('welcome.courierHelp')}</p>
+        <p className="bpr-muted">{t('payments.couriersHelp')}</p>
       </>
     );
   } else {
-    body = <p className="nk-muted">{t('welcome.pageHelp')}</p>;
+    body = <p className="bpr-muted">{t('welcome.pageHelp')}</p>;
   }
 
   return (
-    <div className="nk-welcome">
-      <div className="nk-welcome-card">
+    <div className="bpr-welcome">
+      <div className="bpr-welcome-card">
         <h1 style={{ margin: 0 }}>{t('welcome.title')}</h1>
         <Stepper steps={stepMeta} current={step} />
         {body}
-        <div className="nk-screen-actions" style={{ justifyContent: 'space-between' }}>
+        <div className="bpr-screen-actions" style={{ justifyContent: 'space-between' }}>
           <Button type="button" variant="ghost" onClick={() => skipWizard(true)}>{t('welcome.skip')}</Button>
-          <div className="nk-screen-actions">
+          <div className="bpr-screen-actions">
             {step > 0 ? (
               <Button type="button" variant="secondary" onClick={back} disabled={busy}>{t('welcome.back')}</Button>
             ) : null}

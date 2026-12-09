@@ -2,23 +2,23 @@
 /**
  * Phone blacklist for fake COD control.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Fraud;
+namespace Bepari\Fraud;
 
-use Noksha\Region\Phone;
+use Bepari\Region\Phone;
 
 final class Blacklist {
-    public const OPTION = 'noksha_blacklist';
+    public const OPTION = 'bepari_blacklist';
 
     public static function table(): string {
         global $wpdb;
-        return $wpdb->prefix . 'noksha_blacklist';
+        return $wpdb->prefix . 'bepari_blacklist';
     }
 
     public static function migrate_from_option(): void {
-        if (!\Noksha\Activator::has_table('blacklist')) {
+        if (!\Bepari\Activator::has_table('blacklist')) {
             return;
         }
         global $wpdb;
@@ -47,7 +47,7 @@ final class Blacklist {
     }
 
     public static function all(): array {
-        if (!\Noksha\Activator::has_table('blacklist')) {
+        if (!\Bepari\Activator::has_table('blacklist')) {
             $stored = get_option(self::OPTION, []);
             return is_array($stored) ? array_values($stored) : [];
         }
@@ -62,7 +62,7 @@ final class Blacklist {
         if (Phone::error($phone)) {
             return false;
         }
-        if (\Noksha\Activator::has_table('blacklist')) {
+        if (\Bepari\Activator::has_table('blacklist')) {
             global $wpdb;
             return (int) $wpdb->get_var($wpdb->prepare('SELECT id FROM %i WHERE phone = %s LIMIT 1', self::table(), $phone)) > 0;
         }
@@ -77,9 +77,9 @@ final class Blacklist {
     public static function add(string $phone, string $note = ''): array|\WP_Error {
         $phone = Phone::normalize($phone);
         if (Phone::error($phone)) {
-            return new \WP_Error('noksha_invalid_phone', 'Invalid phone.', ['status' => 400]);
+            return new \WP_Error('bepari_invalid_phone', 'Invalid phone.', ['status' => 400]);
         }
-        if (\Noksha\Activator::has_table('blacklist')) {
+        if (\Bepari\Activator::has_table('blacklist')) {
             global $wpdb;
             $wpdb->replace(self::table(), [
                 'phone' => $phone,
@@ -106,7 +106,7 @@ final class Blacklist {
 
     public static function remove(string $phone): array {
         $phone = Phone::normalize($phone);
-        if (\Noksha\Activator::has_table('blacklist')) {
+        if (\Bepari\Activator::has_table('blacklist')) {
             global $wpdb;
             $wpdb->delete(self::table(), ['phone' => $phone]);
             return self::all();

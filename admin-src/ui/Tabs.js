@@ -12,10 +12,10 @@ export function Tabs({ tabs = [], value, onChange, defaultValue, className = '' 
 
 	return createElement(
 		'div',
-		{ className: ['nk-ui-tabs', className].filter(Boolean).join(' ') },
+		{ className: ['bpr-ui-tabs', className].filter(Boolean).join(' ') },
 		createElement(
 			'div',
-			{ role: 'tablist', className: 'nk-ui-tabs-list' },
+			{ role: 'tablist', className: 'bpr-ui-tabs-list' },
 			tabs.map((tab) => {
 				const selected = tab.value === active;
 				return createElement(
@@ -28,7 +28,7 @@ export function Tabs({ tabs = [], value, onChange, defaultValue, className = '' 
 						'aria-selected': selected,
 						'aria-controls': `panel-${tab.value}`,
 						tabIndex: selected ? 0 : -1,
-						className: 'nk-ui-tab' + (selected ? ' is-active' : ''),
+						className: 'bpr-ui-tab' + (selected ? ' is-active' : ''),
 						disabled: tab.disabled,
 						onClick: () => setActive(tab.value),
 					},
@@ -48,7 +48,7 @@ export function Tabs({ tabs = [], value, onChange, defaultValue, className = '' 
 					role: 'tabpanel',
 					id: `panel-${tab.value}`,
 					'aria-labelledby': `tab-${tab.value}`,
-					className: 'nk-ui-tab-panel',
+					className: 'bpr-ui-tab-panel',
 					tabIndex: 0,
 				},
 				tab.content,

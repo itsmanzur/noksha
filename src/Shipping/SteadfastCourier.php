@@ -2,12 +2,12 @@
 /**
  * Steadfast / Packzy create-order API.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Shipping;
+namespace Bepari\Shipping;
 
-use Noksha\Options;
+use Bepari\Options;
 
 final class SteadfastCourier implements Courier {
     public function id(): string {
@@ -56,14 +56,14 @@ final class SteadfastCourier implements Courier {
         $raw = (string) wp_remote_retrieve_body($response);
         $data = json_decode($raw, true);
         if (!is_array($data) || empty($data['consignment']['consignment_id'])) {
-            return ['error' => 'courier_failed', 'raw' => noksha_clip($raw, 2000)];
+            return ['error' => 'courier_failed', 'raw' => bepari_clip($raw, 2000)];
         }
         $consignment = $data['consignment'];
         return [
             'ok' => true,
             'consignment_id' => (string) $consignment['consignment_id'],
             'tracking_code' => (string) ($consignment['tracking_code'] ?? $consignment['consignment_id']),
-            'raw' => noksha_clip($raw, 5000),
+            'raw' => bepari_clip($raw, 5000),
         ];
     }
 }

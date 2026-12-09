@@ -7,16 +7,16 @@
  * one version per 10 minutes of editing, plus one before going live and one
  * before a restore (so a restore can be undone). The newest 20 are kept.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
 final class Versions {
-    public const TYPE = 'noksha_version';
+    public const TYPE = 'bepari_version';
     public const KEEP = 20;
     public const GAP = 600;
-    private const META = '_noksha_doc';
+    private const META = '_bepari_doc';
     private const FIELDS = ['language', 'motion', 'sections', 'offer', 'checkout', 'tokens', 'seo', 'ab', 'code'];
 
     public static function register_type(): void {
@@ -56,7 +56,7 @@ final class Versions {
         }
         if ($reason === 'auto') {
             $latest = self::latest_time($page_id);
-            if ($latest > 0 && time() - $latest < (int) apply_filters('noksha_version_gap', self::GAP)) {
+            if ($latest > 0 && time() - $latest < (int) apply_filters('bepari_version_gap', self::GAP)) {
                 return;
             }
         }
@@ -120,11 +120,11 @@ final class Versions {
     public static function restore(int $page_id, int $version_id) {
         $doc = self::get($page_id, $version_id);
         if ($doc === null) {
-            return new \WP_Error('noksha_not_found', 'Version not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Version not found.', ['status' => 404]);
         }
         $post = get_post($page_id);
         if (!$post) {
-            return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Page not found.', ['status' => 404]);
         }
         self::record($page_id, self::snapshot(Repository::document($page_id), $post->post_title), 'restore');
         $input = [];
@@ -141,7 +141,7 @@ final class Versions {
         }
         $result = Repository::update($page_id, $input, 'none', true);
         if (!is_wp_error($result)) {
-            \Noksha\Front\CachePurge::purge($page_id);
+            \Bepari\Front\CachePurge::purge($page_id);
         }
         return $result;
     }

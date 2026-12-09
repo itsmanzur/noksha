@@ -41,7 +41,7 @@ export function ToastProvider({ children }) {
 		createElement(
 			'div',
 			{
-				className: 'nk-ui-toast-region',
+				className: 'bpr-ui-toast-region',
 				'aria-live': 'polite',
 				'aria-relevant': 'additions',
 				role: 'status',
@@ -51,10 +51,10 @@ export function ToastProvider({ children }) {
 					'div',
 					{
 						key: t.id,
-						className: `nk-ui-toast is-${t.variant || 'default'}`,
+						className: `bpr-ui-toast is-${t.variant || 'default'}`,
 						role: t.variant === 'error' ? 'alert' : 'status',
 					},
-					createElement('span', { className: 'nk-ui-toast-message' }, t.message),
+					createElement('span', { className: 'bpr-ui-toast-message' }, t.message),
 					createElement(IconButton, {
 						icon: X,
 						size: 'sm',

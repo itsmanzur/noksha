@@ -2,13 +2,13 @@
 /**
  * Auto-verify bKash / Nagad TrxID via merchant payment search APIs.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Payments;
+namespace Bepari\Payments;
 
-use Noksha\Options;
-use Noksha\Orders\Repository as Orders;
+use Bepari\Options;
+use Bepari\Orders\Repository as Orders;
 
 final class WalletVerifier {
     public static function ready(string $method): bool {
@@ -62,7 +62,7 @@ final class WalletVerifier {
 
         if (empty($result['verified'])) {
             Orders::update_payment($order_id, [
-                'raw_response' => isset($result['raw']) ? noksha_clip((string) $result['raw'], 20000) : '',
+                'raw_response' => isset($result['raw']) ? bepari_clip((string) $result['raw'], 20000) : '',
                 'status' => 'pending',
             ]);
             return [
@@ -75,7 +75,7 @@ final class WalletVerifier {
             ];
         }
 
-        \Noksha\Support\Failures::resolve('wallet', $order_id);
+        \Bepari\Support\Failures::resolve('wallet', $order_id);
         // An advance confirms the order; the courier still collects the rest.
         Orders::update($order_id, $advance > 0
             ? ['status' => 'confirmed', 'trx_verified' => 1]
@@ -83,7 +83,7 @@ final class WalletVerifier {
         Orders::update_payment($order_id, [
             'status' => 'paid',
             'transaction_id' => $trx,
-            'raw_response' => isset($result['raw']) ? noksha_clip((string) $result['raw'], 20000) : '',
+            'raw_response' => isset($result['raw']) ? bepari_clip((string) $result['raw'], 20000) : '',
         ], $advance > 0 ? $method : '');
         return ['ok' => true, 'verified' => true, 'source' => 'api', 'raw' => $result['raw'] ?? ''];
     }
@@ -114,7 +114,7 @@ final class WalletVerifier {
     }
 
     public static function register_hooks(): void {
-        add_action('noksha_verify_trx', [self::class, 'cron_verify'], 10, 2);
+        add_action('bepari_verify_trx', [self::class, 'cron_verify'], 10, 2);
     }
 
     public static function cron_verify(int $order_id, int $attempt = 1): void {
@@ -145,7 +145,7 @@ final class WalletVerifier {
 
     /** Automatic checking gave up: someone has to look at this payment. */
     private static function log_failure(array $order, string $code, array $result): void {
-        \Noksha\Support\Failures::add('wallet', $code, [
+        \Bepari\Support\Failures::add('wallet', $code, [
             'order_id' => (int) $order['id'],
             'order' => (string) ($order['order_number'] ?? ''),
             'context' => self::method_of($order),
@@ -156,11 +156,11 @@ final class WalletVerifier {
     private static function schedule_attempt(int $order_id, int $attempt): void {
         $attempt = max(1, min(count(self::RETRY_DELAYS), $attempt));
         $args = [$order_id, $attempt];
-        if (wp_next_scheduled('noksha_verify_trx', $args)) {
+        if (wp_next_scheduled('bepari_verify_trx', $args)) {
             return;
         }
         $delay = self::RETRY_DELAYS[$attempt - 1];
-        wp_schedule_single_event(time() + $delay, 'noksha_verify_trx', $args);
+        wp_schedule_single_event(time() + $delay, 'bepari_verify_trx', $args);
     }
 
     /**
@@ -209,7 +209,7 @@ final class WalletVerifier {
     }
 
     private static function bkash_token(): string|\WP_Error {
-        $cached = get_transient('noksha_bkash_token');
+        $cached = get_transient('bepari_bkash_token');
         if (is_string($cached) && $cached !== '') {
             return $cached;
         }
@@ -234,10 +234,10 @@ final class WalletVerifier {
         $data = json_decode((string) wp_remote_retrieve_body($response), true);
         $token = is_array($data) ? (string) ($data['id_token'] ?? '') : '';
         if ($token === '') {
-            return new \WP_Error('noksha_bkash_token', 'Could not get bKash token.');
+            return new \WP_Error('bepari_bkash_token', 'Could not get bKash token.');
         }
         $expires = max(60, (int) ($data['expires_in'] ?? 3600) - 60);
-        set_transient('noksha_bkash_token', $token, $expires);
+        set_transient('bepari_bkash_token', $token, $expires);
         return $token;
     }
 
@@ -269,7 +269,7 @@ final class WalletVerifier {
                 'Accept' => 'application/json',
                 'X-KM-IP-V4' => isset($_SERVER['SERVER_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['SERVER_ADDR'])) : '127.0.0.1',
                 'X-KM-Merchant-Id' => (string) $secrets['nagad_merchant_id'],
-                'X-Noksha-Sandbox' => $sandbox ? '1' : '0',
+                'X-Bepari-Sandbox' => $sandbox ? '1' : '0',
             ],
             'body' => wp_json_encode([
                 'merchantId' => (string) $secrets['nagad_merchant_id'],

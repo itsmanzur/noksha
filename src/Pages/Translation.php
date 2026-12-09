@@ -5,13 +5,13 @@
  * Each page keeps its own sections, offer and orders; the link only adds a
  * language switch on both pages and hreflang tags for search engines.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
 final class Translation {
-    private const META = '_noksha_translation';
+    private const META = '_bepari_translation';
 
     /**
      * The linked page in the other language, when the link holds both ways.
@@ -44,14 +44,14 @@ final class Translation {
      */
     public static function link(int $page_id, int $other_id) {
         if (!self::is_page($page_id)) {
-            return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Page not found.', ['status' => 404]);
         }
         if ($other_id !== 0) {
             if ($other_id === $page_id || !self::is_page($other_id)) {
-                return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+                return new \WP_Error('bepari_not_found', 'Page not found.', ['status' => 404]);
             }
             if (self::language($other_id) === self::language($page_id)) {
-                return new \WP_Error('noksha_same_language', 'Pick a page in the other language.', ['status' => 400]);
+                return new \WP_Error('bepari_same_language', 'Pick a page in the other language.', ['status' => 400]);
             }
         }
         $touched = [$page_id];
@@ -70,7 +70,7 @@ final class Translation {
         }
         foreach (array_unique($touched) as $id) {
             Repository::forget_cached($id);
-            \Noksha\Front\CachePurge::purge($id);
+            \Bepari\Front\CachePurge::purge($id);
         }
         return true;
     }
@@ -84,7 +84,7 @@ final class Translation {
     public static function create_copy(int $page_id) {
         $post = get_post($page_id);
         if (!self::is_page($page_id) || !$post) {
-            return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Page not found.', ['status' => 404]);
         }
         $other_lang = self::language($page_id) === 'bn' ? 'en' : 'bn';
         $copy = Repository::duplicate($page_id, $post->post_title . ($other_lang === 'bn' ? ' (বাংলা)' : ' (English)'));
@@ -113,7 +113,7 @@ final class Translation {
         $other = self::of((int) $post->ID);
         if ($other !== null) {
             Repository::forget_cached($other['id']);
-            \Noksha\Front\CachePurge::purge($other['id']);
+            \Bepari\Front\CachePurge::purge($other['id']);
         }
     }
 
@@ -125,7 +125,7 @@ final class Translation {
         $other = (int) get_post_meta($post_id, self::META, true);
         if ($other > 0 && (int) get_post_meta($other, self::META, true) === $post_id) {
             delete_post_meta($other, self::META);
-            \Noksha\Front\CachePurge::purge($other);
+            \Bepari\Front\CachePurge::purge($other);
         }
     }
 
@@ -140,7 +140,7 @@ final class Translation {
         $current = ($payload['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
         $names = ['en' => 'English', 'bn' => 'বাংলা'];
         $href = $other['link'] !== '' ? $other['link'] : '#';
-        return '<nav class="nk-lang-switch" aria-label="' . esc_attr($current === 'bn' ? 'ভাষা' : 'Language') . '">'
+        return '<nav class="bpr-lang-switch" aria-label="' . esc_attr($current === 'bn' ? 'ভাষা' : 'Language') . '">'
             . '<span class="is-current" lang="' . $current . '" aria-current="true">' . esc_html($names[$current]) . '</span>'
             . '<a href="' . esc_url($href) . '" lang="' . esc_attr($other['language']) . '" hreflang="' . esc_attr($other['language']) . '">' . esc_html($names[$other['language']] ?? $other['language']) . '</a>'
             . '</nav>';
@@ -166,6 +166,6 @@ final class Translation {
     }
 
     private static function language(int $id): string {
-        return get_post_meta($id, '_noksha_language', true) === 'bn' ? 'bn' : 'en';
+        return get_post_meta($id, '_bepari_language', true) === 'bn' ? 'bn' : 'en';
     }
 }

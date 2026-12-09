@@ -29,10 +29,10 @@ export function Modal({ open, onClose, title, children, footer, size = 'md', clo
 
 	return createElement(
 		'div',
-		{ className: 'nk-ui-modal-root' },
+		{ className: 'bpr-ui-modal-root' },
 		createElement('button', {
 			type: 'button',
-			className: 'nk-ui-modal-overlay',
+			className: 'bpr-ui-modal-overlay',
 			'aria-label': closeLabel,
 			onClick: () => onClose?.(),
 		}),
@@ -40,20 +40,20 @@ export function Modal({ open, onClose, title, children, footer, size = 'md', clo
 			'div',
 			{
 				ref: panelRef,
-				className: ['nk-ui-modal', `is-${size}`].join(' '),
+				className: ['bpr-ui-modal', `is-${size}`].join(' '),
 				role: 'dialog',
 				'aria-modal': true,
-				'aria-labelledby': title ? 'nk-modal-title' : undefined,
+				'aria-labelledby': title ? 'bpr-modal-title' : undefined,
 				tabIndex: -1,
 			},
 			createElement(
 				'header',
-				{ className: 'nk-ui-modal-header' },
-				title ? createElement('h2', { id: 'nk-modal-title', className: 'nk-ui-modal-title' }, title) : null,
+				{ className: 'bpr-ui-modal-header' },
+				title ? createElement('h2', { id: 'bpr-modal-title', className: 'bpr-ui-modal-title' }, title) : null,
 				createElement(IconButton, { icon: X, 'aria-label': closeLabel, onClick: () => onClose?.() }),
 			),
-			createElement('div', { className: 'nk-ui-modal-body' }, children),
-			footer ? createElement('footer', { className: 'nk-ui-modal-footer' }, footer) : null,
+			createElement('div', { className: 'bpr-ui-modal-body' }, children),
+			footer ? createElement('footer', { className: 'bpr-ui-modal-footer' }, footer) : null,
 		),
 	);
 }

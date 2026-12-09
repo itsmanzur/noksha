@@ -1,13 +1,13 @@
 (function () {
-  var cfg = window.nokshaFront || {};
-  var landing = document.querySelector('.nk-landing');
+  var cfg = window.bepariFront || {};
+  var landing = document.querySelector('.bpr-landing');
   if (!landing) {
     return;
   }
 
-  /* 100vw includes the scrollbar; wide/full sections and colour bands use --nk-vw to stay centred on what is visible. */
+  /* 100vw includes the scrollbar; wide/full sections and colour bands use --bpr-vw to stay centred on what is visible. */
   function viewportWidth() {
-    document.documentElement.style.setProperty('--nk-vw', document.documentElement.clientWidth + 'px');
+    document.documentElement.style.setProperty('--bpr-vw', document.documentElement.clientWidth + 'px');
   }
   viewportWidth();
   window.addEventListener('resize', viewportWidth);
@@ -17,8 +17,8 @@
 
   /* ---- Session & attribution ---- */
 
-  var sessionKey = 'noksha_sid';
-  var attrKey = 'noksha_attr';
+  var sessionKey = 'bepari_sid';
+  var attrKey = 'bepari_attr';
   var session = '';
 
   try {
@@ -73,7 +73,7 @@
   var attribution = readAttribution();
 
   function eventId() {
-    return 'nk_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    return 'bpr_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   }
 
   /* ---- Pixels ---- */
@@ -222,7 +222,7 @@
   /* ---- PageView ---- */
 
   if (!cfg.preview && cfg.pageId) {
-    var seen = 'noksha_seen_' + cfg.pageId;
+    var seen = 'bepari_seen_' + cfg.pageId;
     try {
       if (!window.sessionStorage.getItem(seen)) {
         window.sessionStorage.setItem(seen, '1');
@@ -254,7 +254,7 @@
     var reachSent = 0;
     var reachObserver = new window.IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
-        var id = entry.target.getAttribute('data-nk-sec');
+        var id = entry.target.getAttribute('data-bpr-sec');
         if (entry.isIntersecting && id && !reached[id]) {
           reached[id] = true;
           reachedCount += 1;
@@ -262,7 +262,7 @@
         }
       });
     }, { threshold: 0.4 });
-    document.querySelectorAll('[data-nk-sec]').forEach(function (node) {
+    document.querySelectorAll('[data-bpr-sec]').forEach(function (node) {
       reachObserver.observe(node);
     });
     var sendReach = function () {
@@ -287,7 +287,7 @@
   }
 
   if (cfg.purchase && !cfg.preview) {
-    var purchaseSeenKey = 'noksha_purchase_' + (cfg.purchase.event_id || cfg.purchase.order_number || '');
+    var purchaseSeenKey = 'bepari_purchase_' + (cfg.purchase.event_id || cfg.purchase.order_number || '');
     try {
       if (!window.sessionStorage.getItem(purchaseSeenKey)) {
         window.sessionStorage.setItem(purchaseSeenKey, '1');
@@ -399,13 +399,13 @@
     if (!code) {
       return '';
     }
-    var bare = String(code).replace(/^noksha_/, '');
+    var bare = String(code).replace(/^bepari_/, '');
     return ERROR_FIELD_MAP[bare] || '';
   }
 
   /* ---- Countdown ---- */
 
-  document.querySelectorAll('.nk-count').forEach(function (node) {
+  document.querySelectorAll('.bpr-count').forEach(function (node) {
     var ends = new Date(node.getAttribute('data-ends')).getTime();
     function tick() {
       if (!ends || isNaN(ends)) {
@@ -431,13 +431,13 @@
 
   /* ---- FAQ accordion ---- */
 
-  document.querySelectorAll('.nk-faq').forEach(function (faqRoot) {
-    var oneOpen = faqRoot.hasAttribute('data-one-open') || faqRoot.classList.contains('nk-faq-one');
-    faqRoot.querySelectorAll('.nk-faq-item > button').forEach(function (button) {
+  document.querySelectorAll('.bpr-faq').forEach(function (faqRoot) {
+    var oneOpen = faqRoot.hasAttribute('data-one-open') || faqRoot.classList.contains('bpr-faq-one');
+    faqRoot.querySelectorAll('.bpr-faq-item > button').forEach(function (button) {
       button.addEventListener('click', function () {
         var open = button.getAttribute('aria-expanded') === 'true';
         if (oneOpen && !open) {
-          faqRoot.querySelectorAll('.nk-faq-item > button[aria-expanded="true"]').forEach(function (other) {
+          faqRoot.querySelectorAll('.bpr-faq-item > button[aria-expanded="true"]').forEach(function (other) {
             if (other !== button) {
               other.setAttribute('aria-expanded', 'false');
               if (other.nextElementSibling) {
@@ -456,7 +456,7 @@
 
   /* ---- Tabs ---- */
 
-  document.querySelectorAll('.nk-tabs').forEach(function (root) {
+  document.querySelectorAll('.bpr-tabs').forEach(function (root) {
     var tabs = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
     function show(tab, focus) {
       tabs.forEach(function (other) {
@@ -486,9 +486,9 @@
 
   /* ---- Sticky CTA ---- */
 
-  var stickyBar = document.querySelector('.nk-sticky-cta');
+  var stickyBar = document.querySelector('.bpr-sticky-cta');
   if (stickyBar) {
-    var observeTarget = document.getElementById('nk-order') || landing.querySelector('.nk-form');
+    var observeTarget = document.getElementById('bpr-order') || landing.querySelector('.bpr-form');
     if (observeTarget && typeof IntersectionObserver !== 'undefined') {
       var stickyHidden = false;
       var io = new IntersectionObserver(function (entries) {
@@ -501,11 +501,11 @@
       io.observe(observeTarget);
     }
     stickyBar.addEventListener('click', function (event) {
-      var link = event.target.closest('a[href="#nk-order"], button[data-scroll-order]');
-      if (!link && event.target.closest('.nk-sticky-cta')) {
-        link = stickyBar.querySelector('a[href="#nk-order"], button[data-scroll-order]');
+      var link = event.target.closest('a[href="#bpr-order"], button[data-scroll-order]');
+      if (!link && event.target.closest('.bpr-sticky-cta')) {
+        link = stickyBar.querySelector('a[href="#bpr-order"], button[data-scroll-order]');
       }
-      var target = document.getElementById('nk-order') || landing.querySelector('.nk-form');
+      var target = document.getElementById('bpr-order') || landing.querySelector('.bpr-form');
       if (target) {
         event.preventDefault();
         try {
@@ -541,13 +541,13 @@
     });
   });
 
-  var form = landing.querySelector('.nk-form');
+  var form = landing.querySelector('.bpr-form');
   if (!form) {
     applyWhen({});
     return;
   }
 
-  var errorBox = form.querySelector('.nk-form-error');
+  var errorBox = form.querySelector('.bpr-form-error');
   var phoneInput = form.querySelector('[name="phone"]');
   var nameInput = form.querySelector('[name="name"]');
   var qty = landing.querySelector('[name="qty"]');
@@ -836,7 +836,7 @@
     }
     couponMsg.hidden = !text;
     couponMsg.textContent = text || '';
-    couponMsg.className = 'nk-coupon-msg ' + (ok ? 'is-ok' : 'is-error');
+    couponMsg.className = 'bpr-coupon-msg ' + (ok ? 'is-ok' : 'is-error');
   }
 
   function applyCoupon() {
@@ -904,16 +904,16 @@
 
   /* ---- Gallery: a thumbnail shows its picture in the main image ---- */
 
-  landing.querySelectorAll('.nk-thumb').forEach(function (thumb) {
+  landing.querySelectorAll('.bpr-thumb').forEach(function (thumb) {
     thumb.addEventListener('click', function () {
-      var main = landing.querySelector('.nk-hero-media > img');
-      var url = thumb.getAttribute('data-nk-image');
+      var main = landing.querySelector('.bpr-hero-media > img');
+      var url = thumb.getAttribute('data-bpr-image');
       if (!main || !url) {
         return;
       }
       main.src = url;
       main.removeAttribute('srcset');
-      landing.querySelectorAll('.nk-thumb').forEach(function (other) {
+      landing.querySelectorAll('.bpr-thumb').forEach(function (other) {
         other.classList.remove('is-active');
         other.removeAttribute('aria-current');
       });
@@ -950,10 +950,10 @@
     }
     renderStockHint(limit);
     setTokens(cfg.price, Number(chosen.regularPrice) || 0, limit);
-    landing.querySelectorAll('.nk-price-now').forEach(function (el) {
+    landing.querySelectorAll('.bpr-price-now').forEach(function (el) {
       el.textContent = money(cfg.price);
     });
-    landing.querySelectorAll('.nk-price-was').forEach(function (el) {
+    landing.querySelectorAll('.bpr-price-was').forEach(function (el) {
       var regular = Number(chosen.regularPrice) || 0;
       if (regular > cfg.price) {
         el.textContent = money(regular);
@@ -961,17 +961,17 @@
         el.textContent = '';
       }
     });
-    var sticky = landing.querySelector('.nk-sticky-cta-price');
+    var sticky = landing.querySelector('.bpr-sticky-cta-price');
     if (sticky) {
       sticky.textContent = money(cfg.price);
     }
     if (chosen.imageUrl) {
       // Only the big picture changes, not the small thumbnails under it.
-      landing.querySelectorAll('.nk-hero-media > img, .nk-gallery > img').forEach(function (img) {
+      landing.querySelectorAll('.bpr-hero-media > img, .bpr-gallery > img').forEach(function (img) {
         img.src = chosen.imageUrl;
         img.removeAttribute('srcset');
       });
-      landing.querySelectorAll('.nk-thumb').forEach(function (thumb) {
+      landing.querySelectorAll('.bpr-thumb').forEach(function (thumb) {
         thumb.classList.remove('is-active');
         thumb.removeAttribute('aria-current');
       });
@@ -1004,15 +1004,15 @@
       whenState[key] = change[key];
     });
     var now = Date.now() / 1000;
-    landing.querySelectorAll('[data-nk-when]').forEach(function (el) {
-      if (el.hasAttribute('data-nk-when-preview')) {
+    landing.querySelectorAll('[data-bpr-when]').forEach(function (el) {
+      if (el.hasAttribute('data-bpr-when-preview')) {
         return;
       }
-      var when = el.getAttribute('data-nk-when');
+      var when = el.getAttribute('data-bpr-when');
       var show = null;
       if (when === 'dates') {
-        var from = Number(el.getAttribute('data-nk-from') || 0);
-        var to = Number(el.getAttribute('data-nk-to') || 0);
+        var from = Number(el.getAttribute('data-bpr-from') || 0);
+        var to = Number(el.getAttribute('data-bpr-to') || 0);
         show = (!from || now >= from) && (!to || now < to);
       } else if ((when === 'sale' || when === 'not_sale') && whenState.sale !== null) {
         show = when === 'sale' ? whenState.sale : !whenState.sale;
@@ -1039,20 +1039,20 @@
       values.stock = stock == null ? '' : String(stock);
     }
     Object.keys(values).forEach(function (key) {
-      landing.querySelectorAll('[data-nk-token="' + key + '"]').forEach(function (el) {
+      landing.querySelectorAll('[data-bpr-token="' + key + '"]').forEach(function (el) {
         el.textContent = values[key];
       });
     });
   }
 
   function setPriceText(price, regular) {
-    landing.querySelectorAll('.nk-price-now').forEach(function (el) {
+    landing.querySelectorAll('.bpr-price-now').forEach(function (el) {
       el.textContent = money(price);
     });
-    landing.querySelectorAll('.nk-price-was').forEach(function (el) {
+    landing.querySelectorAll('.bpr-price-was').forEach(function (el) {
       el.textContent = regular > price ? money(regular) : '';
     });
-    var sticky = landing.querySelector('.nk-sticky-cta-price');
+    var sticky = landing.querySelector('.bpr-sticky-cta-price');
     if (sticky) {
       sticky.textContent = money(price);
     }
@@ -1202,7 +1202,7 @@
     (cfg.tiers || []).forEach(function (tier) {
       // With several products the step counts all pieces: a label, not a button.
       var button = document.createElement(cfg.multi ? 'span' : 'button');
-      button.className = 'nk-tier';
+      button.className = 'bpr-tier';
       if (!cfg.multi) {
         button.type = 'button';
         button.setAttribute('data-tier-qty', String(tier.qty));
@@ -1264,7 +1264,7 @@
         row.appendChild(image);
       }
       var name = document.createElement('span');
-      name.className = 'nk-line-name';
+      name.className = 'bpr-line-name';
       name.textContent = line.item.name + ' ';
       var count = document.createElement('em');
       count.textContent = '× ' + line.qty;
@@ -1277,7 +1277,7 @@
     });
     if (!picked.length) {
       var empty = document.createElement('li');
-      empty.className = 'nk-lines-empty';
+      empty.className = 'bpr-lines-empty';
       empty.textContent = strings.chooseProduct || 'Choose a product';
       list.appendChild(empty);
     }
@@ -1331,7 +1331,7 @@
       count = pickPieces(picked);
       lines = pickTotal(picked);
       renderLines(picked);
-      var stickyPrice = landing.querySelector('.nk-sticky-cta-price');
+      var stickyPrice = landing.querySelector('.bpr-sticky-cta-price');
       if (stickyPrice) {
         stickyPrice.textContent = lines > 0 ? money(lines) : '';
       }
@@ -1385,8 +1385,8 @@
     discount += prepaid;
     if (totalEl) {
       totalEl.textContent = money(sub - tier - discount + shipping);
-      totalEl.classList.add('nk-total-pop');
-      window.setTimeout(function () { totalEl.classList.remove('nk-total-pop'); }, 320);
+      totalEl.classList.add('bpr-total-pop');
+      window.setTimeout(function () { totalEl.classList.remove('bpr-total-pop'); }, 320);
     }
     var payNow = sub - tier - discount + shipping;
     landing.querySelectorAll('[data-wallet-amount]').forEach(function (node) {
@@ -1423,7 +1423,7 @@
     if (!select) {
       return null;
     }
-    return select.closest('.nk-combobox');
+    return select.closest('.bpr-combobox');
   }
 
   function syncComboboxFromSelect(select) {
@@ -1431,8 +1431,8 @@
     if (!root) {
       return;
     }
-    var display = root.querySelector('.nk-combobox-display, [data-combobox-display]');
-    var search = root.querySelector('.nk-combobox-search, [data-combobox-search]');
+    var display = root.querySelector('.bpr-combobox-display, [data-combobox-display]');
+    var search = root.querySelector('.bpr-combobox-search, [data-combobox-search]');
     var opt = select.options[select.selectedIndex];
     var text = opt && opt.value ? opt.textContent : '';
     if (display) {
@@ -1449,11 +1449,11 @@
     if (!root) {
       return;
     }
-    var list = root.querySelector('.nk-combobox-list, [data-combobox-list], ul[role="listbox"]');
+    var list = root.querySelector('.bpr-combobox-list, [data-combobox-list], ul[role="listbox"]');
     if (!list) {
       return;
     }
-    var search = root.querySelector('.nk-combobox-search, [data-combobox-search]');
+    var search = root.querySelector('.bpr-combobox-search, [data-combobox-search]');
     var q = search ? String(search.value || '').trim().toLowerCase() : '';
     clearChildren(list);
     for (var i = 0; i < select.options.length; i += 1) {
@@ -1482,8 +1482,8 @@
       return;
     }
     root.setAttribute('data-combobox-bound', '1');
-    var search = root.querySelector('.nk-combobox-search, [data-combobox-search]');
-    var list = root.querySelector('.nk-combobox-list, [data-combobox-list], ul[role="listbox"]');
+    var search = root.querySelector('.bpr-combobox-search, [data-combobox-search]');
+    var list = root.querySelector('.bpr-combobox-list, [data-combobox-list], ul[role="listbox"]');
     if (!search || !list) {
       return;
     }
@@ -1728,10 +1728,10 @@
       return null;
     }
     if (!phoneErrorEl) {
-      phoneErrorEl = wrap.querySelector('.nk-field-error');
+      phoneErrorEl = wrap.querySelector('.bpr-field-error');
       if (!phoneErrorEl) {
         phoneErrorEl = document.createElement('span');
-        phoneErrorEl.className = 'nk-field-error';
+        phoneErrorEl.className = 'bpr-field-error';
         phoneErrorEl.setAttribute('role', 'alert');
         phoneErrorEl.hidden = true;
         wrap.appendChild(phoneErrorEl);
@@ -1806,8 +1806,8 @@
 
   /* ---- Payment panels ---- */
 
-  var trx = form.querySelector('.nk-trx');
-  var walletPanels = form.querySelectorAll('.nk-wallet');
+  var trx = form.querySelector('.bpr-trx');
+  var walletPanels = form.querySelectorAll('.bpr-wallet');
 
   function togglePaymentPanels() {
     var checked = form.querySelector('input[name="payment_method"]:checked');
@@ -1831,10 +1831,10 @@
 
   /* ---- OTP ---- */
 
-  var otpBox = form.querySelector('.nk-otp');
+  var otpBox = form.querySelector('.bpr-otp');
   var otpSend = form.querySelector('[data-otp-send]');
   var otpHidden = form.querySelector('[name="otp_code"]');
-  var otpDigitsWrap = form.querySelector('.nk-otp-digits');
+  var otpDigitsWrap = form.querySelector('.bpr-otp-digits');
   var otpResendSec = 60;
   var otpTimer = null;
   var otpRemaining = 0;
@@ -1983,7 +1983,7 @@
         el.removeAttribute('aria-invalid');
       }
     });
-    form.querySelectorAll('.nk-field-error').forEach(function (el) {
+    form.querySelectorAll('.bpr-field-error').forEach(function (el) {
       if (el !== phoneErrorEl) {
         el.hidden = true;
         el.textContent = '';
@@ -2130,7 +2130,7 @@
   function renderThanks(result) {
     form.replaceChildren();
     var box = document.createElement('div');
-    box.className = 'nk-thanks';
+    box.className = 'bpr-thanks';
 
     var heading = document.createElement('h3');
     heading.textContent = result.heading || strings.thankYou || (lang === 'bn' ? 'ধন্যবাদ' : 'Thank you');
@@ -2143,18 +2143,18 @@
 
     if (result.orderNumber) {
       var orderRow = document.createElement('p');
-      orderRow.className = 'nk-thanks-order';
+      orderRow.className = 'bpr-thanks-order';
       var label = document.createElement('strong');
       label.textContent = (strings.orderNumber || (lang === 'bn' ? 'অর্ডার নং' : 'Order')) + ' ';
       var code = document.createElement('span');
-      code.className = 'nk-order-number';
+      code.className = 'bpr-order-number';
       code.textContent = result.orderNumber;
       orderRow.appendChild(label);
       orderRow.appendChild(code);
 
       var copyBtn = document.createElement('button');
       copyBtn.type = 'button';
-      copyBtn.className = 'nk-btn-ghost';
+      copyBtn.className = 'bpr-btn-ghost';
       copyBtn.setAttribute('data-copy', result.orderNumber);
       copyBtn.textContent = lang === 'bn' ? 'কপি' : 'Copy';
       copyBtn.addEventListener('click', function () {
@@ -2186,7 +2186,7 @@
     var labelHtml = button ? button.innerHTML : '';
     if (button) {
       button.disabled = true;
-      button.classList.add('nk-is-loading');
+      button.classList.add('bpr-is-loading');
       if (strings.placing) {
         button.setAttribute('data-label', button.textContent || '');
         button.textContent = strings.placing;
@@ -2243,7 +2243,7 @@
         return;
       }
       if (result.purchase) {
-        var pKey = 'noksha_purchase_' + (result.purchase.event_id || result.eventId || result.orderNumber || '');
+        var pKey = 'bepari_purchase_' + (result.purchase.event_id || result.eventId || result.orderNumber || '');
         try {
           if (!window.sessionStorage.getItem(pKey)) {
             window.sessionStorage.setItem(pKey, '1');
@@ -2261,18 +2261,18 @@
     }).catch(function (error) {
       var payload = error.payload || {};
       var code = payload.code || '';
-      if (code === 'noksha_otp_required' || (payload.data && payload.data.otp_required)) {
+      if (code === 'bepari_otp_required' || (payload.data && payload.data.otp_required)) {
         showOtp();
         if (!(data.get('otp_code') || '')) {
           sendOtp();
         }
       }
-      if (code === 'noksha_advance_required' && payload.data) {
+      if (code === 'bepari_advance_required' && payload.data) {
         // The server asks this buyer to send an advance first (or a different amount).
         forcedAdvance = Number(payload.data.advance) || 0;
         updateTotals();
       }
-      if (code === 'noksha_price_changed' && payload.data) {
+      if (code === 'bepari_price_changed' && payload.data) {
         // The page was out of date. Show the new total so the buyer can confirm it.
         cfg.price = Number(payload.data.price) || cfg.price;
         if (Array.isArray(payload.data.bump_prices) && Array.isArray(cfg.bumps)) {
@@ -2287,7 +2287,7 @@
             updateItem({ id: id, price: payload.data.item_prices[id] });
           });
         } else {
-          landing.querySelectorAll('.nk-price-now').forEach(function (el) {
+          landing.querySelectorAll('.bpr-price-now').forEach(function (el) {
             el.textContent = money(cfg.price);
           });
         }
@@ -2312,7 +2312,7 @@
       showFormError(error.message || 'Error', field);
       if (button) {
         button.disabled = false;
-        button.classList.remove('nk-is-loading');
+        button.classList.remove('bpr-is-loading');
         if (button.getAttribute('data-label')) {
           button.textContent = button.getAttribute('data-label');
         } else if (labelHtml) {
@@ -2325,8 +2325,8 @@
 
 /* ---- Lively motion: reveal sections as they scroll into view ---- */
 (function () {
-  var cfg = window.nokshaFront || {};
-  var landing = document.querySelector('.nk-landing.nk-motion-lively');
+  var cfg = window.bepariFront || {};
+  var landing = document.querySelector('.bpr-landing.bpr-motion-lively');
   if (!landing || cfg.preview || typeof IntersectionObserver === 'undefined') {
     return;
   }
@@ -2334,29 +2334,29 @@
     return;
   }
   var items = Array.prototype.filter.call(landing.children, function (el) {
-    return !el.classList.contains('nk-hero') && !el.classList.contains('nk-sticky-cta') && !el.classList.contains('nk-wa-float') && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE';
+    return !el.classList.contains('bpr-hero') && !el.classList.contains('bpr-sticky-cta') && !el.classList.contains('bpr-wa-float') && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE';
   });
   var io = new IntersectionObserver(function (entries) {
     entries.forEach(function (entry) {
       if (entry.isIntersecting) {
-        entry.target.classList.add('nk-in');
+        entry.target.classList.add('bpr-in');
         io.unobserve(entry.target);
       }
     });
   }, { threshold: 0.1, rootMargin: '0px 0px -6% 0px' });
   items.forEach(function (el) {
-    el.classList.add('nk-reveal');
+    el.classList.add('bpr-reveal');
     io.observe(el);
   });
   /* Safety net: never leave content hidden if the observer is slow. */
   window.setTimeout(function () {
-    items.forEach(function (el) { el.classList.add('nk-in'); });
+    items.forEach(function (el) { el.classList.add('bpr-in'); });
   }, 6000);
 })();
 
 /* ---- The offer after the order: one tap adds it to the same order ---- */
 (function () {
-  var cfg = window.nokshaFront || {};
+  var cfg = window.bepariFront || {};
   document.querySelectorAll('[data-upsell]').forEach(function (box) {
     var buttons = box.querySelectorAll('button');
     var msg = box.querySelector('[data-upsell-msg]');
@@ -2416,18 +2416,18 @@
 
 /* ---- Video section: load the player only after a tap (keeps pages light) ---- */
 (function () {
-  var cfg = window.nokshaFront || {};
+  var cfg = window.bepariFront || {};
   if (cfg.preview) {
     return;
   }
-  document.querySelectorAll('.nk-video-frame[data-nk-video]').forEach(function (frame) {
-    var button = frame.querySelector('.nk-video-play');
+  document.querySelectorAll('.bpr-video-frame[data-bpr-video]').forEach(function (frame) {
+    var button = frame.querySelector('.bpr-video-play');
     if (!button) {
       return;
     }
     button.addEventListener('click', function () {
       var id = frame.getAttribute('data-id') || '';
-      var kind = frame.getAttribute('data-nk-video');
+      var kind = frame.getAttribute('data-bpr-video');
       if (!/^[\w-]+$/.test(id)) {
         return;
       }
@@ -2446,14 +2446,14 @@
 })();
 /* ---- "Someone just ordered": real recent orders, first name and district only ---- */
 (function () {
-  var cfg = window.nokshaFront || {};
-  var landing = document.querySelector('.nk-landing');
+  var cfg = window.bepariFront || {};
+  var landing = document.querySelector('.bpr-landing');
   var proof = cfg.proof;
   if (cfg.preview || !landing || !proof) {
     return;
   }
   try {
-    if (window.sessionStorage.getItem('nk_proof_off') === '1') {
+    if (window.sessionStorage.getItem('bpr_proof_off') === '1') {
       return;
     }
   } catch (e) {}
@@ -2491,7 +2491,7 @@
 
   function start(orders) {
     var box = document.createElement('div');
-    box.className = 'nk-proof';
+    box.className = 'bpr-proof';
     box.setAttribute('role', 'status');
     box.setAttribute('aria-live', 'polite');
     box.hidden = true;
@@ -2517,7 +2517,7 @@
       box.classList.remove('is-in');
       window.setTimeout(function () { box.hidden = true; }, 300);
       try {
-        window.sessionStorage.setItem('nk_proof_off', '1');
+        window.sessionStorage.setItem('bpr_proof_off', '1');
       } catch (e) {}
     });
 
@@ -2548,13 +2548,13 @@
 
 // Before / after photos: the range input moves the divider.
 (function () {
-  document.querySelectorAll('[data-nk-ba]').forEach(function (frame) {
+  document.querySelectorAll('[data-bpr-ba]').forEach(function (frame) {
     var input = frame.querySelector('input[type="range"]');
     if (!input) {
       return;
     }
     function move() {
-      frame.style.setProperty('--nk-ba', input.value + '%');
+      frame.style.setProperty('--bpr-ba', input.value + '%');
     }
     input.addEventListener('input', move);
     move();

@@ -65,10 +65,10 @@ export function Table({
 	if (loading) {
 		return createElement(
 			'div',
-			{ className: 'nk-ui-table-wrap is-loading' },
+			{ className: 'bpr-ui-table-wrap is-loading' },
 			createElement(
 				'table',
-				{ className: 'nk-ui-table' },
+				{ className: 'bpr-ui-table' },
 				createElement(
 					'thead',
 					null,
@@ -104,17 +104,17 @@ export function Table({
 	if (!rows.length) {
 		return createElement(
 			'div',
-			{ className: 'nk-ui-table-empty' },
+			{ className: 'bpr-ui-table-empty' },
 			createElement(EmptyState, { title: emptyTitle, description: emptyDescription, action: emptyAction }),
 		);
 	}
 
 	return createElement(
 		'div',
-		{ className: 'nk-ui-table-wrap' },
+		{ className: 'bpr-ui-table-wrap' },
 		createElement(
 			'table',
-			{ className: 'nk-ui-table' },
+			{ className: 'bpr-ui-table' },
 			createElement(
 				'thead',
 				null,
@@ -124,7 +124,7 @@ export function Table({
 					selectable
 						? createElement(
 								'th',
-								{ scope: 'col', className: 'nk-ui-table-check' },
+								{ scope: 'col', className: 'bpr-ui-table-check' },
 								createElement(Checkbox, {
 									'aria-label': 'Select all rows',
 									checked: allSelected,
@@ -149,7 +149,7 @@ export function Table({
 										'button',
 										{
 											type: 'button',
-											className: 'nk-ui-table-sort',
+											className: 'bpr-ui-table-sort',
 											onClick: () => handleSort(col),
 										},
 										col.label,
@@ -180,7 +180,7 @@ export function Table({
 							? createElement(
 									'td',
 									{
-										className: 'nk-ui-table-check',
+										className: 'bpr-ui-table-check',
 										'data-label': '',
 										onClick: onRowClick ? (e) => e.stopPropagation() : undefined,
 									},
@@ -213,7 +213,7 @@ export function Table({
 				'article',
 				{
 					key: `card-${key}`,
-					className: 'nk-ui-table-card',
+					className: 'bpr-ui-table-card',
 					onClick: onRowClick ? () => onRowClick(row) : undefined,
 					role: onRowClick ? 'button' : undefined,
 					tabIndex: onRowClick ? 0 : undefined,
@@ -229,7 +229,7 @@ export function Table({
 				selectable && getRowSelectable(row)
 					? createElement(
 							'div',
-							{ className: 'nk-ui-table-card-check' },
+							{ className: 'bpr-ui-table-card-check' },
 							createElement(Checkbox, {
 								'aria-label': `Select row ${key}`,
 								checked: selected.includes(key),
@@ -240,11 +240,11 @@ export function Table({
 				columns.map((col) =>
 					createElement(
 						'div',
-						{ key: col.key, className: 'nk-ui-table-card-row' },
-						createElement('span', { className: 'nk-ui-table-card-label' }, col.label),
+						{ key: col.key, className: 'bpr-ui-table-card-row' },
+						createElement('span', { className: 'bpr-ui-table-card-label' }, col.label),
 						createElement(
 							'span',
-							{ className: 'nk-ui-table-card-value' },
+							{ className: 'bpr-ui-table-card-value' },
 							col.render ? col.render(row, col) : row[col.key],
 						),
 					),

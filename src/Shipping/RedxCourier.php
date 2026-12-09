@@ -2,12 +2,12 @@
 /**
  * RedX parcel create API.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Shipping;
+namespace Bepari\Shipping;
 
-use Noksha\Options;
+use Bepari\Options;
 
 final class RedxCourier implements Courier {
     public function id(): string {
@@ -69,13 +69,13 @@ final class RedxCourier implements Courier {
         $data = json_decode($raw, true);
         $tracking = (string) ($data['tracking_id'] ?? $data['data']['tracking_id'] ?? '');
         if ($tracking === '') {
-            return ['error' => 'courier_failed', 'raw' => noksha_clip($raw, 2000)];
+            return ['error' => 'courier_failed', 'raw' => bepari_clip($raw, 2000)];
         }
         return [
             'ok' => true,
             'consignment_id' => $tracking,
             'tracking_code' => $tracking,
-            'raw' => noksha_clip($raw, 5000),
+            'raw' => bepari_clip($raw, 5000),
         ];
     }
 
@@ -85,7 +85,7 @@ final class RedxCourier implements Courier {
         if ($district === '') {
             return null;
         }
-        $key = 'noksha_redx_areas_' . substr(md5($base . strtolower($district)), 0, 16);
+        $key = 'bepari_redx_areas_' . substr(md5($base . strtolower($district)), 0, 16);
         $areas = get_transient($key);
         if (!is_array($areas) || $areas === []) {
             $response = wp_remote_get($base . '/areas?' . http_build_query(['district_name' => $district]), [

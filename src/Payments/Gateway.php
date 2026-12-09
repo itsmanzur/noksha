@@ -2,10 +2,10 @@
 /**
  * A payment method that can start a checkout.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Payments;
+namespace Bepari\Payments;
 
 interface Gateway {
     public function id(): string;

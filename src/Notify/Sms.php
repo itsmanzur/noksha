@@ -2,12 +2,12 @@
 /**
  * Outbound Bangla/English SMS via a configured HTTP provider.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Notify;
+namespace Bepari\Notify;
 
-use Noksha\Options;
+use Bepari\Options;
 
 final class Sms {
     /** Order events that can send a customer message. */
@@ -35,7 +35,7 @@ final class Sms {
         if ($name === '') {
             $name = trim((string) get_bloginfo('name'));
         }
-        return $name !== '' ? $name : 'Noksha';
+        return $name !== '' ? $name : 'Bepari';
     }
 
     /**
@@ -110,7 +110,7 @@ final class Sms {
         } else {
             $mode = function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request') ? 'after' : 'blind';
         }
-        return (string) apply_filters('noksha_sms_mode', $mode);
+        return (string) apply_filters('bepari_sms_mode', $mode);
     }
 
     /** Close the connection to the visitor, then send what is waiting. */
@@ -142,14 +142,14 @@ final class Sms {
             if ((int) ($result['code'] ?? 0) === 1007) {
                 SmsBalance::empty_now();
             }
-            \Noksha\Support\Failures::add('sms', $code, $about + [
+            \Bepari\Support\Failures::add('sms', $code, $about + [
                 'phone' => $phone,
                 'detail' => (string) ($result['body'] ?? ''),
             ]);
             return false;
         }
         if ($gave_up) {
-            \Noksha\Support\Failures::add('sms', 'not_checked', $about + ['phone' => $phone]);
+            \Bepari\Support\Failures::add('sms', 'not_checked', $about + ['phone' => $phone]);
         } elseif ($wait) {
             self::$unanswered = 0;
         }
@@ -167,7 +167,7 @@ final class Sms {
 
     /** Synchronous send for the settings "test SMS" button; works even while sending is switched off. */
     public static function send_test(string $phone): array {
-        $message = self::store_name() . ': test SMS from Noksha.';
+        $message = self::store_name() . ': test SMS from Bepari.';
         return self::post($phone, $message, true);
     }
 
@@ -189,7 +189,7 @@ final class Sms {
             'timeout' => $blocking ? 15 : 12,
             'body' => [
                 'api_key' => $api_key,
-                'senderid' => (string) ($settings['sms']['sender'] ?? 'Noksha'),
+                'senderid' => (string) ($settings['sms']['sender'] ?? 'Bepari'),
                 'number' => $phone,
                 'message' => $message,
             ],
@@ -210,7 +210,7 @@ final class Sms {
             'ok' => $accepted,
             'status' => $status,
             'code' => $code,
-            'body' => noksha_clip($body, 300),
+            'body' => bepari_clip($body, 300),
         ] + ($accepted ? [] : ['error' => $code > 0 && $code !== 202 ? (string) $code : 'http_' . $status]);
     }
 
@@ -288,16 +288,16 @@ final class Sms {
             '{link}' => $link,
             '{tracking}' => $tracking,
             '{confirm}' => self::confirm_text($order, $lang),
-            '{track_page}' => \Noksha\Front\TrackOrder::url($lang),
+            '{track_page}' => \Bepari\Front\TrackOrder::url($lang),
             '{product}' => (string) ($order['product_name'] ?? ''),
             '{page}' => (string) ($order['page_link'] ?? ''),
-            '{review}' => isset($order['order_number'], $order['status']) ? \Noksha\Reviews\Reviews::link($order) : '',
+            '{review}' => isset($order['order_number'], $order['status']) ? \Bepari\Reviews\Reviews::link($order) : '',
         ];
     }
 
     /** " Confirm or cancel: LINK" for an order waiting for the buyer, when the store asks for it. */
     private static function confirm_text(array $order, string $lang): string {
-        $link = \Noksha\Front\BuyerConfirm::enabled() ? \Noksha\Front\BuyerConfirm::link($order) : '';
+        $link = \Bepari\Front\BuyerConfirm::enabled() ? \Bepari\Front\BuyerConfirm::link($order) : '';
         if ($link === '') {
             return '';
         }

@@ -5,12 +5,12 @@
  * Every text is a placeholder the seller rewrites. No image is bundled, so layouts that need a
  * photo (like "over image") are avoided.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
-use Noksha\Brand\Tokens;
+use Bepari\Brand\Tokens;
 
 final class Niches {
     public const IDS = ['fashion', 'food', 'health', 'home', 'beauty', 'gadget'];

@@ -21,11 +21,11 @@ export function ConfirmDialog({
 			size: 'sm',
 			footer: createElement(
 				'div',
-				{ className: 'nk-ui-confirm-actions' },
+				{ className: 'bpr-ui-confirm-actions' },
 				createElement(Button, { variant: 'secondary', onClick: onCancel }, cancelLabel),
 				createElement(Button, { variant: danger ? 'danger' : 'primary', onClick: onConfirm }, confirmLabel),
 			),
 		},
-		message ? createElement('p', { className: 'nk-ui-confirm-message' }, message) : null,
+		message ? createElement('p', { className: 'bpr-ui-confirm-message' }, message) : null,
 	);
 }

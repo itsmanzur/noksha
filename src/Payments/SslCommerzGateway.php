@@ -2,14 +2,14 @@
 /**
  * SSLCommerz hosted checkout. An order is paid only after the validation API agrees.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Payments;
+namespace Bepari\Payments;
 
-use Noksha\Options;
-use Noksha\Orders\Repository;
-use Noksha\Pages\Renderer;
+use Bepari\Options;
+use Bepari\Orders\Repository;
+use Bepari\Pages\Renderer;
 
 final class SslCommerzGateway implements Gateway {
     public function id(): string {
@@ -26,7 +26,7 @@ final class SslCommerzGateway implements Gateway {
         $base = !empty($settings['sandbox'])
             ? 'https://sandbox.sslcommerz.com'
             : 'https://securepay.sslcommerz.com';
-        $return = rest_url('noksha/v1/sslcommerz/return');
+        $return = rest_url('bepari/v1/sslcommerz/return');
         $body = [
             'store_id' => $secrets['sslcommerz_store_id'],
             'store_passwd' => $secrets['sslcommerz_store_passwd'],
@@ -36,7 +36,7 @@ final class SslCommerzGateway implements Gateway {
             'success_url' => add_query_arg('result', 'success', $return),
             'fail_url' => add_query_arg('result', 'fail', $return),
             'cancel_url' => add_query_arg('result', 'cancel', $return),
-            'ipn_url' => rest_url('noksha/v1/sslcommerz/ipn'),
+            'ipn_url' => rest_url('bepari/v1/sslcommerz/ipn'),
             'cus_name' => $order['customer_name'],
             'cus_email' => $order['email'] !== '' ? $order['email'] : 'customer@example.com',
             'cus_add1' => $order['address'] !== '' ? $order['address'] : 'Bangladesh',
@@ -88,7 +88,7 @@ final class SslCommerzGateway implements Gateway {
                 Repository::update((int) $order['id'], ['status' => 'cancelled'], true, 'sslcommerz');
                 Repository::update_payment((int) $order['id'], ['status' => 'cancelled']);
             }
-            return add_query_arg('nk_payment', 'cancelled', $page);
+            return add_query_arg('bpr_payment', 'cancelled', $page);
         }
         $val_id = sanitize_text_field((string) $request->get_param('val_id'));
         if ($result === 'fail' || $val_id === '' || !$this->verify($val_id, $order)) {
@@ -97,10 +97,10 @@ final class SslCommerzGateway implements Gateway {
                 self::log_failure($order, 'not_validated');
             }
             Repository::update_payment((int) $order['id'], ['status' => 'failed']);
-            return add_query_arg('nk_payment', 'failed', $page);
+            return add_query_arg('bpr_payment', 'failed', $page);
         }
         $this->mark_paid($order, $val_id);
-        return \Noksha\Front\Confirmation::url($order);
+        return \Bepari\Front\Confirmation::url($order);
     }
 
     public function handle_ipn(\WP_REST_Request $request): int {
@@ -174,10 +174,10 @@ final class SslCommerzGateway implements Gateway {
                 (string) $order['status']
             ));
             self::log_failure($order, 'closed_order', $val_id);
-            do_action('noksha_payment_on_closed_order', $id, $val_id, (string) $order['status']);
+            do_action('bepari_payment_on_closed_order', $id, $val_id, (string) $order['status']);
             return;
         }
-        \Noksha\Support\Failures::resolve('sslcommerz', $id);
+        \Bepari\Support\Failures::resolve('sslcommerz', $id);
         Repository::update($id, [
             'status' => 'paid',
             'trx_id' => $val_id,
@@ -189,13 +189,13 @@ final class SslCommerzGateway implements Gateway {
         ]);
         $fresh = Repository::find((int) $order['id']);
         if ($fresh) {
-            $page = \Noksha\Pages\Repository::document((int) $fresh['page_id']);
-            \Noksha\Analytics\Capi::maybe_purchase($fresh, $page['offer'] ?? []);
+            $page = \Bepari\Pages\Repository::document((int) $fresh['page_id']);
+            \Bepari\Analytics\Capi::maybe_purchase($fresh, $page['offer'] ?? []);
         }
     }
 
     private static function log_failure(array $order, string $code, string $detail = ''): void {
-        \Noksha\Support\Failures::add('sslcommerz', $code, [
+        \Bepari\Support\Failures::add('sslcommerz', $code, [
             'order_id' => (int) ($order['id'] ?? 0),
             'order' => (string) ($order['order_number'] ?? ''),
             'detail' => $detail,

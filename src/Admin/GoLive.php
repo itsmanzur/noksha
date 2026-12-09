@@ -2,13 +2,13 @@
 /**
  * Before taking real orders: what is still set for testing, or missing.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Admin;
+namespace Bepari\Admin;
 
-use Noksha\Options;
-use Noksha\Pages\PostType;
+use Bepari\Options;
+use Bepari\Pages\PostType;
 
 final class GoLive {
     /**
@@ -75,7 +75,7 @@ final class GoLive {
             $add('sms_off', 'warn', 'settings/sms');
         }
 
-        $balance = \Noksha\Notify\SmsBalance::status();
+        $balance = \Bepari\Notify\SmsBalance::status();
         if (in_array($balance['state'], ['ok', 'low', 'empty'], true)) {
             $add('sms_balance', ['ok' => 'ok', 'low' => 'warn', 'empty' => 'fail'][$balance['state']], 'log', ['balance' => (int) floor((float) $balance['balance'])]);
         }
@@ -115,7 +115,7 @@ final class GoLive {
         }
 
         // Reminder SMS, review SMS and wallet checks need WordPress's tasks to run on time.
-        $cron = \Noksha\Support\CronWatch::status();
+        $cron = \Bepari\Support\CronWatch::status();
         if ($cron['jobs'] !== []) {
             $add('cron', $cron['state'] === 'late' ? 'warn' : 'ok', '', ['minutes' => $cron['worst']]);
         }
@@ -133,7 +133,7 @@ final class GoLive {
             'checks' => $checks,
             'cron' => $cron,
             'balance' => $balance,
-            'failures' => \Noksha\Support\Failures::recent(),
+            'failures' => \Bepari\Support\Failures::recent(),
         ];
     }
 }

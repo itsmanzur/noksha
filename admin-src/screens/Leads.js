@@ -139,7 +139,7 @@ export function Leads({ t, locale }) {
   const incompletePanel = (
     <Card title={t('leads.incomplete')}>
       {recovery ? (
-        <p className="nk-recovery" role="status">
+        <p className="bpr-recovery" role="status">
           {recovery.on
             ? t('leads.recovered')
               .replace('{orders}', formatNumber(recovery.orders, locale))
@@ -165,15 +165,15 @@ export function Leads({ t, locale }) {
                 key: 'phone',
                 label: t('orders.phone'),
                 render: (row) => (
-                  <div className="nk-phone-actions">
+                  <div className="bpr-phone-actions">
                     <span>{row.phone}</span>
                     {telHref(row.phone) ? (
-                      <a href={telHref(row.phone)} className="nk-ui-link" aria-label={t('orders.phone')}>
+                      <a href={telHref(row.phone)} className="bpr-ui-link" aria-label={t('orders.phone')}>
                         <Phone size={14} />
                       </a>
                     ) : null}
                     {waHref(row.phone) ? (
-                      <a href={waHref(row.phone)} target="_blank" rel="noreferrer" className="nk-ui-link" aria-label="WhatsApp">
+                      <a href={waHref(row.phone)} target="_blank" rel="noreferrer" className="bpr-ui-link" aria-label="WhatsApp">
                         <MessageCircle size={14} />
                       </a>
                     ) : null}
@@ -200,11 +200,11 @@ export function Leads({ t, locale }) {
             rowKey={(row) => row.id}
           />
           {totalPages > 1 ? (
-            <div className="nk-pager" style={{ marginTop: 16 }}>
-              <span className="nk-muted">
+            <div className="bpr-pager" style={{ marginTop: 16 }}>
+              <span className="bpr-muted">
                 {t('leads.page')} {formatNumber(page, locale)} / {formatNumber(totalPages, locale)}
               </span>
-              <div className="nk-screen-actions">
+              <div className="bpr-screen-actions">
                 <Button variant="secondary" size="sm" disabled={page <= 1 || leadsStatus === 'loading'} onClick={() => setPage((p) => Math.max(1, p - 1))}>
                   {t('leads.prev')}
                 </Button>
@@ -220,10 +220,10 @@ export function Leads({ t, locale }) {
   );
 
   const blacklistPanel = (
-    <div className="nk-screen" style={{ gap: 16 }}>
+    <div className="bpr-screen" style={{ gap: 16 }}>
       <Card title={t('leads.blacklist')}>
-        <p className="nk-muted" style={{ marginTop: 0 }}>{t('leads.blacklistHelp')}</p>
-        <form className="nk-filters" onSubmit={addBlacklist}>
+        <p className="bpr-muted" style={{ marginTop: 0 }}>{t('leads.blacklistHelp')}</p>
+        <form className="bpr-filters" onSubmit={addBlacklist}>
           <Input
             label={t('orders.phone')}
             value={phone}
@@ -280,11 +280,11 @@ export function Leads({ t, locale }) {
   );
 
   return (
-    <div className="nk-screen">
-      <header className="nk-screen-header">
+    <div className="bpr-screen">
+      <header className="bpr-screen-header">
         <div>
           <h1>{t('leads.title')}</h1>
-          <p className="nk-muted">{t('leads.help')}</p>
+          <p className="bpr-muted">{t('leads.help')}</p>
         </div>
       </header>
       <Tabs

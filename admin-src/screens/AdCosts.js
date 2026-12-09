@@ -54,16 +54,16 @@ export function AdCosts({ t, locale, data, days, onSaved }) {
 
   return (
     <Card title={t('ads.costsTitle')}>
-      <form onSubmit={save} className="nk-ads-costs">
-        <p className="nk-muted">{t('ads.costsHelp')}</p>
-        <div className="nk-ads-fees">
+      <form onSubmit={save} className="bpr-ads-costs">
+        <p className="bpr-muted">{t('ads.costsHelp')}</p>
+        <div className="bpr-ads-fees">
           <Input label={t('ads.deliveredFee')} inputMode="decimal" value={fees.deliveredFee || ''} onChange={(e) => setFees({ ...fees, deliveredFee: e.target.value })} />
           <Input label={t('ads.returnFee')} inputMode="decimal" value={fees.returnFee || ''} onChange={(e) => setFees({ ...fees, returnFee: e.target.value })} />
           <Input label={t('ads.codPercent')} inputMode="decimal" value={fees.codPercent || ''} onChange={(e) => setFees({ ...fees, codPercent: e.target.value })} />
         </div>
         {data.products.length > 0 ? (
-          <div className="nk-ads-scroll">
-            <table className="nk-ads-table nk-ads-products">
+          <div className="bpr-ads-scroll">
+            <table className="bpr-ads-table bpr-ads-products">
               <thead>
                 <tr>
                   <th scope="col">{t('ads.product')}</th>
@@ -82,14 +82,14 @@ export function AdCosts({ t, locale, data, days, onSaved }) {
                       <input
                         type="text"
                         inputMode="decimal"
-                        className="nk-ads-cost-input"
+                        className="bpr-ads-cost-input"
                         aria-label={t('ads.costFor').replace('{name}', product.name)}
                         placeholder={product.storeCost != null ? formatNumber(product.storeCost, locale) : ''}
                         value={items[product.key] ?? ''}
                         onChange={(e) => setItems({ ...items, [product.key]: e.target.value })}
                       />
                       {product.storeCost != null && (items[product.key] ?? '') === '' ? (
-                        <span className="nk-muted nk-ads-store-cost">{t('ads.storeCost')}</span>
+                        <span className="bpr-muted bpr-ads-store-cost">{t('ads.storeCost')}</span>
                       ) : null}
                     </td>
                   </tr>
@@ -103,7 +103,7 @@ export function AdCosts({ t, locale, data, days, onSaved }) {
             {all ? t('ads.fewerProducts') : t('ads.allProducts').replace('{n}', formatNumber(data.products.length, locale))}
           </Button>
         ) : null}
-        <div className="nk-screen-actions">
+        <div className="bpr-screen-actions">
           <Button type="submit" loading={saving}>{t('ads.saveCosts')}</Button>
         </div>
       </form>

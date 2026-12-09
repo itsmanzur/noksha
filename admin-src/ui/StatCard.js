@@ -24,7 +24,7 @@ function Sparkline({ data = [], width = 72, height = 24 }) {
 	return createElement(
 		'svg',
 		{
-			className: 'nk-ui-stat-sparkline',
+			className: 'bpr-ui-stat-sparkline',
 			width,
 			height,
 			viewBox: `0 0 ${width} ${height}`,
@@ -40,18 +40,18 @@ export function StatCard({ label, value, delta, sparkline, className = '' }) {
 		deltaNum == null ? '' : deltaNum > 0 ? 'is-up' : deltaNum < 0 ? 'is-down' : 'is-flat';
 	return createElement(
 		'div',
-		{ className: ['nk-ui-stat-card', className].filter(Boolean).join(' ') },
+		{ className: ['bpr-ui-stat-card', className].filter(Boolean).join(' ') },
 		createElement(
 			'div',
-			{ className: 'nk-ui-stat-top' },
-			createElement('span', { className: 'nk-ui-stat-label' }, label),
+			{ className: 'bpr-ui-stat-top' },
+			createElement('span', { className: 'bpr-ui-stat-label' }, label),
 			sparkline ? createElement(Sparkline, { data: sparkline }) : null,
 		),
-		createElement('div', { className: 'nk-ui-stat-value' }, value),
+		createElement('div', { className: 'bpr-ui-stat-value' }, value),
 		deltaNum != null
 			? createElement(
 					'span',
-					{ className: ['nk-ui-stat-delta', deltaClass].filter(Boolean).join(' ') },
+					{ className: ['bpr-ui-stat-delta', deltaClass].filter(Boolean).join(' ') },
 					deltaNum > 0 ? '+' : '',
 					deltaNum,
 					'%',

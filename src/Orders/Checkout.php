@@ -2,31 +2,31 @@
 /**
  * Validates a public order and starts the chosen gateway.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Orders;
+namespace Bepari\Orders;
 
-use Noksha\Analytics\Capi;
-use Noksha\Analytics\Tracker;
-use Noksha\Catalog\WcCoupon;
-use Noksha\Catalog\WcProduct;
-use Noksha\Fraud\Blacklist;
-use Noksha\I18n\Catalog;
-use Noksha\Leads\Repository as Leads;
-use Noksha\Notify\Otp;
-use Noksha\Orders\Advance;
-use Noksha\Orders\Prepaid;
-use Noksha\Notify\Sms;
-use Noksha\Pages\PostType;
-use Noksha\Pages\Renderer;
-use Noksha\Pages\Repository as Pages;
-use Noksha\Payments\Manager;
-use Noksha\Payments\WalletVerifier;
-use Noksha\Support\RateLimit;
-use Noksha\Region\Geo;
-use Noksha\Region\Phone;
-use Noksha\Shipping\WcRates;
+use Bepari\Analytics\Capi;
+use Bepari\Analytics\Tracker;
+use Bepari\Catalog\WcCoupon;
+use Bepari\Catalog\WcProduct;
+use Bepari\Fraud\Blacklist;
+use Bepari\I18n\Catalog;
+use Bepari\Leads\Repository as Leads;
+use Bepari\Notify\Otp;
+use Bepari\Orders\Advance;
+use Bepari\Orders\Prepaid;
+use Bepari\Notify\Sms;
+use Bepari\Pages\PostType;
+use Bepari\Pages\Renderer;
+use Bepari\Pages\Repository as Pages;
+use Bepari\Payments\Manager;
+use Bepari\Payments\WalletVerifier;
+use Bepari\Support\RateLimit;
+use Bepari\Region\Geo;
+use Bepari\Region\Phone;
+use Bepari\Shipping\WcRates;
 
 final class Checkout {
     public function place(array $input) {
@@ -37,7 +37,7 @@ final class Checkout {
         if (!empty($input['company_website'])) {
             return $this->error('invalid_payment', $lang, 400);
         }
-        if (!\Noksha\Support\PublicNonce::verify((string) ($input['nonce'] ?? ''))) {
+        if (!\Bepari\Support\PublicNonce::verify((string) ($input['nonce'] ?? ''))) {
             return $this->error('nonce', $lang, 403);
         }
 
@@ -51,7 +51,7 @@ final class Checkout {
         $fields = $doc['checkout']['fields'];
 
         // Columns are varchar(191); a longer value would make the insert fail. Names also go into SMS.
-        $name = trim(noksha_clip(sanitize_text_field((string) ($input['name'] ?? '')), 100));
+        $name = trim(bepari_clip(sanitize_text_field((string) ($input['name'] ?? '')), 100));
         if ($name === '') {
             return $this->error('invalid_name', $lang, 400);
         }
@@ -67,7 +67,7 @@ final class Checkout {
             return $this->error('rate', $lang, 429);
         }
 
-        $email = sanitize_email(noksha_clip((string) ($input['email'] ?? ''), 190));
+        $email = sanitize_email(bepari_clip((string) ($input['email'] ?? ''), 190));
         if (!empty($fields['email']['enabled']) && !empty($fields['email']['required']) && $email === '') {
             return $this->error('invalid_email', $lang, 400);
         }
@@ -97,12 +97,12 @@ final class Checkout {
             $geo = $resolved;
         }
 
-        $address = noksha_clip(sanitize_textarea_field((string) ($input['address'] ?? '')), 1000);
+        $address = bepari_clip(sanitize_textarea_field((string) ($input['address'] ?? '')), 1000);
         if (!empty($fields['address']['enabled']) && !empty($fields['address']['required']) && $address === '') {
             return $this->error('invalid_address', $lang, 400);
         }
         $note = !empty($fields['note']['enabled'])
-            ? noksha_clip(sanitize_textarea_field((string) ($input['note'] ?? '')), 1000)
+            ? bepari_clip(sanitize_textarea_field((string) ($input['note'] ?? '')), 1000)
             : '';
 
         // Fields the page owner added: checked against the page's settings, kept with their labels.
@@ -118,13 +118,13 @@ final class Checkout {
                 $value = '';
             }
             if (!empty($custom['required']) && $value === '') {
-                return new \WP_Error('noksha_required_field', sprintf(Catalog::line($lang, 'field_required'), $custom['label']), [
+                return new \WP_Error('bepari_required_field', sprintf(Catalog::line($lang, 'field_required'), $custom['label']), [
                     'status' => 400,
                     'field' => 'custom[' . $custom['id'] . ']',
                 ]);
             }
             if ($value !== '') {
-                $extra[] = ['label' => (string) $custom['label'], 'value' => noksha_clip($value, 500)];
+                $extra[] = ['label' => (string) $custom['label'], 'value' => bepari_clip($value, 500)];
             }
         }
 
@@ -203,7 +203,7 @@ final class Checkout {
         if (($multi && $expected_items > 0 && abs($expected_items - $lines_total) > 0.009)
             || (!$multi && $expected > 0 && abs($expected - $price) > 0.009)
             || ($want_bump && $expected_bump > 0 && abs($expected_bump - $bump_price) > 0.009)) {
-            return new \WP_Error('noksha_price_changed', Catalog::line($lang, 'price_changed'), [
+            return new \WP_Error('bepari_price_changed', Catalog::line($lang, 'price_changed'), [
                 'status' => 409,
                 'price' => $price,
                 'bump_price' => $bump_price,
@@ -215,7 +215,7 @@ final class Checkout {
         // like the price, a different amount is sent back for the buyer to confirm.
         $tier = Pricing::tier_discount($doc['offer'], $qty, $lines_total);
         if (isset($input['expected_tier_discount']) && abs(round((float) $input['expected_tier_discount'], 2) - $tier) > 0.009) {
-            return new \WP_Error('noksha_price_changed', Catalog::line($lang, 'price_changed'), [
+            return new \WP_Error('bepari_price_changed', Catalog::line($lang, 'price_changed'), [
                 'status' => 409,
                 'price' => $price,
                 'bump_price' => $bump_price,
@@ -225,7 +225,7 @@ final class Checkout {
         // Delivery from the store's WooCommerce zones, when the page asks for it.
         $ship_rate = [];
         $ship_source = WcRates::source($doc['offer']);
-        if ($ship_source !== WcRates::SOURCE_NOKSHA && ($geo['district_id'] ?? '') !== '') {
+        if ($ship_source !== WcRates::SOURCE_BEPARI && ($geo['district_id'] ?? '') !== '') {
             $coupon_discount = ($coupon_code !== '' && isset($checked) && is_array($checked)) ? (float) $checked['discount'] : 0.0;
             $quote = WcRates::quote($doc['offer'], $qty, $chosen_bumps, (string) $geo['district_id'], (string) $geo['district_name'], (string) $geo['upazila_name'], $tier + $coupon_discount, $coupon_code);
             if ($quote !== null) {
@@ -255,7 +255,7 @@ final class Checkout {
         }
         // A page that showed another delivery charge (old cache, or the charge was still loading).
         if (isset($input['expected_shipping']) && $input['expected_shipping'] !== '' && abs(round((float) $input['expected_shipping'], 2) - $shipping) > 0.009) {
-            return new \WP_Error('noksha_price_changed', Catalog::line($lang, 'shipping_changed'), [
+            return new \WP_Error('bepari_price_changed', Catalog::line($lang, 'shipping_changed'), [
                 'status' => 409,
                 'price' => $price,
                 'shipping' => $shipping,
@@ -266,7 +266,7 @@ final class Checkout {
         // Paying everything now (bKash, Nagad, online) takes the page's discount off the products.
         $prepaid = Prepaid::amount($doc['checkout'], $method, round($subtotal - $tier, 2));
         if (isset($input['expected_prepaid']) && abs(round((float) $input['expected_prepaid'], 2) - $prepaid) > 0.009) {
-            return new \WP_Error('noksha_price_changed', Catalog::line($lang, 'price_changed'), [
+            return new \WP_Error('bepari_price_changed', Catalog::line($lang, 'price_changed'), [
                 'status' => 409,
                 'price' => $price,
                 'prepaid' => $prepaid,
@@ -279,7 +279,7 @@ final class Checkout {
 
         $since = wp_date('Y-m-d H:i:s', current_time('timestamp') - 7 * DAY_IN_SECONDS);
         $repeat = Repository::phone_count($phone, $since);
-        $risk = ($repeat >= 2 || \Noksha\Fraud\History::risky($phone)) ? 'review' : 'ok';
+        $risk = ($repeat >= 2 || \Bepari\Fraud\History::risky($phone)) ? 'review' : 'ok';
         $fraud = Blacklist::score($phone, $risk);
         if ($fraud['blocked']) {
             return $this->error('invalid_phone', $lang, 403);
@@ -287,7 +287,7 @@ final class Checkout {
         $otp_verified = 0;
         if (Otp::required($risk)) {
             if (!Otp::verify($phone, (string) ($input['otp_code'] ?? ''))) {
-                return new \WP_Error('noksha_otp_required', Catalog::line($lang, 'otp_required'), [
+                return new \WP_Error('bepari_otp_required', Catalog::line($lang, 'otp_required'), [
                     'status' => 403,
                     'otp_required' => true,
                 ]);
@@ -313,14 +313,14 @@ final class Checkout {
             // Not shown yet (a risky buyer), shown with another amount, or no transaction id:
             // send the amount back for the buyer to pay first.
             if (!preg_match('/^[A-Z0-9]{6,40}$/', $advance_trx) || abs($shown - $advance) > 0.009) {
-                return new \WP_Error('noksha_advance_required', sprintf(Catalog::line($lang, 'advance_required'), Renderer::money($advance, $lang)), [
+                return new \WP_Error('bepari_advance_required', sprintf(Catalog::line($lang, 'advance_required'), Renderer::money($advance, $lang)), [
                     'status' => 402,
                     'advance' => $advance,
                     'field' => 'advance_trx',
                 ]);
             }
             if (Repository::trx_exists($advance_trx)) {
-                return new \WP_Error('noksha_trx_required', Catalog::line($lang, 'trx_required'), ['status' => 400, 'field' => 'advance_trx']);
+                return new \WP_Error('bepari_trx_required', Catalog::line($lang, 'trx_required'), ['status' => 400, 'field' => 'advance_trx']);
             }
         }
 
@@ -428,11 +428,11 @@ final class Checkout {
             );
             if (is_wp_error($created)) {
                 $wpdb->query('ROLLBACK');
-                return $created->get_error_code() === 'noksha_coupon_invalid'
+                return $created->get_error_code() === 'bepari_coupon_invalid'
                     ? $this->coupon_error($created, $lang)
                     : $this->error('out_of_stock', $lang, 409);
             }
-            // WooCommerce worked out the discount and the total; the Noksha row follows it.
+            // WooCommerce worked out the discount and the total; the Bepari row follows it.
             $total = (float) $created['total'];
             Repository::update($id, [
                 'wc_order_id' => $created['id'],
@@ -457,7 +457,7 @@ final class Checkout {
             // Never leave a committed order dangling as "pending" when the gateway blows up.
             if ($network_gateway) {
                 Repository::update($id, ['status' => 'cancelled'], true, 'sslcommerz');
-                Repository::add_note($id, 'Gateway exception: ' . noksha_clip($e->getMessage(), 300));
+                Repository::add_note($id, 'Gateway exception: ' . bepari_clip($e->getMessage(), 300));
             } else {
                 $wpdb->query('ROLLBACK');
                 // Normally the rollback removed it; cancel it if WooCommerce kept it.
@@ -477,8 +477,8 @@ final class Checkout {
             'amount' => $total,
             'status' => $result['payment_status'] ?? 'failed',
             'transaction_id' => $result['transaction_id'] ?? '',
-            'gateway_ref' => isset($result['gateway_ref']) ? noksha_clip((string) $result['gateway_ref'], 191) : '',
-            'raw_response' => isset($result['raw_response']) ? noksha_clip((string) $result['raw_response'], 20000) : '',
+            'gateway_ref' => isset($result['gateway_ref']) ? bepari_clip((string) $result['gateway_ref'], 191) : '',
+            'raw_response' => isset($result['raw_response']) ? bepari_clip((string) $result['raw_response'], 20000) : '',
         ]);
 
         if ($advance > 0) {
@@ -531,11 +531,11 @@ final class Checkout {
         if (($order['status'] ?? '') !== 'cancelled') {
             Sms::order_placed($order);
         }
-        $onboarding = \Noksha\Options::onboarding();
+        $onboarding = \Bepari\Options::onboarding();
         if (empty($onboarding['test_order'])) {
-            \Noksha\Options::update_onboarding(['test_order' => true]);
+            \Bepari\Options::update_onboarding(['test_order' => true]);
         }
-        $thanks = \Noksha\Front\Confirmation::url($order);
+        $thanks = \Bepari\Front\Confirmation::url($order);
 
         $payload = [
             'ok' => true,
@@ -551,11 +551,11 @@ final class Checkout {
             'key' => Renderer::order_key($order),
         ];
         // The same ids as ViewContent and InitiateCheckout, so the ad platform joins them up.
-        $content_id = \Noksha\Analytics\ContentId::for_offer($doc['offer'], $page_id);
+        $content_id = \Bepari\Analytics\ContentId::for_offer($doc['offer'], $page_id);
         // Do not fire Purchase before an external payment redirect completes,
         // nor when the store counts a sale only once the order is confirmed or delivered.
         if (empty($result['redirect']) && Capi::browser_purchase()) {
-            $contents = \Noksha\Analytics\ContentId::contents(Repository::items($id), $page_id);
+            $contents = \Bepari\Analytics\ContentId::contents(Repository::items($id), $page_id);
             $payload['purchase'] = [
                 'value' => (float) $order['total'],
                 'currency' => 'BDT',
@@ -617,17 +617,17 @@ final class Checkout {
         foreach ($keys as $key) {
             $value = sanitize_text_field((string) ($source[$key] ?? ''));
             if ($value !== '') {
-                $out[$key] = noksha_clip($value, 191);
+                $out[$key] = bepari_clip($value, 191);
             }
         }
         // Customer IP and browser, kept so server-side events (Meta CAPI) can match the buyer.
-        $ip = \Noksha\Support\RateLimit::client_ip();
+        $ip = \Bepari\Support\RateLimit::client_ip();
         if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP)) {
             $out['cip'] = $ip;
         }
         $agent = sanitize_text_field(wp_unslash((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')));
         if ($agent !== '') {
-            $out['cua'] = noksha_clip($agent, 300);
+            $out['cua'] = bepari_clip($agent, 300);
         }
         return $out;
     }
@@ -637,7 +637,7 @@ final class Checkout {
         if (strlen($incoming) >= 8 && strlen($incoming) <= 64) {
             return $incoming;
         }
-        return 'nk_' . preg_replace('/[^A-Za-z0-9]/', '', $order_number);
+        return 'bpr_' . preg_replace('/[^A-Za-z0-9]/', '', $order_number);
     }
 
     private static function variant(string $value): string {
@@ -660,11 +660,11 @@ final class Checkout {
      */
     private function coupon_error(\WP_Error $error, string $lang): \WP_Error {
         $message = $error->get_error_message();
-        return new \WP_Error('noksha_coupon_invalid', $message !== '' ? $message : Catalog::line($lang, 'coupon_invalid'), ['status' => 400]);
+        return new \WP_Error('bepari_coupon_invalid', $message !== '' ? $message : Catalog::line($lang, 'coupon_invalid'), ['status' => 400]);
     }
 
     private function error(string $code, string $lang, int $status): \WP_Error {
-        return new \WP_Error('noksha_' . $code, Catalog::line($lang, $code), ['status' => $status]);
+        return new \WP_Error('bepari_' . $code, Catalog::line($lang, $code), ['status' => $status]);
     }
 
     private function session(string $value): string {

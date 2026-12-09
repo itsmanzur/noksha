@@ -8,13 +8,13 @@
  * The page decides how much and from whom; this class keeps that rule in one
  * place for checkout, the page script and the order screens.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Orders;
+namespace Bepari\Orders;
 
-use Noksha\Options;
-use Noksha\Payments\Manager;
+use Bepari\Options;
+use Bepari\Payments\Manager;
 
 final class Advance {
     public const MODES = ['off', 'delivery', 'fixed'];
@@ -97,7 +97,7 @@ final class Advance {
             'wallets' => array_map(static fn(string $id): array => [
                 'id' => $id,
                 'number' => (string) ($gateways[$id]['number'] ?? ''),
-                'label' => \Noksha\I18n\Catalog::line($lang, 'pay_' . $id),
+                'label' => \Bepari\I18n\Catalog::line($lang, 'pay_' . $id),
             ], $wallets),
         ];
     }

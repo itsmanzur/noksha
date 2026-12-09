@@ -4,12 +4,12 @@
  * UTM tags the buyer arrived with), and how many of them were delivered,
  * returned or turned out fake.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Analytics;
+namespace Bepari\Analytics;
 
-use Noksha\Orders\Repository as Orders;
+use Bepari\Orders\Repository as Orders;
 
 final class AdResults {
     public const RANGES = [7, 14, 30, 90];
@@ -21,12 +21,12 @@ final class AdResults {
     private const DROPPED = ['fake', 'cancelled'];
 
     /** What the seller spent on ads, as typed in: one entry per campaign and date span. */
-    public const SPEND_OPTION = 'noksha_ad_spend';
+    public const SPEND_OPTION = 'bepari_ad_spend';
 
     private const SPEND_KEEP = 500;
 
     /** Product costs and courier charges, for the profit. */
-    public const COSTS_OPTION = 'noksha_profit_costs';
+    public const COSTS_OPTION = 'bepari_profit_costs';
 
     /** utm_source spellings of one platform. */
     private const SOURCES = [
@@ -192,7 +192,7 @@ final class AdResults {
     }
 
     private static function label($value): string {
-        return noksha_clip(trim(sanitize_text_field((string) $value)), 120);
+        return bepari_clip(trim(sanitize_text_field((string) $value)), 120);
     }
 
     /** @return array{0:string, 1:string} The first and last day (site time) of the last $days days. */
@@ -210,7 +210,7 @@ final class AdResults {
         $source = substr(sanitize_key($source), 0, 40);
         $campaign = self::label($campaign);
         if ($source === '' || $amount < 0 || $amount > 100000000) {
-            return new \WP_Error('noksha_bad_spend', 'Check the amount.', ['status' => 400]);
+            return new \WP_Error('bepari_bad_spend', 'Check the amount.', ['status' => 400]);
         }
         [$from, $to] = self::span($days);
         $entries = self::entries();
@@ -317,7 +317,7 @@ final class AdResults {
         return 'n' . $page_id . ':' . substr(md5(strtolower(trim((string) ($line['name'] ?? '')))), 0, 12);
     }
 
-    /** The cost typed in Noksha, else WooCommerce's own cost (when that feature is on). */
+    /** The cost typed in Bepari, else WooCommerce's own cost (when that feature is on). */
     private static function unit_cost(array $line, int $page_id, array $costs): ?float {
         $key = self::cost_key($line, $page_id);
         if (isset($costs['items'][$key])) {

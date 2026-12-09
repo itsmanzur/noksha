@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 
-const fixture = JSON.parse(fs.readFileSync(process.env.NK_E2E_FIXTURE, 'utf8'));
+const fixture = JSON.parse(fs.readFileSync(process.env.BPR_E2E_FIXTURE, 'utf8'));
 
 // Open the page in the editor and its page settings (the offer tab opens first).
 async function openPageSettings(page) {
@@ -29,23 +29,23 @@ test.describe('editor: WooCommerce product', () => {
     // Offer tab is open first: the source is the store product we set up.
     const wcRadio = page.getByRole('radio', { name: 'WooCommerce product' }).first();
     await expect(wcRadio).toBeChecked({ timeout: 20000 });
-    await expect(page.locator('.nk-wc-selected').first()).toContainText('E2E Shirt');
-    await expect(page.locator('.nk-wc-selected').first()).toContainText('2 options');
+    await expect(page.locator('.bpr-wc-selected').first()).toContainText('E2E Shirt');
+    await expect(page.locator('.bpr-wc-selected').first()).toContainText('2 options');
 
     // Search finds the product.
     await page.getByPlaceholder('Name or SKU').first().fill('E2E Shirt');
-    await expect(page.locator('.nk-wc-result').first()).toContainText('E2E Shirt');
+    await expect(page.locator('.bpr-wc-result').first()).toContainText('E2E Shirt');
 
     // The bump is a store product too (a simple one only).
-    await expect(page.locator('.nk-wc-selected').nth(1)).toContainText('E2E Addon');
+    await expect(page.locator('.bpr-wc-selected').nth(1)).toContainText('E2E Addon');
     await page.getByPlaceholder('Name or SKU').nth(1).fill('E2E');
-    await expect(page.locator('.nk-wc-result', { hasText: 'E2E Addon' })).toBeVisible();
-    await expect(page.locator('.nk-wc-result', { hasText: 'E2E Shirt' })).toHaveCount(1); // only in the main search
+    await expect(page.locator('.bpr-wc-result', { hasText: 'E2E Addon' })).toBeVisible();
+    await expect(page.locator('.bpr-wc-result', { hasText: 'E2E Shirt' })).toHaveCount(1); // only in the main search
 
     // A second, custom add-on, and room for a third.
-    await expect(page.locator('.nk-bump-edit')).toHaveCount(2);
+    await expect(page.locator('.bpr-bump-edit')).toHaveCount(2);
     await expect(page.getByText('Add-on 2')).toBeVisible();
-    await expect(page.locator('.nk-bump-edit').nth(1).locator('input[value="Gift wrap"]')).toBeVisible();
+    await expect(page.locator('.bpr-bump-edit').nth(1).locator('input[value="Gift wrap"]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add another add-on' })).toBeVisible();
 
     // Order form tab: the coupon switch is on.
@@ -53,8 +53,8 @@ test.describe('editor: WooCommerce product', () => {
     await expect(page.getByRole('switch', { name: 'Coupon field' })).toBeChecked();
     // Order form: the page's own field name, the added field, and adding/removing one.
     await expect(page.getByLabel('Name shown for Name')).toHaveValue('Your name');
-    await expect(page.locator('.nk-row-custom input[value="Delivery time"]')).toBeVisible();
-    const customRows = page.locator('.nk-row-custom');
+    await expect(page.locator('.bpr-row-custom input[value="Delivery time"]')).toBeVisible();
+    const customRows = page.locator('.bpr-row-custom');
     const rowsBefore = await customRows.count();
     await page.getByRole('button', { name: 'Add a field' }).click();
     await expect(customRows).toHaveCount(rowsBefore + 1);
@@ -70,7 +70,7 @@ test.describe('editor: WooCommerce product', () => {
   });
 
   test('go live: late scheduled tasks show a warning and how to fix them', async ({ page }, testInfo) => {
-    await page.route('**/noksha/v1/go-live*', async (route) => {
+    await page.route('**/bepari/v1/go-live*', async (route) => {
       const response = await route.fetch();
       const data = await response.json();
       data.cron = { state: 'late', worst: 180, silent: 0, jobs: ['reminders'], disabled: false, command: '*/5 * * * * wget -q -O /dev/null "https://example.com/wp-cron.php"', define: "define('DISABLE_WP_CRON', true);" };
@@ -89,11 +89,11 @@ test.describe('editor: WooCommerce product', () => {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${fixture.adminUrl}#/`);
     // Home says what is missing, and the Sandbox button opens the checklist too.
-    await expect(page.locator('.nk-golive-banner', { hasText: 'real orders' })).toBeVisible({ timeout: 20000 });
-    await page.locator('.nk-mode-pill').click();
+    await expect(page.locator('.bpr-golive-banner', { hasText: 'real orders' })).toBeVisible({ timeout: 20000 });
+    await page.locator('.bpr-mode-pill').click();
     await expect(page.getByRole('heading', { name: 'Go live' })).toBeVisible();
-    await expect(page.locator('.nk-golive-summary')).toBeVisible();
-    const sandbox = page.locator('.nk-golive-item', { hasText: 'Test mode is on' });
+    await expect(page.locator('.bpr-golive-summary')).toBeVisible();
+    const sandbox = page.locator('.bpr-golive-item', { hasText: 'Test mode is on' });
     await expect(sandbox).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('go-live.png'), fullPage: true });
     // A fix button opens the right place: test mode lives in Payments & couriers.
@@ -101,7 +101,7 @@ test.describe('editor: WooCommerce product', () => {
     await expect(page).toHaveURL(/#\/payments/);
     // A settings tab opens straight from a link.
     await page.goto(`${fixture.adminUrl}#/settings/sms`);
-    await expect(page.locator('.nk-settings-nav button.is-active')).toHaveText('SMS & OTP', { timeout: 20000 });
+    await expect(page.locator('.bpr-settings-nav button.is-active')).toHaveText('SMS & OTP', { timeout: 20000 });
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
 
@@ -110,11 +110,11 @@ test.describe('editor: WooCommerce product', () => {
     page.on('pageerror', (error) => errors.push(error.message));
     const now = Math.floor(Date.now() / 1000);
     const rows = [
-      { id: 'aaaaaaaaaaaaaaaa', type: 'sms', code: '1007', context: 'placed', order_id: 5, order: 'NK-5', phone: '01711000000', detail: '{"response_code":1007}', count: 3, time: now - 600 },
+      { id: 'aaaaaaaaaaaaaaaa', type: 'sms', code: '1007', context: 'placed', order_id: 5, order: 'BP-5', phone: '01711000000', detail: '{"response_code":1007}', count: 3, time: now - 600 },
       { id: 'bbbbbbbbbbbbbbbb', type: 'courier', code: 'courier_failed', context: 'steadfast', order_id: 0, order: '', phone: '', detail: '', count: 1, time: now - 7200 },
     ];
     let left = rows;
-    await page.route(/noksha(\/|%2F)v1(\/|%2F)failures/, (route) => {
+    await page.route(/bepari(\/|%2F)v1(\/|%2F)failures/, (route) => {
       if (route.request().method() === 'DELETE') {
         left = left.slice(1);
       }
@@ -122,15 +122,15 @@ test.describe('editor: WooCommerce product', () => {
     });
     await page.goto(`${fixture.adminUrl}#/log`);
     await expect(page.getByRole('heading', { name: 'Failure log' })).toBeVisible({ timeout: 20000 });
-    await expect(page.locator('.nk-log-item')).toHaveCount(2);
+    await expect(page.locator('.bpr-log-item')).toHaveCount(2);
     await expect(page.getByText('Not enough SMS balance.')).toBeVisible();
-    await expect(page.locator('.nk-log-balance')).toContainText('Low');
+    await expect(page.locator('.bpr-log-balance')).toContainText('Low');
     await page.screenshot({ path: testInfo.outputPath('failure-log.png'), fullPage: true });
     await page.getByRole('tab', { name: /Courier booking/ }).click();
-    await expect(page.locator('.nk-log-item')).toHaveCount(1);
+    await expect(page.locator('.bpr-log-item')).toHaveCount(1);
     await page.getByRole('tab', { name: /All/ }).click();
-    await page.locator('.nk-log-item').first().getByRole('button', { name: 'Dismiss' }).click();
-    await expect(page.locator('.nk-log-item')).toHaveCount(1);
+    await page.locator('.bpr-log-item').first().getByRole('button', { name: 'Dismiss' }).click();
+    await expect(page.locator('.bpr-log-item')).toHaveCount(1);
     left = rows;
     await page.getByRole('button', { name: 'Refresh' }).click();
     await page.getByRole('button', { name: 'Open order' }).click();
@@ -141,17 +141,17 @@ test.describe('editor: WooCommerce product', () => {
   test('privacy: find a buyer by order number, see what is held', async ({ page }, testInfo) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.route(/noksha(\/|%2F)v1(\/|%2F)privacy(\/|%2F)find/, (route) => route.fulfill({
+    await page.route(/bepari(\/|%2F)v1(\/|%2F)privacy(\/|%2F)find/, (route) => route.fulfill({
       json: { orders: [
-        { id: 1, number: 'NK-1', status: 'delivered', date: '2026-12-01 10:00:00', total: 1250, erasable: true },
-        { id: 2, number: 'NK-2', status: 'pending', date: '2026-12-02 10:00:00', total: 900, erasable: false },
+        { id: 1, number: 'BP-1', status: 'delivered', date: '2026-12-01 10:00:00', total: 1250, erasable: true },
+        { id: 2, number: 'BP-2', status: 'pending', date: '2026-12-02 10:00:00', total: 900, erasable: false },
       ], leads: 1, reviews: 0, blocked: false },
     }));
     await page.goto(`${fixture.adminUrl}#/settings/privacy`);
-    await expect(page.locator('.nk-settings-nav button.is-active')).toHaveText('Privacy', { timeout: 20000 });
-    await page.getByLabel('Phone number, email or order number').fill('NK-1');
+    await expect(page.locator('.bpr-settings-nav button.is-active')).toHaveText('Privacy', { timeout: 20000 });
+    await page.getByLabel('Phone number, email or order number').fill('BP-1');
     await page.getByRole('button', { name: 'Find' }).click();
-    await expect(page.locator('.nk-privacy-orders li')).toHaveCount(2);
+    await expect(page.locator('.bpr-privacy-orders li')).toHaveCount(2);
     await expect(page.getByText('still open')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Erase personal data' })).toBeEnabled();
     await page.screenshot({ path: testInfo.outputPath('privacy.png'), fullPage: true });
@@ -164,7 +164,7 @@ test.describe('editor: WooCommerce product', () => {
   test('old data: the limits, what is due, clean now asks first', async ({ page }, testInfo) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.route(/noksha(\/|%2F)v1(\/|%2F)cleanup/, (route) => route.fulfill({
+    await page.route(/bepari(\/|%2F)v1(\/|%2F)cleanup/, (route) => route.fulfill({
       json: { days: { events: 180, leads: 180 }, pending: { events: 1200, leads: 30 }, last: { time: Math.floor(Date.now() / 1000) - 3600, events: 5, leads: 1 } },
     }));
     await page.goto(`${fixture.adminUrl}#/settings/advanced`);
@@ -184,17 +184,17 @@ test.describe('editor: WooCommerce product', () => {
     page.on('pageerror', (error) => errors.push(error.message));
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(fixture.adminUrl).origin });
     await page.goto(`${fixture.adminUrl}#/pages/${fixture.shipPageId}`);
-    const link = page.locator('.nk-editor-slug');
+    const link = page.locator('.bpr-editor-slug');
     await expect(link).toBeVisible({ timeout: 20000 });
     await link.click();
-    const field = page.locator('.nk-slug input');
+    const field = page.locator('.bpr-slug input');
     await expect(field).toBeVisible();
     await expect(field).toBeFocused();
     await field.fill('my-own-link');
-    await expect(page.locator('.nk-editor-slug')).toHaveText('/offer/my-own-link/');
+    await expect(page.locator('.bpr-editor-slug')).toHaveText('/offer/my-own-link/');
     await page.screenshot({ path: testInfo.outputPath('link-field.png') });
-    await page.locator('.nk-editor-slug-copy').click();
-    await expect(page.locator('.nk-editor-slug-copy')).toHaveText('Copied');
+    await page.locator('.bpr-editor-slug-copy').click();
+    await expect(page.locator('.bpr-editor-slug-copy')).toHaveText('Copied');
     // The test site is plain http, where the browser gives no clipboard to read back.
     // Clicking it again after the section was closed opens it once more.
     await page.getByText('Link & language').click();
@@ -209,18 +209,18 @@ test.describe('editor: WooCommerce product', () => {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto(`${fixture.adminUrl}#/orders`);
-    const rail = page.locator('.nk-rail');
+    const rail = page.locator('.bpr-rail');
     await expect(rail).toBeVisible({ timeout: 20000 });
     // Under 1440 px the menu shows icons only; their names stay readable to screen readers.
     expect(Math.round((await rail.boundingBox()).width)).toBeLessThanOrEqual(72);
     await expect(rail.getByRole('button', { name: 'Orders' })).toBeVisible();
     // Scrolled down a long list, the menu and the top bar are still there.
-    await expect(page.locator('.nk-main tbody tr').nth(8)).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('.bpr-main tbody tr').nth(8)).toBeVisible({ timeout: 20000 });
     await page.mouse.move(800, 500);
     await page.mouse.wheel(0, 1500);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(600);
     expect((await rail.boundingBox()).y).toBeGreaterThanOrEqual(0);
-    expect((await page.locator('.nk-top').boundingBox()).y).toBeLessThanOrEqual(40);
+    expect((await page.locator('.bpr-top').boundingBox()).y).toBeLessThanOrEqual(40);
     // Full screen hides WordPress's menu, and remembers it.
     await page.getByRole('button', { name: /Full screen/ }).click();
     await expect(page.locator('#adminmenuwrap')).toBeHidden();
@@ -254,24 +254,24 @@ test.describe('editor: WooCommerce product', () => {
     await expect(page.getByText('Spend saved.')).toBeVisible();
     const saved = page.locator('tr', { has: page.getByRole('button', { name: 'E2E campaign', exact: true }) });
     await expect(saved.getByRole('button', { name: 'Ad spend for E2E campaign' })).toContainText('500');
-    await expect(saved.locator('.nk-ads-rate').last()).toContainText('×');
-    await expect(page.locator('.nk-stat-card, .nk-ui-stat-card').filter({ hasText: 'Ad spend' }).first()).toBeVisible();
+    await expect(saved.locator('.bpr-ads-rate').last()).toContainText('×');
+    await expect(page.locator('.bpr-stat-card, .bpr-ui-stat-card').filter({ hasText: 'Ad spend' }).first()).toBeVisible();
     // The wide table scrolls by itself; the screen stays put.
-    const sideways = await page.locator('.nk-main').evaluate((main) => main.scrollWidth - main.clientWidth);
+    const sideways = await page.locator('.bpr-main').evaluate((main) => main.scrollWidth - main.clientWidth);
     expect(sideways, 'the screen does not scroll sideways').toBeLessThanOrEqual(1);
     // Your costs: then the campaign shows its profit.
-    const costs = page.locator('form.nk-ads-costs');
+    const costs = page.locator('form.bpr-ads-costs');
     await costs.getByLabel('Courier charge per delivered parcel').fill('60');
-    const firstCost = costs.locator('.nk-ads-cost-input').first();
+    const firstCost = costs.locator('.bpr-ads-cost-input').first();
     const before = await firstCost.inputValue();
     await firstCost.fill('10');
     await costs.getByRole('button', { name: 'Save costs' }).click();
     await expect(page.getByText('Costs saved.')).toBeVisible();
-    await expect(page.locator('.nk-ui-stat-card').filter({ hasText: 'Profit' })).toBeVisible();
-    await expect(page.locator('tr', { has: page.getByRole('button', { name: 'E2E campaign', exact: true }) }).locator('.nk-ads-profit')).toBeVisible();
+    await expect(page.locator('.bpr-ui-stat-card').filter({ hasText: 'Profit' })).toBeVisible();
+    await expect(page.locator('tr', { has: page.getByRole('button', { name: 'E2E campaign', exact: true }) }).locator('.bpr-ads-profit')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('ad-results.png'), fullPage: true });
     await costs.getByLabel('Courier charge per delivered parcel').fill('');
-    await costs.locator('.nk-ads-cost-input').first().fill(before);
+    await costs.locator('.bpr-ads-cost-input').first().fill(before);
     await costs.getByRole('button', { name: 'Save costs' }).click();
     await expect(page.getByText('Costs saved.').first()).toBeVisible();
 
@@ -287,7 +287,7 @@ test.describe('editor: WooCommerce product', () => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${fixture.adminUrl}#/settings`);
-    await page.locator('.nk-settings-nav').getByRole('button', { name: 'Tracking' }).click();
+    await page.locator('.bpr-settings-nav').getByRole('button', { name: 'Tracking' }).click();
     const choice = page.getByRole('radiogroup').filter({ hasText: 'Count a sale for the ads' });
     await expect(choice).toBeVisible({ timeout: 20000 });
     await expect(choice.getByRole('radio', { name: /When the order is placed/ })).toBeChecked();
@@ -304,7 +304,7 @@ test.describe('editor: WooCommerce product', () => {
     page.on('pageerror', (error) => errors.push(error.message));
 
     await openPageSettings(page);
-    const panel = page.locator('.nk-suggest');
+    const panel = page.locator('.bpr-suggest');
     await expect(panel).toBeVisible({ timeout: 20000 });
     await expect(panel).toContainText('Suggestions from this product');
 
@@ -320,17 +320,17 @@ test.describe('editor: WooCommerce product', () => {
     await expect(panel).not.toContainText('Karim');
 
     // Nothing changed yet: the preview still shows the template's headline.
-    const preview = page.frameLocator('iframe.nk-editor-iframe');
+    const preview = page.frameLocator('iframe.bpr-editor-iframe');
     await expect(preview.locator('h1')).not.toContainText('E2E Shirt');
 
     // "Use" on the headline puts it on the page.
-    await panel.locator('.nk-suggest-row', { hasText: 'Headline' }).getByRole('button', { name: 'Use' }).click();
+    await panel.locator('.bpr-suggest-row', { hasText: 'Headline' }).getByRole('button', { name: 'Use' }).click();
     await expect(preview.locator('h1')).toContainText('E2E Shirt', { timeout: 15000 });
 
     // Add the verified review: the preview shows the mark.
-    await panel.locator('.nk-suggest-row', { hasText: 'Nasrin' }).getByRole('button', { name: 'Add' }).click();
-    await expect(preview.locator('.nk-verified')).toBeVisible({ timeout: 15000 });
-    await expect(panel.locator('.nk-suggest-row', { hasText: 'Nasrin' }).getByRole('button')).toHaveText('Used');
+    await panel.locator('.bpr-suggest-row', { hasText: 'Nasrin' }).getByRole('button', { name: 'Add' }).click();
+    await expect(preview.locator('.bpr-verified')).toBeVisible({ timeout: 15000 });
+    await expect(panel.locator('.bpr-suggest-row', { hasText: 'Nasrin' }).getByRole('button')).toHaveText('Used');
 
     // Fill the empty fields, never the ones that have text.
     await panel.getByRole('button', { name: 'Fill all empty fields' }).click();
@@ -342,7 +342,7 @@ test.describe('editor: WooCommerce product', () => {
   test('leads: the reminder SMS line', async ({ page }) => {
     await page.goto(`${fixture.adminUrl}#/leads`);
     // The reminder is off on the test site: the screen says where to turn it on.
-    await expect(page.locator('.nk-recovery')).toContainText(/Settings > SMS & OTP|Last 30 days/, { timeout: 20000 });
+    await expect(page.locator('.bpr-recovery')).toContainText(/Settings > SMS & OTP|Last 30 days/, { timeout: 20000 });
     await expect(page.getByRole('columnheader', { name: 'Reminder SMS' })).toBeVisible();
   });
 
@@ -350,7 +350,7 @@ test.describe('editor: WooCommerce product', () => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${fixture.adminUrl}#/analytics`);
-    const card = page.locator('.nk-ui-card, section', { hasText: 'By product' }).first();
+    const card = page.locator('.bpr-ui-card, section', { hasText: 'By product' }).first();
     await expect(card).toBeVisible({ timeout: 30000 });
     // Columns, and at least one product row (the site has orders from the smoke checks).
     for (const heading of ['Product', 'Pieces', 'Sales', 'As add-on', 'Conversion']) {
@@ -368,7 +368,7 @@ test.describe('editor: WooCommerce product', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Pages from store products');
     await dialog.getByPlaceholder('Name or SKU').fill('E2E Shirt');
-    const row = dialog.locator('.nk-bulk-list li', { hasText: 'E2E Shirt' });
+    const row = dialog.locator('.bpr-bulk-list li', { hasText: 'E2E Shirt' });
     await expect(async () => {
       const retry = dialog.getByRole('button', { name: 'Try again' });
       if (await retry.isVisible()) {
@@ -386,7 +386,7 @@ test.describe('editor: WooCommerce product', () => {
     await expect(dialog).toContainText('1 draft pages made.', { timeout: 30000 });
     await dialog.getByRole('button', { name: 'Open' }).click();
     // The new page opens in the editor with the product's text, and the sample guarantee hidden.
-    const preview = page.frameLocator('iframe.nk-editor-iframe');
+    const preview = page.frameLocator('iframe.bpr-editor-iframe');
     await expect(preview.locator('h1')).toContainText('E2E Shirt', { timeout: 30000 });
     await expect(preview.locator('body')).not.toContainText('mustard');
     await expect(preview.locator('body')).toContainText('Verified buyer');
@@ -400,11 +400,11 @@ test.describe('editor: WooCommerce product', () => {
     await page.goto(`${fixture.adminUrl}#/pages/${fixture.cartEditId}`);
     await page.getByRole('button', { name: /Page settings/ }).first().click();
     await expect(page.getByRole('switch', { name: /Several products/ })).toBeChecked({ timeout: 20000 });
-    const items = page.locator('.nk-custom-item');
+    const items = page.locator('.bpr-custom-item');
     await expect(items).toHaveCount(3);
     await expect(items.nth(0).getByLabel('In the cart')).toHaveValue('required');
     await items.nth(2).getByLabel('In the cart').selectOption('selected');
-    const preview = page.frameLocator('iframe.nk-editor-iframe');
+    const preview = page.frameLocator('iframe.bpr-editor-iframe');
     await expect(preview.locator('[data-pick="333333"] [data-pick-check]')).toBeChecked({ timeout: 20000 });
     await page.screenshot({ path: testInfo.outputPath('editor-products.png') });
 
@@ -467,7 +467,7 @@ test.describe('editor: WooCommerce product', () => {
     await page.getByRole('button', { name: 'Save as my template' }).click();
     await page.getByLabel('Name', { exact: true }).fill('E2E template');
     // Wait for the answer itself: an earlier "Saved." may still be on screen.
-    const kept = page.waitForResponse((response) => response.url().includes('noksha/v1/library') && response.request().method() === 'POST');
+    const kept = page.waitForResponse((response) => response.url().includes('bepari/v1/library') && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     expect((await kept).ok(), 'the template is saved').toBe(true);
 
@@ -478,8 +478,8 @@ test.describe('editor: WooCommerce product', () => {
     await create.getByLabel('Page title').fill('E2E from template');
     await create.getByRole('button', { name: 'New page' }).click();
     // The editor opens on the new page, with the template's product name and sections.
-    const preview = page.frameLocator('iframe.nk-editor-iframe');
-    await expect(preview.locator('.nk-order')).toBeVisible({ timeout: 30000 });
+    const preview = page.frameLocator('iframe.bpr-editor-iframe');
+    await expect(preview.locator('.bpr-order')).toBeVisible({ timeout: 30000 });
     await expect(page.getByRole('button', { name: /Top banner/ })).toHaveCount(before + 1);
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
@@ -489,12 +489,12 @@ test.describe('editor: WooCommerce product', () => {
     await page.getByRole('button', { name: 'Add section' }).click();
     await page.getByRole('dialog').getByRole('button', { name: /Bundle cards/ }).click();
     await expect(page.getByLabel('Mark as most popular')).toBeVisible();
-    const preview = page.frameLocator('iframe.nk-editor-iframe');
-    await expect(preview.locator('.nk-bundles')).toContainText('Bundle cards show the quantity discounts', { timeout: 20000 });
+    const preview = page.frameLocator('iframe.bpr-editor-iframe');
+    await expect(preview.locator('.bpr-bundles')).toContainText('Bundle cards show the quantity discounts', { timeout: 20000 });
     // Leave the page as it was.
     await page.getByRole('button', { name: 'Delete section' }).click();
     await page.getByRole('button', { name: 'Confirm' }).click();
-    await expect(preview.locator('.nk-bundles')).toHaveCount(0, { timeout: 20000 });
+    await expect(preview.locator('.bpr-bundles')).toHaveCount(0, { timeout: 20000 });
   });
 
   test('several products and delivery areas in the editor', async ({ page }, testInfo) => {
@@ -506,7 +506,7 @@ test.describe('editor: WooCommerce product', () => {
     await page.goto(`${fixture.adminUrl}#/pages/${fixture.manyEditId}`);
     await page.getByRole('button', { name: /Page settings/ }).first().click();
     await expect(page.getByRole('switch', { name: /Several products/ })).toBeChecked({ timeout: 20000 });
-    const rows = page.locator('.nk-wc-items li');
+    const rows = page.locator('.bpr-wc-items li');
     await expect(rows).toHaveCount(3);
     await expect(rows.first()).toContainText('E2E Addon');
 
@@ -514,7 +514,7 @@ test.describe('editor: WooCommerce product', () => {
     await rows.nth(2).getByRole('button', { name: /^Remove/ }).click();
     await expect(rows).toHaveCount(2);
     await page.getByPlaceholder('Name or SKU').first().fill('E2E Shirt');
-    await page.locator('.nk-wc-result', { hasText: 'E2E Shirt' }).first().click();
+    await page.locator('.bpr-wc-result', { hasText: 'E2E Shirt' }).first().click();
     await expect(rows).toHaveCount(3);
     await expect(rows.nth(2)).toContainText('E2E Shirt - L');
 
@@ -526,10 +526,10 @@ test.describe('editor: WooCommerce product', () => {
     // Delivery areas.
     await page.getByRole('tab', { name: 'Delivery' }).click();
     await expect(page.getByRole('switch', { name: /delivery area/ })).toBeChecked();
-    await expect(page.locator('.nk-area-edit')).toHaveCount(2);
+    await expect(page.locator('.bpr-area-edit')).toHaveCount(2);
     await page.getByRole('button', { name: 'Add an area' }).click();
-    await expect(page.locator('.nk-area-edit')).toHaveCount(3);
-    await page.locator('.nk-area-edit').nth(2).getByLabel('Area name').fill('Suburbs');
+    await expect(page.locator('.bpr-area-edit')).toHaveCount(3);
+    await page.locator('.bpr-area-edit').nth(2).getByLabel('Area name').fill('Suburbs');
     await page.screenshot({ path: testInfo.outputPath('many-editor.png'), fullPage: true });
 
     // The preview follows, and the change survives a save.
@@ -544,14 +544,14 @@ test.describe('editor: WooCommerce product', () => {
     await page.reload();
     await page.getByRole('button', { name: /Page settings/ }).first().click();
     await page.getByRole('tab', { name: 'Delivery' }).click();
-    await expect(page.locator('.nk-area-edit')).toHaveCount(3);
+    await expect(page.locator('.bpr-area-edit')).toHaveCount(3);
     await page.getByRole('tab', { name: 'Product & price' }).click();
     await expect(rows.nth(1)).toContainText('E2E Shirt - L');
     await expect(rows.nth(1).getByLabel('In the cart')).toHaveValue('selected');
 
     // Back to one product: the first in the list.
     await page.getByRole('switch', { name: /Several products/ }).click({ force: true });
-    await expect(page.locator('.nk-wc-selected').first()).toContainText('E2E Addon');
+    await expect(page.locator('.bpr-wc-selected').first()).toContainText('E2E Addon');
     expect(errors, 'no JavaScript errors in the editor').toEqual([]);
   });
 
@@ -582,8 +582,8 @@ test.describe('editor: WooCommerce product', () => {
 
     // The editor opens on the draft.
     await page.waitForURL(/#\/pages\/\d+/, { timeout: 30000 });
-    const frame = page.frameLocator('iframe.nk-editor-iframe');
-    await expect(frame.locator('.nk-hero h1')).toHaveText('E2E Easy Honey', { timeout: 20000 });
+    const frame = page.frameLocator('iframe.bpr-editor-iframe');
+    await expect(frame.locator('.bpr-hero h1')).toHaveText('E2E Easy Honey', { timeout: 20000 });
 
     // Publishing shows what to look at first; the product has no photo.
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
@@ -628,7 +628,7 @@ test.describe('editor: WooCommerce product', () => {
     await page.screenshot({ path: testInfo.outputPath('code-editor.png'), fullPage: true });
 
     // The preview shows the CSS, and runs no script.
-    const frame = page.frameLocator('iframe.nk-editor-iframe');
+    const frame = page.frameLocator('iframe.bpr-editor-iframe');
     const previewBox = frame.locator('.e2e-code-box');
     await expect(previewBox).toHaveCSS('color', 'rgb(255, 0, 0)', { timeout: 20000 });
     await expect(previewBox).not.toHaveAttribute('data-ran', /.*/);
@@ -651,7 +651,7 @@ test.describe('editor: WooCommerce product', () => {
       return readLink();
     };
     const readLink = () => page.evaluate(async (id) => {
-      const res = await fetch(window.nokshaBoot.root + 'pages/' + id, { credentials: 'same-origin', headers: { 'X-WP-Nonce': window.nokshaBoot.nonce } });
+      const res = await fetch(window.bepariBoot.root + 'pages/' + id, { credentials: 'same-origin', headers: { 'X-WP-Nonce': window.bepariBoot.nonce } });
       const data = await res.json();
       return data.status === 'publish' && data.sections.some((s) => s.type === 'html' && s.props.js) ? data.link : '';
     }, fixture.manyEditId);
@@ -672,14 +672,14 @@ test.describe('editor: WooCommerce product', () => {
     await page.getByRole('button', { name: 'Add section' }).click({ timeout: 30000 });
     await page.getByRole('dialog').getByText('Columns', { exact: true }).click();
     await page.getByRole('radio', { name: 'Three equal columns' }).click();
-    await expect(page.locator('.nk-col-edit')).toHaveCount(3);
+    await expect(page.locator('.bpr-col-edit')).toHaveCount(3);
     // Column 3: a shortcode (the tracking form).
-    await page.locator('.nk-col-edit').nth(2).getByLabel('Add to this column').selectOption('shortcode');
-    await page.locator('.nk-col-edit').nth(2).getByRole('textbox', { name: 'Shortcode' }).fill('[noksha_track_order lang="en"]');
-    await page.locator('.nk-col-edit').nth(1).getByLabel('Add to this column').selectOption('button');
-    await page.locator('.nk-col-edit').nth(1).getByLabel('Button text').fill('E2E Col Button');
-    const frame = page.frameLocator('iframe.nk-editor-iframe');
-    await expect(frame.locator('.nk-cols-1_1_1 .nk-shortcode')).toContainText('Track your order', { timeout: 20000 });
+    await page.locator('.bpr-col-edit').nth(2).getByLabel('Add to this column').selectOption('shortcode');
+    await page.locator('.bpr-col-edit').nth(2).getByRole('textbox', { name: 'Shortcode' }).fill('[bepari_track_order lang="en"]');
+    await page.locator('.bpr-col-edit').nth(1).getByLabel('Add to this column').selectOption('button');
+    await page.locator('.bpr-col-edit').nth(1).getByLabel('Button text').fill('E2E Col Button');
+    const frame = page.frameLocator('iframe.bpr-editor-iframe');
+    await expect(frame.locator('.bpr-cols-1_1_1 .bpr-shortcode')).toContainText('Track your order', { timeout: 20000 });
     await page.screenshot({ path: testInfo.outputPath('columns-editor.png'), fullPage: true });
 
     // Save live and look at the page itself, wide and on a phone.
@@ -691,7 +691,7 @@ test.describe('editor: WooCommerce product', () => {
     }
     const anyway = page.getByRole('button', { name: 'Publish anyway' });
     const readLink = () => page.evaluate(async (id) => {
-      const res = await fetch(window.nokshaBoot.root + 'pages/' + id, { credentials: 'same-origin', headers: { 'X-WP-Nonce': window.nokshaBoot.nonce } });
+      const res = await fetch(window.bepariBoot.root + 'pages/' + id, { credentials: 'same-origin', headers: { 'X-WP-Nonce': window.bepariBoot.nonce } });
       const data = await res.json();
       return data.status === 'publish' && data.sections.some((s) => s.type === 'columns' && s.props.layout === '1-1-1') ? data.link : '';
     }, fixture.manyEditId);
@@ -702,13 +702,13 @@ test.describe('editor: WooCommerce product', () => {
       return readLink();
     }, { timeout: 30000 }).not.toBe('');
     await page.goto(await readLink());
-    const cols = page.locator('.nk-cols-1_1_1 > .nk-col');
+    const cols = page.locator('.bpr-cols-1_1_1 > .bpr-col');
     await expect(cols).toHaveCount(3);
     const a = await cols.nth(0).boundingBox();
     const b = await cols.nth(1).boundingBox();
     expect(Math.abs(a.y - b.y)).toBeLessThan(2);
     expect(b.x).toBeGreaterThan(a.x + a.width - 1);
-    await expect(page.getByRole('link', { name: 'E2E Col Button' })).toHaveAttribute('href', '#nk-order');
+    await expect(page.getByRole('link', { name: 'E2E Col Button' })).toHaveAttribute('href', '#bpr-order');
     await page.setViewportSize({ width: 375, height: 800 });
     const c = await cols.nth(0).boundingBox();
     const d = await cols.nth(1).boundingBox();
@@ -732,8 +732,8 @@ test.describe('editor: WooCommerce product', () => {
     await page.getByLabel('Headline').first().fill('E2E promise for every page');
     await page.getByRole('button', { name: 'Save for all pages' }).click();
     await expect(page.getByText(/Saved\. \d+ page\(s\) show this block\./)).toBeVisible({ timeout: 20000 });
-    const preview = page.frameLocator('iframe.nk-editor-iframe');
-    await expect(preview.locator('.nk-guarantee')).toContainText('E2E promise for every page', { timeout: 20000 });
+    const preview = page.frameLocator('iframe.bpr-editor-iframe');
+    await expect(preview.locator('.bpr-guarantee')).toContainText('E2E promise for every page', { timeout: 20000 });
 
     // Back to this page's own copy: a normal Guarantee section with the same text.
     await page.getByRole('button', { name: "Make it this page's own copy" }).click();
@@ -746,7 +746,7 @@ test.describe('editor: WooCommerce product', () => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${fixture.adminUrl}#/pages/${fixture.shipPageId}`);
-    const preview = page.frameLocator('iframe.nk-editor-iframe');
+    const preview = page.frameLocator('iframe.bpr-editor-iframe');
 
     // Table: add it, fill a cell, add a row.
     await page.getByRole('button', { name: 'Add section' }).click();
@@ -754,8 +754,8 @@ test.describe('editor: WooCommerce product', () => {
     await page.getByLabel('Row 1, column 2').fill('38 in');
     await page.getByRole('button', { name: 'Add a row' }).click();
     await page.getByLabel('Row 3, column 1').fill('XL');
-    await expect(preview.locator('.nk-table')).toContainText('38 in', { timeout: 20000 });
-    await expect(preview.locator('.nk-table tbody tr')).toHaveCount(3, { timeout: 20000 });
+    await expect(preview.locator('.bpr-table')).toContainText('38 in', { timeout: 20000 });
+    await expect(preview.locator('.bpr-table tbody tr')).toHaveCount(3, { timeout: 20000 });
 
     // Formatted text: type, select, make bold.
     await page.getByRole('button', { name: /Sections/ }).first().click();
@@ -766,7 +766,7 @@ test.describe('editor: WooCommerce product', () => {
     await page.keyboard.type('Wash cold');
     await page.keyboard.press('Control+A');
     await page.getByRole('button', { name: 'Bold' }).click();
-    await expect(preview.locator('.nk-rich-body strong, .nk-rich-body b')).toHaveText('Wash cold', { timeout: 20000 });
+    await expect(preview.locator('.bpr-rich-body strong, .bpr-rich-body b')).toHaveText('Wash cold', { timeout: 20000 });
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
 
@@ -774,12 +774,12 @@ test.describe('editor: WooCommerce product', () => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${fixture.adminUrl}#/pages/${fixture.shipPageId}`);
-    const preview = page.frameLocator('iframe.nk-editor-iframe');
+    const preview = page.frameLocator('iframe.bpr-editor-iframe');
     // Change the top banner and let it save.
     await page.getByRole('button', { name: /Top banner/ }).first().click();
-    const before = (await preview.locator('.nk-hero h1').first().textContent()).trim();
-    await page.locator('.nk-ed-side').getByLabel('Headline', { exact: true }).first().fill('E2E headline to undo');
-    await expect(preview.locator('.nk-hero h1').first()).toHaveText('E2E headline to undo', { timeout: 20000 });
+    const before = (await preview.locator('.bpr-hero h1').first().textContent()).trim();
+    await page.locator('.bpr-ed-side').getByLabel('Headline', { exact: true }).first().fill('E2E headline to undo');
+    await expect(preview.locator('.bpr-hero h1').first()).toHaveText('E2E headline to undo', { timeout: 20000 });
     await expect(page.getByText('All changes saved')).toBeVisible({ timeout: 30000 });
 
     // The history has the state before the edit; restore it.
@@ -790,7 +790,7 @@ test.describe('editor: WooCommerce product', () => {
     await dialog.getByRole('button', { name: 'Restore' }).first().click();
     await page.getByRole('button', { name: 'Restore' }).last().click();
     await expect(dialog).toBeHidden({ timeout: 20000 });
-    await expect(preview.locator('.nk-hero h1').first()).toHaveText(before, { timeout: 20000 });
+    await expect(preview.locator('.bpr-hero h1').first()).toHaveText(before, { timeout: 20000 });
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
 
@@ -799,7 +799,7 @@ test.describe('editor: WooCommerce product', () => {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${fixture.adminUrl}#/pages`);
     await page.getByLabel('Search pages').fill('E2E delivery');
-    const card = page.locator('.nk-page-card', { hasText: 'E2E delivery' }).first();
+    const card = page.locator('.bpr-page-card', { hasText: 'E2E delivery' }).first();
     await card.getByRole('button', { name: 'More actions' }).click();
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -807,7 +807,7 @@ test.describe('editor: WooCommerce product', () => {
     ]);
     const file = await download.path();
     const data = JSON.parse(require('fs').readFileSync(file, 'utf8'));
-    expect(data.format).toBe('noksha-page');
+    expect(data.format).toBe('bepari-page');
 
     // Import it: a new draft opens in the editor.
     await page.locator('input[type="file"]').setInputFiles(file);
@@ -817,7 +817,7 @@ test.describe('editor: WooCommerce product', () => {
     await expect(page.getByRole('button', { name: /Top banner/ }).first()).toBeVisible({ timeout: 30000 });
     // Clean up the copy.
     await page.evaluate(async (id) => {
-      await fetch(window.nokshaBoot.root + 'pages/' + id, { method: 'DELETE', credentials: 'same-origin', headers: { 'X-WP-Nonce': window.nokshaBoot.nonce } });
+      await fetch(window.bepariBoot.root + 'pages/' + id, { method: 'DELETE', credentials: 'same-origin', headers: { 'X-WP-Nonce': window.bepariBoot.nonce } });
     }, newId);
     expect(errors, 'no JavaScript errors').toEqual([]);
   });
@@ -832,20 +832,20 @@ test.describe('editor: WooCommerce product', () => {
     await page.getByRole('button', { name: 'Make the Bangla copy' }).click();
     await page.getByRole('button', { name: 'Make the Bangla copy' }).last().click();
     await expect(page.getByText('The copy is made as a draft')).toBeVisible({ timeout: 30000 });
-    await expect(page.locator('.nk-translation-linked')).toContainText('(বাংলা)');
+    await expect(page.locator('.bpr-translation-linked')).toContainText('(বাংলা)');
     // The preview shows the language switch already.
-    const preview = page.frameLocator('iframe.nk-editor-iframe');
-    await expect(preview.locator('.nk-lang-switch')).toContainText('বাংলা', { timeout: 20000 });
+    const preview = page.frameLocator('iframe.bpr-editor-iframe');
+    await expect(preview.locator('.bpr-lang-switch')).toContainText('বাংলা', { timeout: 20000 });
 
     // The copy is a Bangla page: its order form speaks Bangla.
     await page.getByRole('button', { name: 'Open it' }).click();
     await expect(page).toHaveURL(new RegExp('#/pages/(?!' + fixture.shipPageId + '$)[0-9]+$'), { timeout: 30000 });
     const copyId = Number(page.url().split('/').pop());
     expect(copyId).not.toBe(fixture.shipPageId);
-    await expect(preview.locator('.nk-lang-switch .is-current')).toHaveText('বাংলা', { timeout: 30000 });
+    await expect(preview.locator('.bpr-lang-switch .is-current')).toHaveText('বাংলা', { timeout: 30000 });
     // Clean up: deleting the copy also removes the link.
     await page.evaluate(async (id) => {
-      await fetch(window.nokshaBoot.root + 'pages/' + id, { method: 'DELETE', credentials: 'same-origin', headers: { 'X-WP-Nonce': window.nokshaBoot.nonce } });
+      await fetch(window.bepariBoot.root + 'pages/' + id, { method: 'DELETE', credentials: 'same-origin', headers: { 'X-WP-Nonce': window.bepariBoot.nonce } });
     }, copyId);
     expect(errors, 'no JavaScript errors').toEqual([]);
   });

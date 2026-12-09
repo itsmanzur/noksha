@@ -3,26 +3,26 @@
  * A page where buyers follow their order: phone number and order number in,
  * the order's steps, items and courier tracking out.
  *
- * It works at /?nktrack=1 without making a page, and as the shortcode
- * [noksha_track_order] inside any page. Both numbers are needed, so nobody can
+ * It works at /?bprtrack=1 without making a page, and as the shortcode
+ * [bepari_track_order] inside any page. Both numbers are needed, so nobody can
  * list someone's orders by phone alone, and tries are limited per address.
  * Looking up changes nothing.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Front;
+namespace Bepari\Front;
 
-use Noksha\I18n\Catalog;
-use Noksha\Notify\Sms;
-use Noksha\Orders\Repository as Orders;
-use Noksha\Pages\Renderer;
-use Noksha\Region\Phone;
-use Noksha\Support\RateLimit;
+use Bepari\I18n\Catalog;
+use Bepari\Notify\Sms;
+use Bepari\Orders\Repository as Orders;
+use Bepari\Pages\Renderer;
+use Bepari\Region\Phone;
+use Bepari\Support\RateLimit;
 
 final class TrackOrder {
-    public const PARAM = 'nktrack';
-    public const SHORTCODE = 'noksha_track_order';
+    public const PARAM = 'bprtrack';
+    public const SHORTCODE = 'bepari_track_order';
 
     /** Where each status sits on the step line; others get a note instead. */
     private const STEP = [
@@ -55,9 +55,9 @@ final class TrackOrder {
         if ($phone === '' || $number === '') {
             return null;
         }
-        // The SMS shows "NK-…"; a buyer may leave the prefix out.
-        if (!str_starts_with($number, 'NK-')) {
-            $number = 'NK-' . $number;
+        // The SMS shows "BP-…"; a buyer may leave the prefix out.
+        if (!str_starts_with($number, 'BP-')) {
+            $number = 'BP-' . $number;
         }
         $order = Orders::find_by_number($number);
         return $order && hash_equals((string) $order['phone'], $phone) ? $order : null;
@@ -90,7 +90,7 @@ final class TrackOrder {
         if ($asked === 'bn' || $asked === 'en') {
             return $asked;
         }
-        return (\Noksha\Options::settings()['default_language'] ?? 'en') === 'bn' ? 'bn' : 'en';
+        return (\Bepari\Options::settings()['default_language'] ?? 'en') === 'bn' ? 'bn' : 'en';
     }
 
     /**
@@ -100,30 +100,30 @@ final class TrackOrder {
     public static function body(string $action, string $lang, ?array $post = null): string {
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- a lookup that changes nothing.
         $post ??= isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' ? wp_unslash($_POST) : [];
-        $phone = sanitize_text_field((string) ($post['nk_track_phone'] ?? ''));
-        $number = sanitize_text_field((string) ($post['nk_track_number'] ?? ''));
+        $phone = sanitize_text_field((string) ($post['bpr_track_phone'] ?? ''));
+        $number = sanitize_text_field((string) ($post['bpr_track_number'] ?? ''));
         $say = static fn(string $key): string => esc_html(Catalog::line($lang, $key));
 
         $result = '';
         if ($phone !== '' || $number !== '') {
             if (RateLimit::hit('track', 20)) {
-                $result = '<p class="nk-t-note" role="alert">' . $say('track_busy') . '</p>';
+                $result = '<p class="bpr-t-note" role="alert">' . $say('track_busy') . '</p>';
             } else {
                 $order = self::find($phone, $number);
                 $result = $order === null
-                    ? '<p class="nk-t-note" role="alert">' . $say('track_not_found') . '</p>'
+                    ? '<p class="bpr-t-note" role="alert">' . $say('track_not_found') . '</p>'
                     : self::order($order, $lang);
             }
         }
 
-        return '<div class="nk-track">'
+        return '<div class="bpr-track">'
             . '<h1>' . $say('track_title') . '</h1>'
-            . '<p class="nk-t-muted">' . $say('track_help') . '</p>'
-            . '<form method="post" action="' . esc_url($action) . '" class="nk-t-form">'
-            . '<label for="nk-t-phone">' . $say('track_phone') . '</label>'
-            . '<input id="nk-t-phone" name="nk_track_phone" type="tel" inputmode="tel" autocomplete="tel" required value="' . esc_attr($phone) . '">'
-            . '<label for="nk-t-number">' . $say('track_number') . '</label>'
-            . '<input id="nk-t-number" name="nk_track_number" autocomplete="off" placeholder="NK-" required value="' . esc_attr($number) . '">'
+            . '<p class="bpr-t-muted">' . $say('track_help') . '</p>'
+            . '<form method="post" action="' . esc_url($action) . '" class="bpr-t-form">'
+            . '<label for="bpr-t-phone">' . $say('track_phone') . '</label>'
+            . '<input id="bpr-t-phone" name="bpr_track_phone" type="tel" inputmode="tel" autocomplete="tel" required value="' . esc_attr($phone) . '">'
+            . '<label for="bpr-t-number">' . $say('track_number') . '</label>'
+            . '<input id="bpr-t-number" name="bpr_track_number" autocomplete="off" placeholder="BP-" required value="' . esc_attr($number) . '">'
             . '<button type="submit">' . $say('track_button') . '</button>'
             . '</form>'
             . $result
@@ -143,12 +143,12 @@ final class TrackOrder {
                 $class = $i < $at ? 'is-done' : ($i === $at ? 'is-now' : '');
                 $steps .= '<li class="' . $class . '"' . ($i === $at ? ' aria-current="step"' : '') . '>' . $say($key) . '</li>';
             }
-            $where = '<ol class="nk-t-steps">' . $steps . '</ol>';
+            $where = '<ol class="bpr-t-steps">' . $steps . '</ol>';
             if ($status === 'awaiting_payment') {
-                $where .= '<p class="nk-t-note">' . $say('confirm_waiting') . '</p>';
+                $where .= '<p class="bpr-t-note">' . $say('confirm_waiting') . '</p>';
             }
         } else {
-            $where = '<p class="nk-t-note">' . $say($status === 'returned' ? 'track_returned' : 'confirm_cancelled') . '</p>';
+            $where = '<p class="bpr-t-note">' . $say($status === 'returned' ? 'track_returned' : 'confirm_cancelled') . '</p>';
         }
 
         $lines = '';
@@ -162,7 +162,7 @@ final class TrackOrder {
         $courier_html = '';
         if ($code !== '') {
             $link = Sms::track_link($courier, $code, (string) $order['phone']);
-            $courier_html = '<dl class="nk-t-dl">'
+            $courier_html = '<dl class="bpr-t-dl">'
                 . '<div><dt>' . $say('track_courier') . '</dt><dd>' . esc_html(Sms::COURIERS[$courier] ?? $courier) . '</dd></div>'
                 . '<div><dt>' . $say('track_code') . '</dt><dd>' . esc_html($code) . '</dd></div>'
                 . '</dl>'
@@ -170,14 +170,14 @@ final class TrackOrder {
         }
         $confirm = BuyerConfirm::link($order);
 
-        return '<section class="nk-t-result" aria-live="polite">'
+        return '<section class="bpr-t-result" aria-live="polite">'
             . '<h2>' . esc_html((string) $order['order_number']) . '</h2>'
-            . '<p class="nk-t-muted">' . esc_html(sprintf(Catalog::line($lang, 'track_placed_on'), mysql2date((string) get_option('date_format'), (string) $order['created_at']))) . '</p>'
+            . '<p class="bpr-t-muted">' . esc_html(sprintf(Catalog::line($lang, 'track_placed_on'), mysql2date((string) get_option('date_format'), (string) $order['created_at']))) . '</p>'
             . $where
-            . ($confirm !== '' ? '<p><a class="nk-t-button" href="' . esc_url($confirm) . '">' . $say('track_confirm') . '</a></p>' : '')
+            . ($confirm !== '' ? '<p><a class="bpr-t-button" href="' . esc_url($confirm) . '">' . $say('track_confirm') . '</a></p>' : '')
             . $courier_html
-            . '<ul class="nk-t-lines">' . $lines . '</ul>'
-            . '<dl class="nk-t-dl">'
+            . '<ul class="bpr-t-lines">' . $lines . '</ul>'
+            . '<dl class="bpr-t-dl">'
             . '<div><dt>' . $say('total') . '</dt><dd>' . $money((float) $order['total']) . '</dd></div>'
             . ($collect > 0 && !in_array($status, ['delivered', 'cancelled', 'fake', 'returned'], true)
                 ? '<div><dt>' . $say('advance_later') . '</dt><dd>' . $money($collect) . '</dd></div>' : '')
@@ -185,28 +185,28 @@ final class TrackOrder {
             . '</section>';
     }
 
-    /** Scoped to .nk-track, so the shortcode does not restyle the theme around it. */
-    private const STYLE = '.nk-track{display:flex;flex-direction:column;gap:14px;max-width:480px}'
-        . '.nk-track h1{margin:0;font-size:1.35rem;line-height:1.3}.nk-track h2{margin:0;font-size:1.15rem}'
-        . '.nk-track p{margin:0}.nk-t-muted{opacity:.75}'
-        . '.nk-t-form{display:flex;flex-direction:column;gap:6px}'
-        . '.nk-t-form label{font-weight:600;margin-top:6px}'
-        . '.nk-t-form input{min-height:48px;padding:8px 12px;border:1px solid var(--noksha-color-border,#cfd6d0);border-radius:var(--noksha-radius,10px);font:inherit;background:#fff;color:#1c2420}'
-        . '.nk-t-form button,.nk-t-button{display:inline-flex;align-items:center;justify-content:center;min-height:50px;margin-top:10px;padding:0 18px;border:0;border-radius:var(--noksha-radius,10px);'
-        . 'background:var(--noksha-color-brand,#0f6b52);color:var(--noksha-color-brand-foreground,#fff);font:inherit;font-weight:700;text-decoration:none;cursor:pointer}'
-        . '.nk-t-note{padding:12px 14px;border-radius:var(--noksha-radius,10px);background:rgba(180,120,0,.1)}'
-        . '.nk-t-result{display:flex;flex-direction:column;gap:12px;padding-top:8px;border-top:1px solid var(--noksha-color-border,#dde3dd)}'
-        . '.nk-t-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0}'
-        . '.nk-t-steps li{position:relative;padding:6px 0 14px 30px;opacity:.55}'
-        . '.nk-t-steps li::before{content:"";position:absolute;left:4px;top:10px;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}'
-        . '.nk-t-steps li::after{content:"";position:absolute;left:10px;top:26px;bottom:-2px;width:2px;background:currentColor;opacity:.4}'
-        . '.nk-t-steps li:last-child::after{display:none}'
-        . '.nk-t-steps li.is-done,.nk-t-steps li.is-now{opacity:1}'
-        . '.nk-t-steps li.is-done::before{background:var(--noksha-color-brand,#0f6b52);border-color:var(--noksha-color-brand,#0f6b52)}'
-        . '.nk-t-steps li.is-now{font-weight:700}'
-        . '.nk-t-steps li.is-now::before{border-color:var(--noksha-color-brand,#0f6b52);box-shadow:0 0 0 4px rgba(15,107,82,.18)}'
-        . '.nk-t-lines{margin:0;padding:0;list-style:none}'
-        . '.nk-t-lines li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--noksha-color-border,#dde3dd)}'
-        . '.nk-t-dl{margin:0;display:flex;flex-direction:column;gap:6px}.nk-t-dl div{display:flex;justify-content:space-between;gap:12px}'
-        . '.nk-t-dl dt{opacity:.75}.nk-t-dl dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}';
+    /** Scoped to .bpr-track, so the shortcode does not restyle the theme around it. */
+    private const STYLE = '.bpr-track{display:flex;flex-direction:column;gap:14px;max-width:480px}'
+        . '.bpr-track h1{margin:0;font-size:1.35rem;line-height:1.3}.bpr-track h2{margin:0;font-size:1.15rem}'
+        . '.bpr-track p{margin:0}.bpr-t-muted{opacity:.75}'
+        . '.bpr-t-form{display:flex;flex-direction:column;gap:6px}'
+        . '.bpr-t-form label{font-weight:600;margin-top:6px}'
+        . '.bpr-t-form input{min-height:48px;padding:8px 12px;border:1px solid var(--bepari-color-border,#cfd6d0);border-radius:var(--bepari-radius,10px);font:inherit;background:#fff;color:#1c2420}'
+        . '.bpr-t-form button,.bpr-t-button{display:inline-flex;align-items:center;justify-content:center;min-height:50px;margin-top:10px;padding:0 18px;border:0;border-radius:var(--bepari-radius,10px);'
+        . 'background:var(--bepari-color-brand,#0f6b52);color:var(--bepari-color-brand-foreground,#fff);font:inherit;font-weight:700;text-decoration:none;cursor:pointer}'
+        . '.bpr-t-note{padding:12px 14px;border-radius:var(--bepari-radius,10px);background:rgba(180,120,0,.1)}'
+        . '.bpr-t-result{display:flex;flex-direction:column;gap:12px;padding-top:8px;border-top:1px solid var(--bepari-color-border,#dde3dd)}'
+        . '.bpr-t-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0}'
+        . '.bpr-t-steps li{position:relative;padding:6px 0 14px 30px;opacity:.55}'
+        . '.bpr-t-steps li::before{content:"";position:absolute;left:4px;top:10px;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}'
+        . '.bpr-t-steps li::after{content:"";position:absolute;left:10px;top:26px;bottom:-2px;width:2px;background:currentColor;opacity:.4}'
+        . '.bpr-t-steps li:last-child::after{display:none}'
+        . '.bpr-t-steps li.is-done,.bpr-t-steps li.is-now{opacity:1}'
+        . '.bpr-t-steps li.is-done::before{background:var(--bepari-color-brand,#0f6b52);border-color:var(--bepari-color-brand,#0f6b52)}'
+        . '.bpr-t-steps li.is-now{font-weight:700}'
+        . '.bpr-t-steps li.is-now::before{border-color:var(--bepari-color-brand,#0f6b52);box-shadow:0 0 0 4px rgba(15,107,82,.18)}'
+        . '.bpr-t-lines{margin:0;padding:0;list-style:none}'
+        . '.bpr-t-lines li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--bepari-color-border,#dde3dd)}'
+        . '.bpr-t-dl{margin:0;display:flex;flex-direction:column;gap:6px}.bpr-t-dl div{display:flex;justify-content:space-between;gap:12px}'
+        . '.bpr-t-dl dt{opacity:.75}.bpr-t-dl dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}';
 }

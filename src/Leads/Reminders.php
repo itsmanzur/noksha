@@ -8,18 +8,18 @@
  * to a blocked number, and not when that phone has ordered since (on any page).
  * An order from a reminded lead counts as recovered on the Leads screen.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Leads;
+namespace Bepari\Leads;
 
-use Noksha\Fraud\Blacklist;
-use Noksha\Notify\Sms;
-use Noksha\Options;
-use Noksha\Pages\Repository as Pages;
+use Bepari\Fraud\Blacklist;
+use Bepari\Notify\Sms;
+use Bepari\Options;
+use Bepari\Pages\Repository as Pages;
 
 final class Reminders {
-    public const HOOK = 'noksha_lead_reminders';
+    public const HOOK = 'bepari_lead_reminders';
     public const DELAYS = [30, 60, 180];
     /** Leads older than this are left alone. */
     private const MAX_AGE = DAY_IN_SECONDS;
@@ -35,7 +35,7 @@ final class Reminders {
 
     /** @param array<string, array<string, mixed>> $schedules */
     public static function schedule_interval(array $schedules): array {
-        $schedules['noksha_ten_minutes'] = ['interval' => 10 * MINUTE_IN_SECONDS, 'display' => 'Every 10 minutes (Noksha)'];
+        $schedules['bepari_ten_minutes'] = ['interval' => 10 * MINUTE_IN_SECONDS, 'display' => 'Every 10 minutes (Bepari)'];
         return $schedules;
     }
 
@@ -43,7 +43,7 @@ final class Reminders {
     public static function ensure_scheduled(): void {
         $next = wp_next_scheduled(self::HOOK);
         if (self::enabled() && !$next) {
-            wp_schedule_event(time() + MINUTE_IN_SECONDS, 'noksha_ten_minutes', self::HOOK);
+            wp_schedule_event(time() + MINUTE_IN_SECONDS, 'bepari_ten_minutes', self::HOOK);
         } elseif (!self::enabled() && $next) {
             wp_clear_scheduled_hook(self::HOOK);
         }
@@ -80,7 +80,7 @@ final class Reminders {
         ), ARRAY_A);
         $sent = 0;
         $day_ago = wp_date('Y-m-d H:i:s', $now - DAY_IN_SECONDS);
-        $cap = max(0, (int) apply_filters('noksha_reminder_daily_cap', self::DAILY_CAP));
+        $cap = max(0, (int) apply_filters('bepari_reminder_daily_cap', self::DAILY_CAP));
         $sent_today = (int) $wpdb->get_var($wpdb->prepare(
             "SELECT COUNT(*) FROM {$table} WHERE reminded_at >= %s",
             $day_ago
@@ -97,7 +97,7 @@ final class Reminders {
                 continue;
             }
             // Ordered since (here or on another page): no reminder.
-            if (\Noksha\Orders\Repository::phone_count($phone, (string) $lead['created_at']) > 0) {
+            if (\Bepari\Orders\Repository::phone_count($phone, (string) $lead['created_at']) > 0) {
                 $wpdb->update($table, ['converted' => 1, 'updated_at' => current_time('mysql')], ['id' => (int) $lead['id']]);
                 continue;
             }
@@ -144,7 +144,7 @@ final class Reminders {
         $before = gmdate('Y-m-d H:i:s', ($typed ?: time()) - 5);
         return (bool) $wpdb->get_var($wpdb->prepare(
             "SELECT 1 FROM %i WHERE page_id = %d AND session_id = %s AND event_name IN ('page_view', 'checkout_start') AND created_at <= %s LIMIT 1",
-            \Noksha\Analytics\Tracker::table(),
+            \Bepari\Analytics\Tracker::table(),
             (int) $lead['page_id'],
             $session,
             $before
@@ -177,7 +177,7 @@ final class Reminders {
     public static function stats(int $days = 30): array {
         global $wpdb;
         $leads = Repository::table();
-        $orders = \Noksha\Orders\Repository::table();
+        $orders = \Bepari\Orders\Repository::table();
         $since = wp_date('Y-m-d H:i:s', current_time('timestamp') - $days * DAY_IN_SECONDS);
         $row = $wpdb->get_row($wpdb->prepare(
             "SELECT COUNT(DISTINCT o.id) AS orders, COALESCE(SUM(o.total), 0) AS revenue

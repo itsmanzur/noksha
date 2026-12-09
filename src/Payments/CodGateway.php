@@ -2,10 +2,10 @@
 /**
  * Cash on delivery.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Payments;
+namespace Bepari\Payments;
 
 final class CodGateway implements Gateway {
     public function id(): string {

@@ -9,16 +9,16 @@
  * coupon) are checked here against this order instead. Local pickup is left
  * out: the page always delivers. The cheapest rate wins.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Shipping;
+namespace Bepari\Shipping;
 
-use Noksha\Catalog\WcProduct;
-use Noksha\Region\WcStates;
+use Bepari\Catalog\WcProduct;
+use Bepari\Region\WcStates;
 
 final class WcRates {
-    public const SOURCE_NOKSHA = 'noksha';
+    public const SOURCE_BEPARI = 'bepari';
     public const SOURCE_WC = 'woocommerce';
     public const SOURCE_AUTO = 'auto';
 
@@ -39,7 +39,7 @@ final class WcRates {
 
         $contents = [];
         $cost = 0.0;
-        foreach (\Noksha\Orders\Cart::lines($offer, $qty) as $line) {
+        foreach (\Bepari\Orders\Cart::lines($offer, $qty) as $line) {
             $product = wc_get_product($line['buyId']);
             if (!$product) {
                 return null;
@@ -75,7 +75,7 @@ final class WcRates {
             ],
         ];
         foreach ($contents as $i => $item) {
-            $package['contents']['noksha_' . $i] = $item;
+            $package['contents']['bepari_' . $i] = $item;
         }
 
         $zone = \WC_Shipping_Zones::get_zone_matching_package($package);
@@ -106,7 +106,7 @@ final class WcRates {
     private static function item(\WC_Product $product, int $qty, float $total): array {
         $is_variation = $product->is_type('variation');
         return [
-            'key' => 'noksha_' . $product->get_id(),
+            'key' => 'bepari_' . $product->get_id(),
             'product_id' => $is_variation ? $product->get_parent_id() : $product->get_id(),
             'variation_id' => $is_variation ? $product->get_id() : 0,
             'variation' => [],
@@ -146,14 +146,14 @@ final class WcRates {
         if (!$ok) {
             return [];
         }
-        return [new \WC_Shipping_Rate($method->get_rate_id(), $method->get_title() ?: __('Free shipping', 'noksha'), 0, [], $method->id, $method->get_instance_id())];
+        return [new \WC_Shipping_Rate($method->get_rate_id(), $method->get_title() ?: __('Free shipping', 'bepari'), 0, [], $method->id, $method->get_instance_id())];
     }
 
     public static function source(array $offer): string {
-        $source = (string) ($offer['shippingSource'] ?? self::SOURCE_NOKSHA);
+        $source = (string) ($offer['shippingSource'] ?? self::SOURCE_BEPARI);
         // A buyer who picks the delivery area pays that area's charge.
         if (!empty($offer['shippingChoice']) || !WcProduct::is_wc_offer($offer) || !in_array($source, [self::SOURCE_WC, self::SOURCE_AUTO], true)) {
-            return self::SOURCE_NOKSHA;
+            return self::SOURCE_BEPARI;
         }
         return $source;
     }

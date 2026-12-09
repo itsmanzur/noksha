@@ -1,14 +1,14 @@
 <?php
 /**
- * Matches Noksha district and upazila names to a courier's own place lists.
+ * Matches Bepari district and upazila names to a courier's own place lists.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Shipping;
+namespace Bepari\Shipping;
 
 final class NameMatch {
-    /** Bangladesh district spellings that differ between Noksha and courier lists. */
+    /** Bangladesh district spellings that differ between Bepari and courier lists. */
     private const ALIASES = [
         'chattogram' => 'chittagong',
         'cumilla' => 'comilla',

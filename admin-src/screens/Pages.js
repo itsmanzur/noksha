@@ -45,7 +45,7 @@ export function Pages({ t, go, locale }) {
       return undefined;
     }
     const close = (event) => {
-      if (event.type === 'keydown' ? event.key === 'Escape' : !event.target.closest('.nk-page-card.has-menu')) {
+      if (event.type === 'keydown' ? event.key === 'Escape' : !event.target.closest('.bpr-page-card.has-menu')) {
         setMenuId(0);
       }
     };
@@ -133,7 +133,7 @@ export function Pages({ t, go, locale }) {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'noksha-' + (page.slug || 'page-' + page.id) + '.json';
+      link.download = 'bepari-' + (page.slug || 'page-' + page.id) + '.json';
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -213,9 +213,9 @@ export function Pages({ t, go, locale }) {
 
   if (status === 'loading' && !pages.length) {
     return (
-      <div className="nk-screen">
+      <div className="bpr-screen">
         <Skeleton height={48} />
-        <div className="nk-grid-cards">
+        <div className="bpr-grid-cards">
           {[1, 2, 3].map((i) => (
             <Skeleton key={i} height={160} />
           ))}
@@ -227,17 +227,17 @@ export function Pages({ t, go, locale }) {
   if (status === 'error' && !pages.length) {
     return (
       <Card>
-        <p className="nk-muted">{error || t('common.error')}</p>
+        <p className="bpr-muted">{error || t('common.error')}</p>
         <Button onClick={() => load(1)}>{t('common.retry')}</Button>
       </Card>
     );
   }
 
   return (
-    <div className="nk-screen">
-      <header className="nk-screen-header">
+    <div className="bpr-screen">
+      <header className="bpr-screen-header">
         <h1>{t('pages.title')}</h1>
-        <div className="nk-screen-actions">
+        <div className="bpr-screen-actions">
           <Button variant="ghost" onClick={() => importRef.current && importRef.current.click()} disabled={busy}>{t('transfer.import')}</Button>
           <input ref={importRef} type="file" accept="application/json,.json" hidden aria-label={t('transfer.import')} onChange={importFile} />
           <Button variant="ghost" onClick={() => setBulkOpen(true)}>{t('bulk.open')}</Button>
@@ -246,14 +246,14 @@ export function Pages({ t, go, locale }) {
         </div>
       </header>
 
-      <div className="nk-filters nk-pages-filters">
+      <div className="bpr-filters bpr-pages-filters">
         <Input
           label={t('pages.search')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('pages.search')}
         />
-        <div className="nk-page-filter" role="group" aria-label={t('pages.status')}>
+        <div className="bpr-page-filter" role="group" aria-label={t('pages.status')}>
           {[['all', 'pages.filterAll'], ['publish', 'pages.filterLive'], ['draft', 'pages.filterDraft']].map(([key, label]) => (
             <button
               key={key}
@@ -266,7 +266,7 @@ export function Pages({ t, go, locale }) {
             </button>
           ))}
         </div>
-        <div className="nk-phone-actions" role="group" aria-label={t('pages.viewMode')}>
+        <div className="bpr-phone-actions" role="group" aria-label={t('pages.viewMode')}>
           <IconButton
             icon={LayoutGrid}
             aria-label={t('pages.viewGrid')}
@@ -289,12 +289,12 @@ export function Pages({ t, go, locale }) {
           action={<Button onClick={() => go('quick')}>{t('quick.open')}</Button>}
         />
       ) : view === 'grid' ? (
-        <div className="nk-grid-cards">
+        <div className="bpr-grid-cards">
           {filtered.map((page) => (
-            <article key={page.id} className={'nk-page-card' + (menuId === page.id ? ' has-menu' : '')}>
+            <article key={page.id} className={'bpr-page-card' + (menuId === page.id ? ' has-menu' : '')}>
               <button
                 type="button"
-                className="nk-page-card-thumb"
+                className="bpr-page-card-thumb"
                 aria-label={t('pages.edit') + ': ' + page.title}
                 onClick={() => go('pages/' + page.id)}
                 style={{
@@ -303,20 +303,20 @@ export function Pages({ t, go, locale }) {
                 }}
               >
                 {page.image ? null : (
-                  <span className="nk-page-card-ph" aria-hidden="true">
+                  <span className="bpr-page-card-ph" aria-hidden="true">
                     <i /><i /><i />
                   </span>
                 )}
-                <span className="nk-page-card-status">
+                <span className="bpr-page-card-status">
                   <StatusPill
                     status={page.status === 'publish' ? 'delivered' : 'pending'}
                     label={page.status === 'publish' ? t('pages.published') : t('pages.draft')}
                   />
                 </span>
-                <span className="nk-page-card-lang">{page.language === 'bn' ? 'বাংলা' : 'EN'}</span>
+                <span className="bpr-page-card-lang">{page.language === 'bn' ? 'বাংলা' : 'EN'}</span>
               </button>
-              <h3 className="nk-page-card-title" title={page.title}>{page.title || t('editor.untitled')}</h3>
-              <dl className="nk-page-card-stats">
+              <h3 className="bpr-page-card-title" title={page.title}>{page.title || t('editor.untitled')}</h3>
+              <dl className="bpr-page-card-stats">
                 <div>
                   <dt>{t('pages.visits')}</dt>
                   <dd>{formatNumber(page.visits, locale)}</dd>
@@ -330,13 +330,13 @@ export function Pages({ t, go, locale }) {
                   <dd>{formatNumber(page.conversion, locale)}%</dd>
                 </div>
               </dl>
-              <div className="nk-screen-actions nk-page-card-actions">
+              <div className="bpr-screen-actions bpr-page-card-actions">
                 <Button size="sm" onClick={() => go('pages/' + page.id)}>
                   {t('pages.edit')}
                 </Button>
                 {page.link || page.previewLink ? (
                   <a
-                    className="nk-ui-btn is-secondary is-sm nk-card-view"
+                    className="bpr-ui-btn is-secondary is-sm bpr-card-view"
                     href={page.link || page.previewLink}
                     target="_blank"
                     rel="noreferrer"
@@ -351,13 +351,13 @@ export function Pages({ t, go, locale }) {
                     onClick={() => setMenuId(menuId === page.id ? 0 : page.id)}
                   />
                   {menuId === page.id ? (
-                    <div className="nk-page-menu" role="menu">
-                      <div className="nk-detail-stack">
+                    <div className="bpr-page-menu" role="menu">
+                      <div className="bpr-detail-stack">
                         <Button variant="ghost" size="sm" onClick={() => { go('pages/' + page.id); setMenuId(0); }}>
                           {t('pages.edit')}
                         </Button>
                         {page.link || page.previewLink ? (
-                          <a className="nk-ui-btn is-ghost is-sm" href={page.link || page.previewLink} target="_blank" rel="noreferrer">
+                          <a className="bpr-ui-btn is-ghost is-sm" href={page.link || page.previewLink} target="_blank" rel="noreferrer">
                             {page.link ? t('pages.view') : t('pages.preview')}
                           </a>
                         ) : null}
@@ -408,11 +408,11 @@ export function Pages({ t, go, locale }) {
             orders: formatNumber(page.orders, locale),
             conversion: `${formatNumber(page.conversion, locale)}%`,
             actions: (
-              <div className="nk-row-actions">
+              <div className="bpr-row-actions">
                 <Button size="sm" onClick={() => go('pages/' + page.id)}>{t('pages.edit')}</Button>
                 {page.link || page.previewLink ? (
                   <a
-                    className="nk-ui-icon-btn is-md"
+                    className="bpr-ui-icon-btn is-md"
                     href={page.link || page.previewLink}
                     target="_blank"
                     rel="noreferrer"
@@ -421,7 +421,7 @@ export function Pages({ t, go, locale }) {
                   >
                     <ExternalLink size={18} aria-hidden />
                   </a>
-                ) : <span className="nk-row-gap" aria-hidden="true" />}
+                ) : <span className="bpr-row-gap" aria-hidden="true" />}
                 <IconButton icon={Copy} title={t('pages.duplicate')} aria-label={t('pages.duplicate')} disabled={busy} onClick={() => duplicatePage(page)} />
                 <IconButton icon={Link2} title={t('pages.copyLink')} aria-label={t('pages.copyLink')} onClick={() => copyLink(page)} />
                 <IconButton icon={Download} title={t('transfer.export')} aria-label={t('transfer.export')} onClick={() => exportPage(page)} />
@@ -433,13 +433,13 @@ export function Pages({ t, go, locale }) {
       )}
 
       {meta.totalPages > 1 ? (
-        <div className="nk-pager">
-          <span className="nk-muted">
+        <div className="bpr-pager">
+          <span className="bpr-muted">
             {t('pages.pageOf')
               .replace('{page}', formatNumber(meta.page, locale))
               .replace('{total}', formatNumber(meta.totalPages, locale))}
           </span>
-          <div className="nk-screen-actions">
+          <div className="bpr-screen-actions">
             <Button
               variant="secondary"
               size="sm"
@@ -477,7 +477,7 @@ export function Pages({ t, go, locale }) {
           </>
         }
       >
-        <div className="nk-detail-stack">
+        <div className="bpr-detail-stack">
           {myTemplates.length ? (
             <Select label={t('library.startFrom')} value={fromLibrary} onChange={(e) => setFromLibrary(e.target.value)}>
               <option value="">{t('library.builtIn')}</option>
@@ -489,7 +489,7 @@ export function Pages({ t, go, locale }) {
           {fromLibrary ? null : (
           <RadioCards
             legend={t('pages.templatePick')}
-            className="nk-template-picker"
+            className="bpr-template-picker"
             value={createTemplate}
             onChange={setCreateTemplate}
             options={templateOptions}
@@ -588,9 +588,9 @@ function FromProductsModal({ t, open, onClose, onMade, go, defaultLang }) {
       }
     >
       {result ? (
-        <div className="nk-detail-stack">
+        <div className="bpr-detail-stack">
           <p>{t('bulk.made').replace('{n}', String(result.made.length))}</p>
-          <ul className="nk-bulk-list">
+          <ul className="bpr-bulk-list">
             {result.made.map((row) => (
               <li key={row.pageId}>
                 <span>{row.title}</span>
@@ -599,34 +599,34 @@ function FromProductsModal({ t, open, onClose, onMade, go, defaultLang }) {
             ))}
           </ul>
           {result.failed.length ? (
-            <p className="nk-banner" role="alert">{t('bulk.failed').replace('{n}', String(result.failed.length))} {result.failed.map((row) => row.message).join(' ')}</p>
+            <p className="bpr-banner" role="alert">{t('bulk.failed').replace('{n}', String(result.failed.length))} {result.failed.map((row) => row.message).join(' ')}</p>
           ) : null}
         </div>
       ) : (
-        <div className="nk-detail-stack">
-          <p className="nk-muted">{t('bulk.help')}</p>
+        <div className="bpr-detail-stack">
+          <p className="bpr-muted">{t('bulk.help')}</p>
           <Input label={t('offer.wcSearch')} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('offer.wcSearchPlaceholder')} />
           <Select label={t('pages.language')} value={lang} onChange={(e) => setLang(e.target.value)}>
             <option value="en">{t('settings.english')}</option>
             <option value="bn">{t('settings.bangla')}</option>
           </Select>
-          {loading ? <p className="nk-muted">{t('common.loading')}</p> : null}
+          {loading ? <p className="bpr-muted">{t('common.loading')}</p> : null}
           {!loading && searchError ? (
-            <div className="nk-banner" role="alert">
+            <div className="bpr-banner" role="alert">
               <p>{t('common.error')}</p>
               <Button size="sm" variant="ghost" onClick={() => setAttempt((n) => n + 1)}>{t('common.retry')}</Button>
             </div>
           ) : null}
-          {!loading && !searchError && products.length === 0 ? <p className="nk-muted">{t('offer.wcNone')}</p> : null}
-          <ul className="nk-bulk-list">
+          {!loading && !searchError && products.length === 0 ? <p className="bpr-muted">{t('offer.wcNone')}</p> : null}
+          <ul className="bpr-bulk-list">
             {products.map((product) => (
               <li key={product.id}>
                 <label>
                   <input type="checkbox" checked={picked.includes(product.id)} onChange={() => toggle(product.id)} />
                   {' '}{product.name}
-                  {product.pages > 0 ? <em className="nk-tag">{t('bulk.hasPage').replace('{n}', String(product.pages))}</em> : null}
+                  {product.pages > 0 ? <em className="bpr-tag">{t('bulk.hasPage').replace('{n}', String(product.pages))}</em> : null}
                 </label>
-                <small className="nk-muted">{product.priceHtml}</small>
+                <small className="bpr-muted">{product.priceHtml}</small>
               </li>
             ))}
           </ul>

@@ -3,7 +3,7 @@ import { FieldWrap } from './FieldWrap';
 
 export function Toggle({ label, help, error, checked, onChange, disabled, id: idProp }) {
 	const autoId = useId();
-	const id = idProp || `nk-toggle-${autoId}`;
+	const id = idProp || `bpr-toggle-${autoId}`;
 	return createElement(
 		FieldWrap,
 		{ id, label, help, error },
@@ -14,12 +14,12 @@ export function Toggle({ label, help, error, checked, onChange, disabled, id: id
 					id,
 					type: 'button',
 					role: 'switch',
-					className: 'nk-ui-toggle' + (checked ? ' is-on' : ''),
+					className: 'bpr-ui-toggle' + (checked ? ' is-on' : ''),
 					'aria-checked': !!checked,
 					disabled,
 					onClick: () => onChange?.(!checked),
 				},
-				createElement('span', { className: 'nk-ui-toggle-thumb', 'aria-hidden': true }),
+				createElement('span', { className: 'bpr-ui-toggle-thumb', 'aria-hidden': true }),
 			),
 	);
 }

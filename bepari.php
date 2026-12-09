@@ -1,32 +1,32 @@
 <?php
 /**
- * Plugin Name: Noksha
- * Description: Bangladesh-first landing pages with checkout, payments, and analytics.
+ * Plugin Name: Bepari
+ * Description: Landing pages, COD orders, courier and SMS for Bangladeshi shops.
  * Version: 0.5.1
  * Requires at least: 6.6
  * Requires PHP: 8.1
- * Author: Noksha
- * Text Domain: noksha
+ * Author: Bepari
+ * Text Domain: bepari
  * Domain Path: /languages
  * License: GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  *
- * @package Noksha
+ * @package Bepari
  */
 
 if (!defined('ABSPATH')) {
     exit;
 }
 
-define('NOKSHA_VERSION', '0.5.1');
-define('NOKSHA_FILE', __FILE__);
-define('NOKSHA_DIR', plugin_dir_path(__FILE__));
-define('NOKSHA_URL', plugin_dir_url(__FILE__));
+define('BEPARI_VERSION', '0.5.1');
+define('BEPARI_FILE', __FILE__);
+define('BEPARI_DIR', plugin_dir_path(__FILE__));
+define('BEPARI_URL', plugin_dir_url(__FILE__));
 
 if (version_compare(PHP_VERSION, '8.1', '<')) {
     add_action('admin_notices', static function () {
         echo '<div class="notice notice-error"><p>' . esc_html(sprintf(
-            'Noksha needs PHP 8.1 or newer. This site is running PHP %s.',
+            'Bepari needs PHP 8.1 or newer. This site is running PHP %s.',
             PHP_VERSION
         )) . '</p></div>';
     });
@@ -34,12 +34,12 @@ if (version_compare(PHP_VERSION, '8.1', '<')) {
 }
 
 spl_autoload_register(static function (string $class): void {
-    $prefix = 'Noksha\\';
+    $prefix = 'Bepari\\';
     if (strncmp($class, $prefix, strlen($prefix)) !== 0) {
         return;
     }
     $relative = substr($class, strlen($prefix));
-    $path = NOKSHA_DIR . 'src/' . str_replace('\\', '/', $relative) . '.php';
+    $path = BEPARI_DIR . 'src/' . str_replace('\\', '/', $relative) . '.php';
     if (function_exists('wp_normalize_path')) {
         $path = wp_normalize_path($path);
     }
@@ -51,7 +51,7 @@ spl_autoload_register(static function (string $class): void {
 /**
  * Shorten text when the mbstring extension is turned off.
  */
-function noksha_clip(string $text, int $limit): string {
+function bepari_clip(string $text, int $limit): string {
     if (function_exists('mb_substr')) {
         return mb_substr($text, 0, $limit);
     }
@@ -61,20 +61,20 @@ function noksha_clip(string $text, int $limit): string {
 /**
  * Activation stays inside WordPress even when table setup fails.
  */
-function noksha_activate(): void {
+function bepari_activate(): void {
     try {
-        if (!is_file(NOKSHA_DIR . 'src/Activator.php')) {
+        if (!is_file(BEPARI_DIR . 'src/Activator.php')) {
             update_option(
-                'noksha_activation_error',
-                'Noksha is missing src/Activator.php. Copy the whole noksha folder into wp-content/plugins/noksha.',
+                'bepari_activation_error',
+                'Bepari is missing src/Activator.php. Copy the whole bepari folder into wp-content/plugins/bepari.',
                 false
             );
             return;
         }
-        \Noksha\Activator::activate();
-        delete_option('noksha_activation_error');
+        \Bepari\Activator::activate();
+        delete_option('bepari_activation_error');
     } catch (\Throwable $error) {
-        update_option('noksha_activation_error', $error->getMessage(), false);
+        update_option('bepari_activation_error', $error->getMessage(), false);
     }
 }
 
@@ -82,24 +82,24 @@ function noksha_activate(): void {
  * A caught error is shown once: a fault that is still there saves it again on the
  * next request, while an old one (a hiccup during an update) does not stay forever.
  */
-function noksha_activation_notice(): void {
-    $message = get_option('noksha_activation_error');
+function bepari_activation_notice(): void {
+    $message = get_option('bepari_activation_error');
     // Left for someone who can act on it.
     if (!is_string($message) || $message === '' || !current_user_can('activate_plugins')) {
         return;
     }
-    echo '<div class="notice notice-error"><p>' . esc_html('Noksha: ' . $message) . '</p></div>';
-    delete_option('noksha_activation_error');
+    echo '<div class="notice notice-error"><p>' . esc_html('Bepari: ' . $message) . '</p></div>';
+    delete_option('bepari_activation_error');
 }
 
-register_activation_hook(NOKSHA_FILE, 'noksha_activate');
-register_deactivation_hook(NOKSHA_FILE, ['Noksha\\Activator', 'deactivate']);
-add_action('admin_notices', 'noksha_activation_notice');
+register_activation_hook(BEPARI_FILE, 'bepari_activate');
+register_deactivation_hook(BEPARI_FILE, ['Bepari\\Activator', 'deactivate']);
+add_action('admin_notices', 'bepari_activation_notice');
 
 add_action('plugins_loaded', static function (): void {
     try {
-        Noksha\Plugin::instance()->boot();
+        Bepari\Plugin::instance()->boot();
     } catch (\Throwable $error) {
-        update_option('noksha_activation_error', $error->getMessage(), false);
+        update_option('bepari_activation_error', $error->getMessage(), false);
     }
 });

@@ -8,13 +8,13 @@
  * placed and before it ships. The tap must carry the order's key, so nobody
  * else can add to an order. The courier collects the extra amount.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Orders;
+namespace Bepari\Orders;
 
-use Noksha\Catalog\WcProduct;
-use Noksha\Pages\Repository as Pages;
+use Bepari\Catalog\WcProduct;
+use Bepari\Pages\Repository as Pages;
 
 final class Upsell {
     public const MINUTES = [15, 30, 60, 1440];
@@ -36,12 +36,12 @@ final class Upsell {
             'enabled' => !empty($upsell['enabled']),
             'source' => $from_store ? 'woocommerce' : 'custom',
             'productId' => $from_store ? $product_id : 0,
-            'name' => noksha_clip(sanitize_text_field((string) ($upsell['name'] ?? '')), 120),
+            'name' => bepari_clip(sanitize_text_field((string) ($upsell['name'] ?? '')), 120),
             'price' => round(max(0.0, min(1000000.0, (float) ($upsell['price'] ?? 0))), 2),
             'compareAt' => round(max(0.0, min(1000000.0, (float) ($upsell['compareAt'] ?? 0))), 2),
             'imageUrl' => esc_url_raw((string) ($upsell['imageUrl'] ?? '')),
-            'title' => noksha_clip(sanitize_text_field((string) ($upsell['title'] ?? '')), 120),
-            'text' => noksha_clip(sanitize_textarea_field((string) ($upsell['text'] ?? '')), 300),
+            'title' => bepari_clip(sanitize_text_field((string) ($upsell['title'] ?? '')), 120),
+            'text' => bepari_clip(sanitize_textarea_field((string) ($upsell['text'] ?? '')), 300),
             'minutes' => in_array($minutes, self::MINUTES, true) ? $minutes : 30,
         ];
     }
@@ -109,7 +109,7 @@ final class Upsell {
     public static function accept(array $order) {
         $offer = self::offer_for($order);
         if ($offer === null || !self::claim((int) $order['id'], 'taken')) {
-            return new \WP_Error('noksha_upsell_gone', 'This offer is no longer available.', ['status' => 409]);
+            return new \WP_Error('bepari_upsell_gone', 'This offer is no longer available.', ['status' => 409]);
         }
         global $wpdb;
         $id = (int) $order['id'];
@@ -125,7 +125,7 @@ final class Upsell {
         $before = (float) $row['total'];
         $total = round($before + $offer['price'], 2);
         if ((int) ($row['wc_order_id'] ?? 0) > 0) {
-            // WooCommerce works the new total out (and holds the stock); the Noksha row follows it.
+            // WooCommerce works the new total out (and holds the stock); the Bepari row follows it.
             $wc_total = WcBridge::add_line((int) $row['wc_order_id'], $offer['productId'], $offer['name'], $offer['price']);
             if ($wc_total !== null) {
                 $total = $wc_total;

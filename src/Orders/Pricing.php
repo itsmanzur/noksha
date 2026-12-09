@@ -6,10 +6,10 @@
  * The largest step that the quantity reaches is used. The same rule runs in
  * the browser (landing.js) so the page shows what checkout will charge.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Orders;
+namespace Bepari\Orders;
 
 final class Pricing {
     public const MAX_TIERS = 4;

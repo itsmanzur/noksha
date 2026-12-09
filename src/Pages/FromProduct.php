@@ -9,13 +9,13 @@
  * sample guarantee) is hidden, not left in. Pages are drafts: nothing goes
  * live before someone looks at it.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
-use Noksha\Catalog\WcProduct;
-use Noksha\Catalog\WcSuggest;
+use Bepari\Catalog\WcProduct;
+use Bepari\Catalog\WcSuggest;
 
 final class FromProduct {
     public const MAX = 20;
@@ -25,11 +25,11 @@ final class FromProduct {
      */
     public static function create(int $product_id, string $lang) {
         if (!WcProduct::active()) {
-            return new \WP_Error('noksha_wc_inactive', 'WooCommerce is not active.', ['status' => 400]);
+            return new \WP_Error('bepari_wc_inactive', 'WooCommerce is not active.', ['status' => 400]);
         }
         $product = wc_get_product($product_id);
         if (!$product || !in_array($product->get_type(), ['simple', 'variable'], true) || $product->get_status() !== 'publish') {
-            return new \WP_Error('noksha_not_found', 'Product not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Product not found.', ['status' => 404]);
         }
         $suggest = WcSuggest::for_product($product_id);
         if (is_wp_error($suggest)) {
@@ -106,7 +106,7 @@ final class FromProduct {
     public static function existing(array $product_ids): array {
         $out = [];
         foreach ($product_ids as $product_id) {
-            $pages = \Noksha\Front\CachePurge::pages_using((int) $product_id, ['publish', 'draft']);
+            $pages = \Bepari\Front\CachePurge::pages_using((int) $product_id, ['publish', 'draft']);
             if ($pages !== []) {
                 $out[(int) $product_id] = $pages;
             }

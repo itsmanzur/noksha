@@ -1,14 +1,14 @@
 <?php
 /**
- * Noksha district ids to WooCommerce's Bangladesh state codes ("BD-13" is Dhaka).
+ * Bepari district ids to WooCommerce's Bangladesh state codes ("BD-13" is Dhaka).
  *
  * WooCommerce translates state names, so matching by name fails on a Bangla
  * site. The ids in data/bd-geo.json are fixed, so this map is too.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Region;
+namespace Bepari\Region;
 
 final class WcStates {
     /** @var array<string, string> */
@@ -80,7 +80,7 @@ final class WcStates {
     ];
 
     /**
-     * WooCommerce state code for a Noksha district id, or '' when unknown.
+     * WooCommerce state code for a Bepari district id, or '' when unknown.
      */
     public static function code(string $district_id): string {
         return self::CODES[$district_id] ?? '';

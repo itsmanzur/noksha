@@ -4,16 +4,16 @@
  * visits the site, so a quiet site can send reminder and review SMS hours late.
  * A small task beats every ten minutes; long gaps between beats give it away.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Support;
+namespace Bepari\Support;
 
-use Noksha\Options;
+use Bepari\Options;
 
 final class CronWatch {
-    public const HOOK = 'noksha_heartbeat';
-    public const OPTION = 'noksha_cron';
+    public const HOOK = 'bepari_heartbeat';
+    public const OPTION = 'bepari_cron';
 
     /** No beat for this long means tasks are not running now. */
     private const SILENT = 30 * MINUTE_IN_SECONDS;
@@ -30,13 +30,13 @@ final class CronWatch {
 
     /** @param array<string, array<string, mixed>> $schedules */
     public static function schedule_interval(array $schedules): array {
-        $schedules['noksha_ten_minutes'] = ['interval' => 10 * MINUTE_IN_SECONDS, 'display' => 'Every 10 minutes (Noksha)'];
+        $schedules['bepari_ten_minutes'] = ['interval' => 10 * MINUTE_IN_SECONDS, 'display' => 'Every 10 minutes (Bepari)'];
         return $schedules;
     }
 
     public static function ensure_scheduled(): void {
         if (!wp_next_scheduled(self::HOOK)) {
-            wp_schedule_event(time() + MINUTE_IN_SECONDS, 'noksha_ten_minutes', self::HOOK);
+            wp_schedule_event(time() + MINUTE_IN_SECONDS, 'bepari_ten_minutes', self::HOOK);
         }
         if (get_option(self::OPTION) === false) {
             add_option(self::OPTION, ['started' => time(), 'last' => 0, 'gaps' => []], '', false);
@@ -63,10 +63,10 @@ final class CronWatch {
     public static function jobs(): array {
         $settings = Options::settings();
         $jobs = [];
-        if (\Noksha\Leads\Reminders::enabled()) {
+        if (\Bepari\Leads\Reminders::enabled()) {
             $jobs[] = 'reminders';
         }
-        if (\Noksha\Reviews\Reviews::enabled()) {
+        if (\Bepari\Reviews\Reviews::enabled()) {
             $jobs[] = 'reviews';
         }
         foreach (['manual_bkash', 'manual_nagad'] as $wallet) {

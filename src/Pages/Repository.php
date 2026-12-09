@@ -2,16 +2,16 @@
 /**
  * Reads and writes landing page documents.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
-use Noksha\Catalog\WcProduct;
+use Bepari\Catalog\WcProduct;
 
 final class Repository {
     /**
-     * A slug no other Noksha page has, drafts included. WordPress only makes slugs
+     * A slug no other Bepari page has, drafts included. WordPress only makes slugs
      * unique on publish, and a newer draft with the same slug takes over the
      * /offer/{slug}/ address: visitors get a 404 and signed-in admins see the draft.
      */
@@ -71,21 +71,21 @@ final class Repository {
         }
         self::write_meta((int) $id, $doc);
         // Its first save is the template being filled in; no version for that.
-        update_post_meta((int) $id, '_noksha_fresh', 1);
+        update_post_meta((int) $id, '_bepari_fresh', 1);
         return (int) $id;
     }
 
     /**
      * @param string $history 'auto' keeps the earlier state in the version history
      *                        (grouped while editing); 'none' skips it.
-     * @param bool   $stored  True when $input is a copy of data Noksha already saved (a page,
+     * @param bool   $stored  True when $input is a copy of data Bepari already saved (a page,
      *                        a library item, a version), not what the user sent: its scripts
      *                        were checked when first saved, so they are kept.
      */
     public static function update(int $id, array $input, string $history = 'auto', bool $stored = false): array|\WP_Error {
         $post = get_post($id);
         if (!$post || $post->post_type !== PostType::TYPE) {
-            return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Page not found.', ['status' => 404]);
         }
         $current = self::document($id);
         $doc = Sanitizer::document($input, $current, $stored);
@@ -95,9 +95,9 @@ final class Repository {
         }
         $status = ($input['status'] ?? $post->post_status) === 'publish' ? 'publish' : 'draft';
         // A page saved for the first time has no earlier state worth keeping.
-        $fresh = (bool) get_post_meta($id, '_noksha_fresh', true);
+        $fresh = (bool) get_post_meta($id, '_bepari_fresh', true);
         if ($fresh) {
-            delete_post_meta($id, '_noksha_fresh');
+            delete_post_meta($id, '_bepari_fresh');
         } elseif ($history !== 'none') {
             Versions::before_save(
                 $id,
@@ -114,8 +114,8 @@ final class Repository {
         // shop has not chosen a link of its own. After that it stays: it is shared and printed.
         $chosen = $slug !== $post->post_name;
         if ($chosen || $status === 'publish' || $post->post_status === 'publish') {
-            update_post_meta($id, '_noksha_slug_locked', 1);
-        } elseif ($title !== $post->post_title && !get_post_meta($id, '_noksha_slug_locked', true) && sanitize_title($title) !== '') {
+            update_post_meta($id, '_bepari_slug_locked', 1);
+        } elseif ($title !== $post->post_title && !get_post_meta($id, '_bepari_slug_locked', true) && sanitize_title($title) !== '') {
             $slug = sanitize_title($title);
         }
         $slug = self::unique_slug($slug, $id);
@@ -140,7 +140,7 @@ final class Repository {
     public static function duplicate(int $id, string $title = '') {
         $post = get_post($id);
         if (!$post || $post->post_type !== PostType::TYPE) {
-            return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Page not found.', ['status' => 404]);
         }
         $doc = self::document($id);
         $title = $title !== '' ? $title : $post->post_title . ' (2)';
@@ -183,7 +183,7 @@ final class Repository {
         }
         $post = get_post($id);
         if (!$post || $post->post_type !== PostType::TYPE) {
-            self::$payload_cache[$id] = new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+            self::$payload_cache[$id] = new \WP_Error('bepari_not_found', 'Page not found.', ['status' => 404]);
             return self::$payload_cache[$id];
         }
         $doc = self::document($id);
@@ -211,15 +211,15 @@ final class Repository {
     }
 
     public static function document(int $id): array {
-        $language = get_post_meta($id, '_noksha_language', true);
-        $motion = get_post_meta($id, '_noksha_motion', true);
-        $sections = get_post_meta($id, '_noksha_sections', true);
-        $checkout = get_post_meta($id, '_noksha_checkout', true);
-        $offer = get_post_meta($id, '_noksha_offer', true);
-        $tokens = get_post_meta($id, '_noksha_tokens', true);
-        $seo = get_post_meta($id, '_noksha_seo', true);
-        $ab = get_post_meta($id, '_noksha_ab', true);
-        $code = get_post_meta($id, '_noksha_code', true);
+        $language = get_post_meta($id, '_bepari_language', true);
+        $motion = get_post_meta($id, '_bepari_motion', true);
+        $sections = get_post_meta($id, '_bepari_sections', true);
+        $checkout = get_post_meta($id, '_bepari_checkout', true);
+        $offer = get_post_meta($id, '_bepari_offer', true);
+        $tokens = get_post_meta($id, '_bepari_tokens', true);
+        $seo = get_post_meta($id, '_bepari_seo', true);
+        $ab = get_post_meta($id, '_bepari_ab', true);
+        $code = get_post_meta($id, '_bepari_code', true);
         $doc = Sanitizer::document([
             'language' => is_string($language) ? $language : 'en',
             'motion' => is_string($motion) ? $motion : 'simple',
@@ -241,24 +241,24 @@ final class Repository {
         unset($doc['offer']['wc']);
         // A saved page must not be answered from a payload cached before the save.
         unset(self::$payload_cache[$id]);
-        update_post_meta($id, '_noksha_language', $doc['language']);
-        update_post_meta($id, '_noksha_motion', $doc['motion'] ?? 'simple');
+        update_post_meta($id, '_bepari_language', $doc['language']);
+        update_post_meta($id, '_bepari_motion', $doc['motion'] ?? 'simple');
         // wp_slash: post meta strips one level of backslashes, and scripts and HTML need theirs.
-        update_post_meta($id, '_noksha_sections', wp_slash($doc['sections']));
-        update_post_meta($id, '_noksha_checkout', $doc['checkout']);
-        update_post_meta($id, '_noksha_offer', $doc['offer']);
-        update_post_meta($id, '_noksha_seo', $doc['seo'] ?? Sanitizer::seo([]));
-        update_post_meta($id, '_noksha_ab', wp_slash($doc['ab'] ?? Sanitizer::ab([])));
+        update_post_meta($id, '_bepari_sections', wp_slash($doc['sections']));
+        update_post_meta($id, '_bepari_checkout', $doc['checkout']);
+        update_post_meta($id, '_bepari_offer', $doc['offer']);
+        update_post_meta($id, '_bepari_seo', $doc['seo'] ?? Sanitizer::seo([]));
+        update_post_meta($id, '_bepari_ab', wp_slash($doc['ab'] ?? Sanitizer::ab([])));
         $code = $doc['code'] ?? ['css' => '', 'js' => ''];
         if ($code['css'] === '' && $code['js'] === '') {
-            delete_post_meta($id, '_noksha_code');
+            delete_post_meta($id, '_bepari_code');
         } else {
-            update_post_meta($id, '_noksha_code', wp_slash($code));
+            update_post_meta($id, '_bepari_code', wp_slash($code));
         }
         if (is_array($doc['tokens'])) {
-            update_post_meta($id, '_noksha_tokens', $doc['tokens']);
+            update_post_meta($id, '_bepari_tokens', $doc['tokens']);
         } else {
-            delete_post_meta($id, '_noksha_tokens');
+            delete_post_meta($id, '_bepari_tokens');
         }
     }
 }

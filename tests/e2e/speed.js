@@ -9,13 +9,13 @@
 //
 // The time to the first byte is the server's (a local site is slow); the other
 // times also count from the start, so read them together with it.
-// Set NK_E2E_PORT like for the tests when the host name does not resolve.
+// Set BPR_E2E_PORT like for the tests when the host name does not resolve.
 const { chromium } = require('playwright');
 
 const RUNS = 3;
 const NETWORK = { offline: false, latency: 562.5, downloadThroughput: (1.44 * 1024 * 1024) / 8, uploadThroughput: (675 * 1024) / 8 };
-const host = process.env.NK_E2E_HOST || 'test.local';
-const port = process.env.NK_E2E_PORT || '';
+const host = process.env.BPR_E2E_HOST || 'test.local';
+const port = process.env.BPR_E2E_PORT || '';
 const args = port ? [`--host-resolver-rules=MAP ${host} 127.0.0.1:${port}`] : [];
 
 const kb = (bytes) => (bytes / 1024).toFixed(1) + ' KB';
@@ -52,16 +52,16 @@ async function once(browser, url) {
   });
 
   await page.addInitScript(() => {
-    window.__nkLcp = null;
+    window.__bprLcp = null;
     new PerformanceObserver((list) => {
       const entries = list.getEntries();
-      window.__nkLcp = entries[entries.length - 1].startTime;
+      window.__bprLcp = entries[entries.length - 1].startTime;
     }).observe({ type: 'largest-contentful-paint', buffered: true });
-    window.__nkShift = 0;
+    window.__bprShift = 0;
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
         if (!entry.hadRecentInput) {
-          window.__nkShift += entry.value;
+          window.__bprShift += entry.value;
         }
       }
     }).observe({ type: 'layout-shift', buffered: true });
@@ -75,10 +75,10 @@ async function once(browser, url) {
     return {
       ttfb: nav.responseStart,
       fcp: paint ? paint.startTime : null,
-      lcp: window.__nkLcp,
+      lcp: window.__bprLcp,
       domReady: nav.domContentLoadedEventEnd,
       load: nav.loadEventEnd,
-      shift: window.__nkShift,
+      shift: window.__bprShift,
       html: nav.encodedBodySize,
     };
   });

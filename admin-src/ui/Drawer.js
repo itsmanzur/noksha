@@ -22,29 +22,29 @@ export function Drawer({ open, onClose, title, children, width = 400, closeLabel
 
 	return createElement(
 		'div',
-		{ className: 'nk-ui-drawer-root' },
+		{ className: 'bpr-ui-drawer-root' },
 		createElement('button', {
 			type: 'button',
-			className: 'nk-ui-drawer-overlay',
+			className: 'bpr-ui-drawer-overlay',
 			'aria-label': closeLabel,
 			onClick: () => onClose?.(),
 		}),
 		createElement(
 			'aside',
 			{
-				className: 'nk-ui-drawer',
-				style: { '--nk-drawer-width': typeof width === 'number' ? `${width}px` : width },
+				className: 'bpr-ui-drawer',
+				style: { '--bpr-drawer-width': typeof width === 'number' ? `${width}px` : width },
 				role: 'dialog',
 				'aria-modal': true,
 				'aria-label': title || 'Drawer',
 			},
 			createElement(
 				'header',
-				{ className: 'nk-ui-drawer-header' },
-				title ? createElement('h2', { className: 'nk-ui-drawer-title' }, title) : null,
+				{ className: 'bpr-ui-drawer-header' },
+				title ? createElement('h2', { className: 'bpr-ui-drawer-title' }, title) : null,
 				createElement(IconButton, { icon: X, 'aria-label': closeLabel, onClick: () => onClose?.() }),
 			),
-			createElement('div', { className: 'nk-ui-drawer-body' }, children),
+			createElement('div', { className: 'bpr-ui-drawer-body' }, children),
 		),
 	);
 }

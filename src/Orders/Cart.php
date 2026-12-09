@@ -8,12 +8,12 @@
  *
  * The delivery area the buyer picks (when the page asks them to) is here too.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Orders;
+namespace Bepari\Orders;
 
-use Noksha\I18n\Catalog;
+use Bepari\I18n\Catalog;
 
 final class Cart {
     /** Products one page can list. */

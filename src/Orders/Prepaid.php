@@ -6,10 +6,10 @@
  * Taken off the products, not the delivery charge. The page script shows the
  * same amount; checkout works it out again and never trusts the browser's.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Orders;
+namespace Bepari\Orders;
 
 final class Prepaid {
     public const TYPES = ['off', 'fixed', 'percent'];
@@ -51,7 +51,7 @@ final class Prepaid {
         }
         $value = $rule['type'] === 'percent'
             ? rtrim(rtrim(number_format($rule['amount'], 2, '.', ''), '0'), '.') . '%'
-            : \Noksha\Pages\Renderer::money($rule['amount'], $lang);
-        return sprintf(\Noksha\I18n\Catalog::line($lang, 'prepaid_save'), $value);
+            : \Bepari\Pages\Renderer::money($rule['amount'], $lang);
+        return sprintf(\Bepari\I18n\Catalog::line($lang, 'prepaid_save'), $value);
     }
 }

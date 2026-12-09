@@ -2,12 +2,12 @@
 /**
  * Meta Conversions API Purchase events.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Analytics;
+namespace Bepari\Analytics;
 
-use Noksha\Options;
+use Bepari\Options;
 
 final class Capi {
     /** When a sale counts for the ads: at the order, once it is confirmed, or once it is delivered. */
@@ -50,7 +50,7 @@ final class Capi {
         global $wpdb;
         $marked = $wpdb->query($wpdb->prepare(
             'UPDATE %i SET purchase_sent_at = %s WHERE id = %d AND purchase_sent_at IS NULL',
-            \Noksha\Orders\Repository::table(),
+            \Bepari\Orders\Repository::table(),
             current_time('mysql'),
             (int) $order['id']
         ));
@@ -58,11 +58,11 @@ final class Capi {
             return;
         }
         if ($offer === []) {
-            $offer = (array) (\Noksha\Pages\Repository::document((int) ($order['page_id'] ?? 0))['offer'] ?? []);
+            $offer = (array) (\Bepari\Pages\Repository::document((int) ($order['page_id'] ?? 0))['offer'] ?? []);
         }
         $sent = self::purchase($order, $offer);
         if ($moment !== 'order' && $sent) {
-            \Noksha\Orders\Repository::add_note((int) $order['id'], sprintf('Purchase sent to Meta (order %s).', $status));
+            \Bepari\Orders\Repository::add_note((int) $order['id'], sprintf('Purchase sent to Meta (order %s).', $status));
         }
     }
 
@@ -71,7 +71,7 @@ final class Capi {
         if (self::moment() === 'order' || $old === $new) {
             return;
         }
-        $order = \Noksha\Orders\Repository::find($id);
+        $order = \Bepari\Orders\Repository::find($id);
         if ($order) {
             self::maybe_purchase($order);
         }
@@ -88,7 +88,7 @@ final class Capi {
 
         $event_id = (string) ($order['event_id'] ?? '');
         if ($event_id === '') {
-            $event_id = 'nk_' . (string) ($order['order_number'] ?? $order['id'] ?? wp_generate_uuid4());
+            $event_id = 'bpr_' . (string) ($order['order_number'] ?? $order['id'] ?? wp_generate_uuid4());
         }
 
         $phone = preg_replace('/\D+/', '', (string) ($order['phone'] ?? '')) ?? '';
@@ -145,7 +145,7 @@ final class Capi {
         if ($name !== '') {
             $custom['content_name'] = $name;
         }
-        $items = \Noksha\Orders\Repository::items((int) ($order['id'] ?? 0));
+        $items = \Bepari\Orders\Repository::items((int) ($order['id'] ?? 0));
         if ($items !== []) {
             $custom['contents'] = ContentId::contents($items, (int) ($order['page_id'] ?? 0));
             // Every product in the order, like the browser Purchase event.
@@ -193,9 +193,9 @@ final class Capi {
                 $body = json_decode((string) wp_remote_retrieve_body($response), true);
                 $note = $code === 200
                     ? 'Meta CAPI test: Purchase accepted (events received: ' . (int) ($body['events_received'] ?? 0) . ').'
-                    : 'Meta CAPI test failed (' . $code . '): ' . noksha_clip((string) ($body['error']['message'] ?? 'unknown error'), 200);
+                    : 'Meta CAPI test failed (' . $code . '): ' . bepari_clip((string) ($body['error']['message'] ?? 'unknown error'), 200);
             }
-            \Noksha\Orders\Repository::add_note((int) $order['id'], $note);
+            \Bepari\Orders\Repository::add_note((int) $order['id'], $note);
         }
         return true;
     }

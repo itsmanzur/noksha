@@ -2,15 +2,15 @@
 /**
  * Lightweight bootstrap for pure unit tests (no full WP stack required).
  *
- * @package Noksha
+ * @package Bepari
  */
 
 declare(strict_types=1);
 
 define('ABSPATH', __DIR__ . '/');
-define('NOKSHA_DIR', dirname(__DIR__) . '/');
-define('NOKSHA_URL', 'http://example.test/wp-content/plugins/noksha/');
-define('NOKSHA_VERSION', '0.1.3');
+define('BEPARI_DIR', dirname(__DIR__) . '/');
+define('BEPARI_URL', 'http://example.test/wp-content/plugins/bepari/');
+define('BEPARI_VERSION', '0.1.3');
 define('DAY_IN_SECONDS', 86400);
 define('MINUTE_IN_SECONDS', 60);
 
@@ -54,12 +54,12 @@ if (!function_exists('current_user_can')) {
         return false;
     }
 }
-if (!function_exists('noksha_clip')) {
-    function noksha_clip(string $text, int $limit): string {
+if (!function_exists('bepari_clip')) {
+    function bepari_clip(string $text, int $limit): string {
         return substr($text, 0, $limit);
     }
 }
 
-require_once NOKSHA_DIR . 'src/Region/Phone.php';
-require_once NOKSHA_DIR . 'src/Brand/Tokens.php';
-require_once NOKSHA_DIR . 'src/Pages/Sanitizer.php';
+require_once BEPARI_DIR . 'src/Region/Phone.php';
+require_once BEPARI_DIR . 'src/Brand/Tokens.php';
+require_once BEPARI_DIR . 'src/Pages/Sanitizer.php';

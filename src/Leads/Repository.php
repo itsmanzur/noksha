@@ -2,15 +2,15 @@
 /**
  * Incomplete checkout phone captures.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Leads;
+namespace Bepari\Leads;
 
 final class Repository {
     public static function table(): string {
         global $wpdb;
-        return $wpdb->prefix . 'noksha_leads';
+        return $wpdb->prefix . 'bepari_leads';
     }
 
     public static function capture(int $page_id, string $phone, string $session, string $name = ''): void {

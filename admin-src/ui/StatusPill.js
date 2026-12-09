@@ -1,26 +1,26 @@
 import { createElement } from '@wordpress/element';
 
 const STATUS_VAR = {
-	pending: '--nk-status-pending',
-	awaiting_payment: '--nk-status-awaiting',
-	confirmed: '--nk-status-confirmed',
-	no_answer: '--nk-status-no-answer',
-	fake: '--nk-status-fake',
-	paid: '--nk-status-paid',
-	shipped: '--nk-status-shipped',
-	delivered: '--nk-status-delivered',
-	returned: '--nk-status-returned',
-	cancelled: '--nk-status-cancelled',
+	pending: '--bpr-status-pending',
+	awaiting_payment: '--bpr-status-awaiting',
+	confirmed: '--bpr-status-confirmed',
+	no_answer: '--bpr-status-no-answer',
+	fake: '--bpr-status-fake',
+	paid: '--bpr-status-paid',
+	shipped: '--bpr-status-shipped',
+	delivered: '--bpr-status-delivered',
+	returned: '--bpr-status-returned',
+	cancelled: '--bpr-status-cancelled',
 };
 
 export function StatusPill({ status, label, className = '' }) {
-	const token = STATUS_VAR[status] || '--nk-status-pending';
+	const token = STATUS_VAR[status] || '--bpr-status-pending';
 	const text = label ?? status?.replace(/_/g, ' ');
 	return createElement(
 		'span',
 		{
-			className: ['nk-ui-status-pill', className].filter(Boolean).join(' '),
-			style: { '--nk-status-color': `var(${token})` },
+			className: ['bpr-ui-status-pill', className].filter(Boolean).join(' '),
+			style: { '--bpr-status-color': `var(${token})` },
 		},
 		text,
 	);

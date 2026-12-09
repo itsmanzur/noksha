@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Noksha\Pages\Sanitizer;
-use Noksha\Region\Phone;
+use Bepari\Pages\Sanitizer;
+use Bepari\Region\Phone;
 use PHPUnit\Framework\TestCase;
 
 final class SanitizerTest extends TestCase {

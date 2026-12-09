@@ -3,16 +3,16 @@
  * Creates the real WooCommerce order for a WooCommerce product sold on a
  * landing page, and keeps both orders' statuses in step.
  *
- * WooCommerce owns the items, totals and stock. The Noksha row stays as the
+ * WooCommerce owns the items, totals and stock. The Bepari row stays as the
  * page-level record (risk, OTP, courier, COD, funnel) and points at the WC
  * order through `wc_order_id`.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Orders;
+namespace Bepari\Orders;
 
-use Noksha\Catalog\WcProduct;
+use Bepari\Catalog\WcProduct;
 
 final class WcBridge {
     /** True while one side is writing to the other, so the hooks do not echo. */
@@ -30,11 +30,11 @@ final class WcBridge {
     ];
 
     /**
-     * Turn WooCommerce's order emails off while Noksha moves an order, when the
+     * Turn WooCommerce's order emails off while Bepari moves an order, when the
      * store asked for that (Settings > General).
      */
     private static function mute_emails(bool $always = false): void {
-        if (!$always && !empty(\Noksha\Options::settings()['woocommerce']['emails'])) {
+        if (!$always && !empty(\Bepari\Options::settings()['woocommerce']['emails'])) {
             return;
         }
         foreach (self::EMAIL_IDS as $id) {
@@ -52,7 +52,7 @@ final class WcBridge {
         if (!WcProduct::active()) {
             return;
         }
-        add_action('noksha_order_status_changed', [self::class, 'push'], 20, 3);
+        add_action('bepari_order_status_changed', [self::class, 'push'], 20, 3);
         add_action('woocommerce_order_status_changed', [self::class, 'pull'], 20, 4);
     }
 
@@ -61,19 +61,19 @@ final class WcBridge {
      */
     public static function declare_hpos_compat(): void {
         if (class_exists('\Automattic\WooCommerce\Utilities\FeaturesUtil')) {
-            \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', NOKSHA_FILE, true);
+            \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', BEPARI_FILE, true);
         }
     }
 
     /**
-     * Noksha status → WooCommerce status (without the "wc-" prefix).
+     * Bepari status → WooCommerce status (without the "wc-" prefix).
      *
      * `shipped` stays "processing" unless a site registers a status for it
-     * (filter `noksha_wc_shipped_status`), so WooCommerce's "completed" email
+     * (filter `bepari_wc_shipped_status`), so WooCommerce's "completed" email
      * is not sent before the parcel arrives.
      */
     public static function wc_status_for(string $status): string {
-        $shipped = (string) apply_filters('noksha_wc_shipped_status', 'processing');
+        $shipped = (string) apply_filters('bepari_wc_shipped_status', 'processing');
         return match ($status) {
             'pending', 'no_answer' => 'on-hold',
             'awaiting_payment' => 'pending',
@@ -87,10 +87,10 @@ final class WcBridge {
     }
 
     /**
-     * WooCommerce status → Noksha status, or '' when nothing should change.
+     * WooCommerce status → Bepari status, or '' when nothing should change.
      */
-    public static function noksha_status_for(string $wc_status, string $current): string {
-        $shipped = (string) apply_filters('noksha_wc_shipped_status', 'processing');
+    public static function bepari_status_for(string $wc_status, string $current): string {
+        $shipped = (string) apply_filters('bepari_wc_shipped_status', 'processing');
         if ($shipped !== 'processing' && $wc_status === $shipped) {
             return 'shipped';
         }
@@ -104,9 +104,9 @@ final class WcBridge {
     }
 
     /**
-     * Create the WooCommerce order for a Noksha order row.
+     * Create the WooCommerce order for a Bepari order row.
      *
-     * @param array<string, mixed>      $row   Noksha order row (already inserted).
+     * @param array<string, mixed>      $row   Bepari order row (already inserted).
      * @param array<string, mixed>      $offer Resolved offer (WcProduct::apply).
      * @param list<array{name:string,price:float,productId:int}> $bumps Paid add-ons chosen.
      * @param string                    $coupon WooCommerce coupon code, or ''.
@@ -114,18 +114,18 @@ final class WcBridge {
      */
     public static function create(array $row, array $offer, int $qty, array $bumps, string $method, string $coupon = '', float $tier = 0.0, array $rate = [], float $prepaid = 0.0) {
         if (!WcProduct::active()) {
-            return new \WP_Error('noksha_wc_inactive', 'WooCommerce is not active.');
+            return new \WP_Error('bepari_wc_inactive', 'WooCommerce is not active.');
         }
         $lines = [];
         foreach (Cart::lines($offer, $qty) as $line) {
             $product = wc_get_product($line['buyId']);
             if (!$product) {
-                return new \WP_Error('noksha_out_of_stock', 'Product not found.');
+                return new \WP_Error('bepari_out_of_stock', 'Product not found.');
             }
             $lines[] = [$product, (int) $line['qty'], (float) $line['price'] * (int) $line['qty']];
         }
         if ($lines === []) {
-            return new \WP_Error('noksha_out_of_stock', 'Product not found.');
+            return new \WP_Error('bepari_out_of_stock', 'Product not found.');
         }
 
         self::$syncing = true;
@@ -134,7 +134,7 @@ final class WcBridge {
             $order = wc_create_order([
                 'status' => 'pending',
                 'customer_note' => (string) ($row['customer_note'] ?? ''),
-                'created_via' => 'noksha',
+                'created_via' => 'bepari',
             ]);
             if (is_wp_error($order)) {
                 return $order;
@@ -162,8 +162,8 @@ final class WcBridge {
             $ship_item = new \WC_Order_Item_Shipping();
             // A WooCommerce zone rate keeps its own name and id; otherwise it is the page's delivery charge.
             $rate_id = (string) ($rate['id'] ?? '');
-            $ship_item->set_method_title((string) ($rate['label'] ?? '') !== '' ? (string) $rate['label'] : __('Delivery', 'noksha'));
-            $ship_item->set_method_id($rate_id !== '' ? (string) strtok($rate_id, ':') : 'noksha_delivery');
+            $ship_item->set_method_title((string) ($rate['label'] ?? '') !== '' ? (string) $rate['label'] : __('Delivery', 'bepari'));
+            $ship_item->set_method_id($rate_id !== '' ? (string) strtok($rate_id, ':') : 'bepari_delivery');
             if ($rate_id !== '' && str_contains($rate_id, ':')) {
                 $ship_item->set_instance_id((string) substr($rate_id, strpos($rate_id, ':') + 1));
             }
@@ -172,7 +172,7 @@ final class WcBridge {
 
             if ($tier > 0) {
                 $saving = new \WC_Order_Item_Fee();
-                $saving->set_name(__('Quantity discount', 'noksha'));
+                $saving->set_name(__('Quantity discount', 'bepari'));
                 $saving->set_amount(-$tier);
                 $saving->set_total(-$tier);
                 $saving->set_tax_status('none');
@@ -180,7 +180,7 @@ final class WcBridge {
             }
             if ($prepaid > 0) {
                 $early = new \WC_Order_Item_Fee();
-                $early->set_name(__('Prepaid discount', 'noksha'));
+                $early->set_name(__('Prepaid discount', 'bepari'));
                 $early->set_amount(-$prepaid);
                 $early->set_total(-$prepaid);
                 $early->set_tax_status('none');
@@ -192,23 +192,23 @@ final class WcBridge {
             $order->set_address($address, 'shipping');
 
             $order->set_currency('BDT');
-            $order->set_payment_method($method === 'cod' ? 'cod' : 'noksha_' . $method);
+            $order->set_payment_method($method === 'cod' ? 'cod' : 'bepari_' . $method);
             $order->set_payment_method_title(self::method_title($method));
             if (($row['trx_id'] ?? '') !== '') {
                 $order->set_transaction_id((string) $row['trx_id']);
             }
 
-            $order->update_meta_data('_noksha_order_id', (int) $row['id']);
-            $order->update_meta_data('_noksha_order_number', (string) $row['order_number']);
-            $order->update_meta_data('_noksha_page_id', (int) $row['page_id']);
-            $order->update_meta_data('_noksha_risk', (string) $row['risk']);
-            $order->update_meta_data('_noksha_otp_verified', (int) $row['otp_verified']);
-            $order->update_meta_data('_noksha_variant', (string) $row['variant']);
-            $order->update_meta_data('_noksha_attribution', (string) ($row['attribution'] ?? ''));
+            $order->update_meta_data('_bepari_order_id', (int) $row['id']);
+            $order->update_meta_data('_bepari_order_number', (string) $row['order_number']);
+            $order->update_meta_data('_bepari_page_id', (int) $row['page_id']);
+            $order->update_meta_data('_bepari_risk', (string) $row['risk']);
+            $order->update_meta_data('_bepari_otp_verified', (int) $row['otp_verified']);
+            $order->update_meta_data('_bepari_variant', (string) $row['variant']);
+            $order->update_meta_data('_bepari_attribution', (string) ($row['attribution'] ?? ''));
             // The page's own order-form fields, with their labels.
             $extra = json_decode((string) ($row['extra'] ?? ''), true);
             if (is_array($extra) && $extra !== []) {
-                $order->update_meta_data('_noksha_extra', $extra);
+                $order->update_meta_data('_bepari_extra', $extra);
                 $order->add_order_note(implode("\n", array_map(static fn($item) => $item['label'] . ': ' . $item['value'], $extra)));
             }
 
@@ -217,7 +217,7 @@ final class WcBridge {
                 // WooCommerce checks the coupon again on the real order (usage, dates, emails).
                 $applied = $order->apply_coupon($coupon);
                 if (is_wp_error($applied)) {
-                    return new \WP_Error('noksha_coupon_invalid', wp_strip_all_tags($applied->get_error_message()));
+                    return new \WP_Error('bepari_coupon_invalid', wp_strip_all_tags($applied->get_error_message()));
                 }
                 $order->calculate_totals(false);
             }
@@ -225,8 +225,8 @@ final class WcBridge {
             // status and transaction id, so nothing announces an order that may still fail.
             $order->set_status('pending');
             $order->add_order_note(sprintf(
-                /* translators: %s: Noksha order number. */
-                __('Placed on a Noksha landing page. Order %s.', 'noksha'),
+                /* translators: %s: Bepari order number. */
+                __('Placed on a Bepari landing page. Order %s.', 'bepari'),
                 (string) $row['order_number']
             ));
             $order->save();
@@ -240,7 +240,7 @@ final class WcBridge {
                 'total' => round((float) $order->get_total(), 2),
             ];
         } catch (\Throwable $error) {
-            return new \WP_Error('noksha_wc_order_failed', $error->getMessage());
+            return new \WP_Error('bepari_wc_order_failed', $error->getMessage());
         } finally {
             self::unmute_emails();
             self::$syncing = false;
@@ -248,10 +248,10 @@ final class WcBridge {
     }
 
     /**
-     * After the gateway succeeded and the Noksha order is saved: give the WooCommerce
+     * After the gateway succeeded and the Bepari order is saved: give the WooCommerce
      * order its real status and the payment's transaction id.
      *
-     * @param array<string, mixed> $row Final Noksha order row.
+     * @param array<string, mixed> $row Final Bepari order row.
      */
     public static function finalize(array $row): void {
         $wc_id = (int) ($row['wc_order_id'] ?? 0);
@@ -271,12 +271,12 @@ final class WcBridge {
                 $order->set_status($target);
             }
             $advance = (float) ($row['advance'] ?? 0);
-            if ($advance > 0 && $order->get_meta('_noksha_advance') === '') {
-                $order->update_meta_data('_noksha_advance', $advance);
-                $order->update_meta_data('_noksha_advance_method', (string) ($row['advance_method'] ?? ''));
+            if ($advance > 0 && $order->get_meta('_bepari_advance') === '') {
+                $order->update_meta_data('_bepari_advance', $advance);
+                $order->update_meta_data('_bepari_advance_method', (string) ($row['advance_method'] ?? ''));
                 $order->add_order_note(sprintf(
                     /* translators: 1: amount, 2: wallet name, 3: transaction id, 4: amount the courier collects. */
-                    __('Advance %1$s by %2$s, transaction %3$s. The courier collects %4$s.', 'noksha'),
+                    __('Advance %1$s by %2$s, transaction %3$s. The courier collects %4$s.', 'bepari'),
                     wc_price($advance),
                     self::method_title((string) ($row['advance_method'] ?? '')),
                     $trx,
@@ -319,7 +319,7 @@ final class WcBridge {
             $order->calculate_totals(false);
             $order->add_order_note(sprintf(
                 /* translators: 1: product name, 2: price. */
-                __('The buyer added %1$s (%2$s) after the order.', 'noksha'),
+                __('The buyer added %1$s (%2$s) after the order.', 'bepari'),
                 $name,
                 wc_price($price)
             ));
@@ -346,7 +346,7 @@ final class WcBridge {
         // The buyer never had this order, so no email about it, whatever the store setting.
         self::mute_emails(true);
         try {
-            $order->update_status('cancelled', 'Noksha: ' . $reason);
+            $order->update_status('cancelled', 'Bepari: ' . $reason);
             // Give the held stock back. Safe to call twice: it only restores items
             // still marked as reduced.
             wc_increase_stock_levels($order->get_id());
@@ -357,7 +357,7 @@ final class WcBridge {
     }
 
     /**
-     * Noksha changed status → move the WooCommerce order.
+     * Bepari changed status → move the WooCommerce order.
      */
     public static function push(int $id, string $old, string $new): void {
         if (self::$syncing) {
@@ -380,19 +380,19 @@ final class WcBridge {
         self::mute_emails();
         try {
             /**
-             * Fires before the WooCommerce order follows a Noksha status change.
+             * Fires before the WooCommerce order follows a Bepari status change.
              * A store can copy the courier and tracking code onto the order here.
              *
              * @param \WC_Order            $order WooCommerce order.
-             * @param array<string, mixed> $row   Noksha order row.
-             * @param string               $new   New Noksha status.
+             * @param array<string, mixed> $row   Bepari order row.
+             * @param string               $new   New Bepari status.
              */
-            do_action('noksha_wc_before_push', $order, $row, $new);
+            do_action('bepari_wc_before_push', $order, $row, $new);
             $trx = (string) ($row['trx_id'] ?? '');
             if ($trx !== '' && $order->get_transaction_id() !== $trx) {
                 $order->set_transaction_id($trx);
             }
-            $order->update_status($target, sprintf('Noksha: %s → %s. ', $old, $new));
+            $order->update_status($target, sprintf('Bepari: %s → %s. ', $old, $new));
             if ($new === 'paid' && !$order->get_date_paid()) {
                 $order->set_date_paid(time());
                 $order->save();
@@ -408,7 +408,7 @@ final class WcBridge {
     }
 
     /**
-     * WooCommerce changed status → move the Noksha order.
+     * WooCommerce changed status → move the Bepari order.
      *
      * @param \WC_Order $order
      */
@@ -416,21 +416,21 @@ final class WcBridge {
         if (self::$syncing || !$order instanceof \WC_Order) {
             return;
         }
-        $noksha_id = (int) $order->get_meta('_noksha_order_id');
-        if ($noksha_id <= 0) {
+        $bepari_id = (int) $order->get_meta('_bepari_order_id');
+        if ($bepari_id <= 0) {
             return;
         }
-        $row = Repository::find($noksha_id);
+        $row = Repository::find($bepari_id);
         if (!$row) {
             return;
         }
-        $target = self::noksha_status_for($to, (string) $row['status']);
+        $target = self::bepari_status_for($to, (string) $row['status']);
         if ($target === '' || $target === $row['status']) {
             return;
         }
         self::$syncing = true;
         try {
-            // Completing in WooCommerce means the parcel arrived. Noksha only allows
+            // Completing in WooCommerce means the parcel arrived. Bepari only allows
             // … → confirmed → shipped → delivered, so walk the missing steps quietly
             // (no SMS for each), then make the delivered change as usual.
             if ($target === 'delivered') {
@@ -440,20 +440,20 @@ final class WcBridge {
                     default => [],
                 };
                 foreach ($steps as $step) {
-                    Repository::update($noksha_id, ['status' => $step], false, 'wc');
+                    Repository::update($bepari_id, ['status' => $step], false, 'wc');
                 }
                 if ($steps !== []) {
-                    Repository::add_note($noksha_id, sprintf('Completed in WooCommerce: %s → %s → delivered', (string) $row['status'], implode(' → ', $steps)));
+                    Repository::add_note($bepari_id, sprintf('Completed in WooCommerce: %s → %s → delivered', (string) $row['status'], implode(' → ', $steps)));
                 }
             }
-            Repository::update($noksha_id, ['status' => $target], true, 'wc');
+            Repository::update($bepari_id, ['status' => $target], true, 'wc');
         } finally {
             self::$syncing = false;
         }
     }
 
     /**
-     * Link for the Noksha order screen.
+     * Link for the Bepari order screen.
      */
     public static function edit_url(int $wc_id): string {
         if ($wc_id <= 0 || !WcProduct::active()) {
@@ -479,7 +479,7 @@ final class WcBridge {
             'address_1' => (string) ($row['address'] ?? ''),
             'address_2' => $upazila,
             'city' => $district !== '' ? $district : $upazila,
-            'state' => \Noksha\Region\WcStates::code((string) ($row['district_id'] ?? '')),
+            'state' => \Bepari\Region\WcStates::code((string) ($row['district_id'] ?? '')),
             'postcode' => '',
             'country' => 'BD',
             'email' => (string) ($row['email'] ?? ''),
@@ -489,7 +489,7 @@ final class WcBridge {
 
     private static function method_title(string $method): string {
         return match ($method) {
-            'cod' => __('Cash on delivery', 'noksha'),
+            'cod' => __('Cash on delivery', 'bepari'),
             'manual_bkash' => 'bKash',
             'manual_nagad' => 'Nagad',
             'sslcommerz' => 'SSLCommerz',

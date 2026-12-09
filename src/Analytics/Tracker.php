@@ -2,12 +2,12 @@
 /**
  * First-party page views, checkout starts, and order totals.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Analytics;
+namespace Bepari\Analytics;
 
-use Noksha\Orders\Repository as Orders;
+use Bepari\Orders\Repository as Orders;
 
 final class Tracker {
     /** Below this many visits a conversion rate is noise, so it is reported as null. */
@@ -15,7 +15,7 @@ final class Tracker {
 
     public static function table(): string {
         global $wpdb;
-        return $wpdb->prefix . 'noksha_events';
+        return $wpdb->prefix . 'bepari_events';
     }
 
     public static function record(int $page_id, string $event, string $session, string $variant = ''): void {
@@ -27,7 +27,7 @@ final class Tracker {
         $row = [
             'page_id' => $page_id,
             'event_name' => $event,
-            'session_id' => noksha_clip($session, 64),
+            'session_id' => bepari_clip($session, 64),
             'created_at' => current_time('mysql'),
         ];
         if (self::has_variant_column()) {
@@ -44,7 +44,7 @@ final class Tracker {
      */
     public static function record_reach(int $page_id, string $session, array $section_ids): void {
         global $wpdb;
-        $session = noksha_clip($session, 64);
+        $session = bepari_clip($session, 64);
         if ($session === '') {
             return;
         }
@@ -114,7 +114,7 @@ final class Tracker {
 
     public static function ensure(int $page_id, string $event, string $session, string $variant = ''): void {
         global $wpdb;
-        $session = noksha_clip($session, 64);
+        $session = bepari_clip($session, 64);
         if ($session === '' || !in_array($event, ['page_view', 'checkout_start', 'order_placed'], true)) {
             return;
         }

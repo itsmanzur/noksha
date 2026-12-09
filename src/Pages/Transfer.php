@@ -7,13 +7,13 @@
  * and SKU: on the same site the id is used, elsewhere the SKU is looked up,
  * and without a match the page imports without the product.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
 final class Transfer {
-    public const FORMAT = 'noksha-page';
+    public const FORMAT = 'bepari-page';
     public const VERSION = 1;
     public const MAX_BYTES = 2000000;
 
@@ -23,7 +23,7 @@ final class Transfer {
     public static function export(int $page_id) {
         $post = get_post($page_id);
         if (!$post || $post->post_type !== PostType::TYPE) {
-            return new \WP_Error('noksha_not_found', 'Page not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Page not found.', ['status' => 404]);
         }
         $doc = Repository::document($page_id);
         $offer = $doc['offer'];
@@ -75,13 +75,13 @@ final class Transfer {
      */
     public static function import($data, string $title = '') {
         if (!is_array($data) || ($data['format'] ?? '') !== self::FORMAT || !is_array($data['sections'] ?? null)) {
-            return new \WP_Error('noksha_bad_file', 'This is not a Noksha page file.', ['status' => 400]);
+            return new \WP_Error('bepari_bad_file', 'This is not a Bepari page file.', ['status' => 400]);
         }
         if ((int) ($data['version'] ?? 0) > self::VERSION) {
-            return new \WP_Error('noksha_bad_file', 'This file is from a newer Noksha. Update the plugin first.', ['status' => 400]);
+            return new \WP_Error('bepari_bad_file', 'This file is from a newer Bepari. Update the plugin first.', ['status' => 400]);
         }
         if (strlen((string) wp_json_encode($data)) > self::MAX_BYTES) {
-            return new \WP_Error('noksha_bad_file', 'The file is too large.', ['status' => 400]);
+            return new \WP_Error('bepari_bad_file', 'The file is too large.', ['status' => 400]);
         }
         $offer = is_array($data['offer'] ?? null) ? $data['offer'] : [];
         [$offer, $kept, $dropped] = self::match_product($offer, ($data['site'] ?? '') === self::site());

@@ -2,13 +2,13 @@
 /**
  * Order storage.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Orders;
+namespace Bepari\Orders;
 
-use Noksha\Notify\Sms;
-use Noksha\Region\Phone;
+use Bepari\Notify\Sms;
+use Bepari\Region\Phone;
 
 final class Repository {
     public const STATUSES = [
@@ -42,22 +42,22 @@ final class Repository {
 
     public static function table(): string {
         global $wpdb;
-        return $wpdb->prefix . 'noksha_orders';
+        return $wpdb->prefix . 'bepari_orders';
     }
 
     public static function items_table(): string {
         global $wpdb;
-        return $wpdb->prefix . 'noksha_order_items';
+        return $wpdb->prefix . 'bepari_order_items';
     }
 
     public static function payments_table(): string {
         global $wpdb;
-        return $wpdb->prefix . 'noksha_payments';
+        return $wpdb->prefix . 'bepari_payments';
     }
 
     public static function notes_table(): string {
         global $wpdb;
-        return $wpdb->prefix . 'noksha_order_notes';
+        return $wpdb->prefix . 'bepari_order_notes';
     }
 
     public static function can_transition(string $from, string $to): bool {
@@ -148,7 +148,7 @@ final class Repository {
         $wpdb->update(self::table(), $fields, ['id' => $id]);
         if ($note_status && $new_status !== $old_status) {
             self::add_note($id, sprintf('Status: %s → %s', $old_status, $new_status));
-            do_action('noksha_order_status_changed', $id, $old_status, $new_status);
+            do_action('bepari_order_status_changed', $id, $old_status, $new_status);
         }
         return true;
     }
@@ -175,20 +175,20 @@ final class Repository {
         if ($note === '' || $order_id <= 0) {
             return;
         }
-        if (!\Noksha\Activator::has_table('order_notes')) {
+        if (!\Bepari\Activator::has_table('order_notes')) {
             return;
         }
         global $wpdb;
         $wpdb->insert(self::notes_table(), [
             'order_id' => $order_id,
             'user_id' => $user_id > 0 ? $user_id : get_current_user_id(),
-            'note' => noksha_clip($note, 2000),
+            'note' => bepari_clip($note, 2000),
             'created_at' => current_time('mysql'),
         ]);
     }
 
     public static function notes(int $order_id): array {
-        if (!\Noksha\Activator::has_table('order_notes')) {
+        if (!\Bepari\Activator::has_table('order_notes')) {
             return [];
         }
         global $wpdb;
@@ -301,7 +301,7 @@ final class Repository {
 
     public static function next_number(): string {
         do {
-            $number = 'NK-' . wp_date('ymd') . '-' . strtoupper(wp_generate_password(4, false, false));
+            $number = 'BP-' . wp_date('ymd') . '-' . strtoupper(wp_generate_password(4, false, false));
         } while (self::find_by_number($number));
         return $number;
     }
@@ -411,8 +411,8 @@ final class Repository {
         $summary['consignmentId'] = (string) ($row['consignment_id'] ?? '');
         $summary['courierStatus'] = (string) ($row['courier_status'] ?? '');
         $summary['language'] = (string) ($row['language'] ?? 'en');
-        $summary['fraud'] = \Noksha\Fraud\Blacklist::score((string) $row['phone'], (string) $row['risk']);
-        $summary['buyerHistory'] = \Noksha\Fraud\History::of((string) $row['phone'], (int) $row['id']);
+        $summary['fraud'] = \Bepari\Fraud\Blacklist::score((string) $row['phone'], (string) $row['risk']);
+        $summary['buyerHistory'] = \Bepari\Fraud\History::of((string) $row['phone'], (int) $row['id']);
         $summary['variant'] = (string) ($row['variant'] ?? '');
         $summary['otpVerified'] = (int) ($row['otp_verified'] ?? 0) === 1;
         $summary['codReceived'] = array_key_exists('cod_received', $row) && $row['cod_received'] !== null
@@ -430,7 +430,7 @@ final class Repository {
         $summary['notes'] = self::notes((int) $row['id']);
         $summary['allowedStatuses'] = self::TRANSITIONS[(string) $row['status']] ?? [];
         // The buyer's confirm link, to send by hand (WhatsApp) as well.
-        $summary['confirmLink'] = \Noksha\Front\BuyerConfirm::link($row);
+        $summary['confirmLink'] = \Bepari\Front\BuyerConfirm::link($row);
         $payment = self::payment((int) $row['id']);
         $summary['paymentStatus'] = $payment['status'] ?? '';
         return $summary;
@@ -566,14 +566,14 @@ final class Repository {
         if (array_key_exists('customer_name', $fields)) {
             $name = sanitize_text_field((string) $fields['customer_name']);
             if ($name === '') {
-                return new \WP_Error('noksha_invalid_name', 'Name is required.', ['status' => 400]);
+                return new \WP_Error('bepari_invalid_name', 'Name is required.', ['status' => 400]);
             }
             $out['customer_name'] = $name;
         }
         if (array_key_exists('phone', $fields)) {
             $phone = Phone::normalize((string) $fields['phone']);
             if (Phone::error($phone)) {
-                return new \WP_Error('noksha_invalid_phone', 'Invalid phone.', ['status' => 400]);
+                return new \WP_Error('bepari_invalid_phone', 'Invalid phone.', ['status' => 400]);
             }
             $out['phone'] = $phone;
         }

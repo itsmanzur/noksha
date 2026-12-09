@@ -2,10 +2,10 @@
 /**
  * Courier driver contract.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Shipping;
+namespace Bepari\Shipping;
 
 interface Courier {
     public function id(): string;

@@ -4,14 +4,14 @@
  *
  * Secrets are stored in a separate option with autoload disabled.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha;
+namespace Bepari;
 
 final class Options {
-    public const SETTINGS = 'noksha_settings';
-    public const SECRETS = 'noksha_secrets';
+    public const SETTINGS = 'bepari_settings';
+    public const SECRETS = 'bepari_secrets';
 
     public static function default_settings(): array {
         return [
@@ -20,7 +20,7 @@ final class Options {
             'default_language' => str_starts_with((string) get_locale(), 'bn') ? 'bn' : 'en',
             'store_name' => '',
             'sandbox' => true,
-            // Landing pages load only Noksha's files (faster on slow phones).
+            // Landing pages load only Bepari's files (faster on slow phones).
             'lean_pages' => true,
             'fraud_history' => true,
             // Days to keep page-view records and unfinished orders (0 = for ever).
@@ -53,7 +53,7 @@ final class Options {
             ],
             'sms' => [
                 'enabled' => false,
-                'sender' => 'Noksha',
+                'sender' => 'Bepari',
                 'otp_mode' => 'risk',
                 'otp_ttl' => 300,
                 // The "order placed" SMS carries a link to confirm or cancel the order.
@@ -112,7 +112,7 @@ final class Options {
     }
 
     public static function onboarding(): array {
-        $stored = get_option('noksha_onboarding', []);
+        $stored = get_option('bepari_onboarding', []);
         if (!is_array($stored)) {
             $stored = [];
         }
@@ -125,7 +125,7 @@ final class Options {
         ], $stored);
         // Read from the pages themselves: is one live?
         $board['page'] = get_posts([
-            'post_type' => \Noksha\Pages\PostType::TYPE,
+            'post_type' => \Bepari\Pages\PostType::TYPE,
             'post_status' => 'publish',
             'numberposts' => 1,
             'fields' => 'ids',
@@ -146,7 +146,7 @@ final class Options {
         }
         if (!$board['test_order']) {
             global $wpdb;
-            $table = $wpdb->prefix . 'noksha_orders';
+            $table = $wpdb->prefix . 'bepari_orders';
             $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
             if ($found === $table) {
                 $count = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table}");
@@ -167,7 +167,7 @@ final class Options {
             'pixels' => array_key_exists('pixels', $input) ? !empty($input['pixels']) : !empty($current['pixels']),
             'shared' => array_key_exists('shared', $input) ? !empty($input['shared']) : !empty($current['shared']),
         ];
-        update_option('noksha_onboarding', $next, false);
+        update_option('bepari_onboarding', $next, false);
         return $next + ['page' => $current['page']];
     }
 
@@ -198,26 +198,26 @@ final class Options {
      */
     public static function secret_constants(): array {
         return [
-            'sslcommerz_store_id' => 'NOKSHA_SSLCOMMERZ_STORE_ID',
-            'sslcommerz_store_passwd' => 'NOKSHA_SSLCOMMERZ_PASS',
-            'meta_capi_token' => 'NOKSHA_META_CAPI_TOKEN',
-            'sms_api_key' => 'NOKSHA_SMS_API_KEY',
-            'steadfast_api_key' => 'NOKSHA_STEADFAST_API_KEY',
-            'steadfast_secret_key' => 'NOKSHA_STEADFAST_SECRET_KEY',
-            'pathao_client_id' => 'NOKSHA_PATHAO_CLIENT_ID',
-            'pathao_client_secret' => 'NOKSHA_PATHAO_CLIENT_SECRET',
-            'pathao_username' => 'NOKSHA_PATHAO_USERNAME',
-            'pathao_password' => 'NOKSHA_PATHAO_PASSWORD',
-            'redx_api_key' => 'NOKSHA_REDX_API_KEY',
-            'courier_webhook_secret' => 'NOKSHA_COURIER_WEBHOOK_SECRET',
-            'bkash_app_key' => 'NOKSHA_BKASH_APP_KEY',
-            'bkash_app_secret' => 'NOKSHA_BKASH_APP_SECRET',
-            'bkash_username' => 'NOKSHA_BKASH_USERNAME',
-            'bkash_password' => 'NOKSHA_BKASH_PASSWORD',
-            'nagad_merchant_id' => 'NOKSHA_NAGAD_MERCHANT_ID',
-            'nagad_merchant_private_key' => 'NOKSHA_NAGAD_MERCHANT_PRIVATE_KEY',
-            'nagad_pg_public_key' => 'NOKSHA_NAGAD_PG_PUBLIC_KEY',
-            'nagad_verify_url' => 'NOKSHA_NAGAD_VERIFY_URL',
+            'sslcommerz_store_id' => 'BEPARI_SSLCOMMERZ_STORE_ID',
+            'sslcommerz_store_passwd' => 'BEPARI_SSLCOMMERZ_PASS',
+            'meta_capi_token' => 'BEPARI_META_CAPI_TOKEN',
+            'sms_api_key' => 'BEPARI_SMS_API_KEY',
+            'steadfast_api_key' => 'BEPARI_STEADFAST_API_KEY',
+            'steadfast_secret_key' => 'BEPARI_STEADFAST_SECRET_KEY',
+            'pathao_client_id' => 'BEPARI_PATHAO_CLIENT_ID',
+            'pathao_client_secret' => 'BEPARI_PATHAO_CLIENT_SECRET',
+            'pathao_username' => 'BEPARI_PATHAO_USERNAME',
+            'pathao_password' => 'BEPARI_PATHAO_PASSWORD',
+            'redx_api_key' => 'BEPARI_REDX_API_KEY',
+            'courier_webhook_secret' => 'BEPARI_COURIER_WEBHOOK_SECRET',
+            'bkash_app_key' => 'BEPARI_BKASH_APP_KEY',
+            'bkash_app_secret' => 'BEPARI_BKASH_APP_SECRET',
+            'bkash_username' => 'BEPARI_BKASH_USERNAME',
+            'bkash_password' => 'BEPARI_BKASH_PASSWORD',
+            'nagad_merchant_id' => 'BEPARI_NAGAD_MERCHANT_ID',
+            'nagad_merchant_private_key' => 'BEPARI_NAGAD_MERCHANT_PRIVATE_KEY',
+            'nagad_pg_public_key' => 'BEPARI_NAGAD_PG_PUBLIC_KEY',
+            'nagad_verify_url' => 'BEPARI_NAGAD_VERIFY_URL',
         ];
     }
 
@@ -260,7 +260,7 @@ final class Options {
                 'ga4' => self::ga4((string) ($pixels['ga4'] ?? '')),
                 'tiktok' => preg_replace('/[^A-Za-z0-9]/', '', (string) ($pixels['tiktok'] ?? '')) ?? '',
                 'meta_test' => substr(preg_replace('/[^A-Za-z0-9]/', '', (string) ($pixels['meta_test'] ?? '')) ?? '', 0, 20),
-                'purchase_when' => in_array((string) ($pixels['purchase_when'] ?? $current['pixels']['purchase_when'] ?? 'order'), \Noksha\Analytics\Capi::MOMENTS, true)
+                'purchase_when' => in_array((string) ($pixels['purchase_when'] ?? $current['pixels']['purchase_when'] ?? 'order'), \Bepari\Analytics\Capi::MOMENTS, true)
                     ? (string) ($pixels['purchase_when'] ?? $current['pixels']['purchase_when'] ?? 'order')
                     : 'order',
             ],
@@ -276,16 +276,16 @@ final class Options {
             ],
             'sms' => [
                 'enabled' => array_key_exists('enabled', $sms) ? !empty($sms['enabled']) : !empty($current['sms']['enabled']),
-                'sender' => sanitize_text_field((string) ($sms['sender'] ?? $current['sms']['sender'] ?? 'Noksha')),
+                'sender' => sanitize_text_field((string) ($sms['sender'] ?? $current['sms']['sender'] ?? 'Bepari')),
                 'otp_mode' => in_array(($sms['otp_mode'] ?? $current['sms']['otp_mode'] ?? 'risk'), ['off', 'risk', 'always'], true)
                     ? (string) ($sms['otp_mode'] ?? $current['sms']['otp_mode'] ?? 'risk')
                     : 'risk',
                 'otp_ttl' => max(120, min(900, (int) ($sms['otp_ttl'] ?? $current['sms']['otp_ttl'] ?? 300))),
                 'confirm_link' => array_key_exists('confirm_link', $sms) ? !empty($sms['confirm_link']) : !empty($current['sms']['confirm_link']),
-                'review_delay' => in_array((int) ($sms['review_delay'] ?? $current['sms']['review_delay'] ?? 24), \Noksha\Reviews\Reviews::DELAYS, true)
+                'review_delay' => in_array((int) ($sms['review_delay'] ?? $current['sms']['review_delay'] ?? 24), \Bepari\Reviews\Reviews::DELAYS, true)
                     ? (int) ($sms['review_delay'] ?? $current['sms']['review_delay'] ?? 24)
                     : 24,
-                'reminder_delay' => in_array((int) ($sms['reminder_delay'] ?? $current['sms']['reminder_delay'] ?? 60), \Noksha\Leads\Reminders::DELAYS, true)
+                'reminder_delay' => in_array((int) ($sms['reminder_delay'] ?? $current['sms']['reminder_delay'] ?? 60), \Bepari\Leads\Reminders::DELAYS, true)
                     ? (int) ($sms['reminder_delay'] ?? $current['sms']['reminder_delay'] ?? 60)
                     : 60,
                 'low_balance' => max(0, min(100000, (int) ($sms['low_balance'] ?? $current['sms']['low_balance'] ?? 100))),
@@ -348,7 +348,7 @@ final class Options {
         }
         update_option(self::SECRETS, $secrets, false);
         if ((string) ($secrets['sms_api_key'] ?? '') !== $old_sms_key) {
-            \Noksha\Notify\SmsBalance::forget();
+            \Bepari\Notify\SmsBalance::forget();
         }
 
         $onboarding = self::onboarding();
@@ -360,7 +360,7 @@ final class Options {
         if (($next['pixels']['meta'] ?? '') !== '' || ($next['pixels']['ga4'] ?? '') !== '' || ($next['pixels']['tiktok'] ?? '') !== '') {
             $onboarding['pixels'] = true;
         }
-        update_option('noksha_onboarding', $onboarding, false);
+        update_option('bepari_onboarding', $onboarding, false);
 
         return self::public_settings();
     }
@@ -370,8 +370,8 @@ final class Options {
         $input = is_array($input) ? $input : [];
         $current = is_array($current) ? $current : [];
         $pick = static function (string $key) use ($input, $current): int {
-            $value = (int) ($input[$key] ?? $current[$key] ?? \Noksha\Support\Cleanup::DEFAULT_DAYS);
-            return in_array($value, \Noksha\Support\Cleanup::CHOICES, true) ? $value : \Noksha\Support\Cleanup::DEFAULT_DAYS;
+            $value = (int) ($input[$key] ?? $current[$key] ?? \Bepari\Support\Cleanup::DEFAULT_DAYS);
+            return in_array($value, \Bepari\Support\Cleanup::CHOICES, true) ? $value : \Bepari\Support\Cleanup::DEFAULT_DAYS;
         };
         return ['events_days' => $pick('events_days'), 'leads_days' => $pick('leads_days')];
     }
@@ -379,14 +379,14 @@ final class Options {
     /** @param mixed $input @param mixed $current */
     private static function sms_events($input, $current): array {
         $out = [];
-        foreach (\Noksha\Notify\Sms::EVENTS as $event) {
+        foreach (\Bepari\Notify\Sms::EVENTS as $event) {
             $row = is_array($input) && is_array($input[$event] ?? null)
                 ? $input[$event]
                 : (is_array($current) && is_array($current[$event] ?? null) ? $current[$event] : []);
             $out[$event] = [
-                'enabled' => array_key_exists('enabled', $row) ? !empty($row['enabled']) : !in_array($event, \Noksha\Notify\Sms::OFF_BY_DEFAULT, true),
-                'en' => noksha_clip(sanitize_textarea_field((string) ($row['en'] ?? '')), 320),
-                'bn' => noksha_clip(sanitize_textarea_field((string) ($row['bn'] ?? '')), 320),
+                'enabled' => array_key_exists('enabled', $row) ? !empty($row['enabled']) : !in_array($event, \Bepari\Notify\Sms::OFF_BY_DEFAULT, true),
+                'en' => bepari_clip(sanitize_textarea_field((string) ($row['en'] ?? '')), 320),
+                'bn' => bepari_clip(sanitize_textarea_field((string) ($row['bn'] ?? '')), 320),
             ];
         }
         return $out;
@@ -400,23 +400,23 @@ final class Options {
         $settings['ssl_ready'] = $settings['has_ssl_password'] && $settings['sslcommerz_store_id'] !== '';
         $settings['has_meta_capi_token'] = ($secrets['meta_capi_token'] ?? '') !== '';
         $settings['has_sms_key'] = ($secrets['sms_api_key'] ?? '') !== '';
-        $settings['sms_defaults'] = \Noksha\Notify\Sms::defaults();
+        $settings['sms_defaults'] = \Bepari\Notify\Sms::defaults();
         $settings['has_bkash_api'] = ($secrets['bkash_app_key'] ?? '') !== '' && ($secrets['bkash_app_secret'] ?? '') !== '';
         $settings['has_nagad_api'] = ($secrets['nagad_merchant_id'] ?? '') !== '';
         $settings['has_courier_webhook_secret'] = ($secrets['courier_webhook_secret'] ?? '') !== '';
         $settings['walletVerify'] = [
-            'bkash' => \Noksha\Payments\WalletVerifier::ready('manual_bkash'),
-            'nagad' => \Noksha\Payments\WalletVerifier::ready('manual_nagad'),
+            'bkash' => \Bepari\Payments\WalletVerifier::ready('manual_bkash'),
+            'nagad' => \Bepari\Payments\WalletVerifier::ready('manual_nagad'),
         ];
         $settings['webhookUrls'] = [
-            'steadfast' => rest_url('noksha/v1/webhooks/steadfast'),
-            'pathao' => rest_url('noksha/v1/webhooks/pathao'),
-            'redx' => rest_url('noksha/v1/webhooks/redx'),
+            'steadfast' => rest_url('bepari/v1/webhooks/steadfast'),
+            'pathao' => rest_url('bepari/v1/webhooks/pathao'),
+            'redx' => rest_url('bepari/v1/webhooks/redx'),
         ];
-        $settings['shipping'] = \Noksha\Shipping\Manager::public_status();
+        $settings['shipping'] = \Bepari\Shipping\Manager::public_status();
         $settings['onboarding'] = self::onboarding();
         // Where buyers follow their orders.
-        $settings['trackUrl'] = \Noksha\Front\TrackOrder::url();
+        $settings['trackUrl'] = \Bepari\Front\TrackOrder::url();
         $settings['can_settings'] = Caps::can_settings();
         $settings['locked_by_constant'] = self::locked_secrets();
         $settings['has_secrets'] = [];

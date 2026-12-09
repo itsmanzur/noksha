@@ -15,7 +15,7 @@ export function Combobox({
 }) {
 	const autoId = useId();
 	const listId = `${autoId}-listbox`;
-	const inputId = `nk-combobox-${autoId}`;
+	const inputId = `bpr-combobox-${autoId}`;
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState('');
 	const rootRef = useRef(null);
@@ -57,15 +57,15 @@ export function Combobox({
 				'div',
 				{
 					ref: rootRef,
-					className: 'nk-ui-combobox' + (open ? ' is-open' : '') + (error ? ' is-error' : ''),
+					className: 'bpr-ui-combobox' + (open ? ' is-open' : '') + (error ? ' is-error' : ''),
 				},
 				createElement(
 					'div',
-					{ className: 'nk-ui-combobox-control' },
+					{ className: 'bpr-ui-combobox-control' },
 					createElement('input', {
 						id: inputId,
 						type: 'text',
-						className: 'nk-ui-input nk-ui-combobox-input',
+						className: 'bpr-ui-input bpr-ui-combobox-input',
 						role: 'combobox',
 						'aria-autocomplete': 'list',
 						'aria-expanded': open,
@@ -89,7 +89,7 @@ export function Combobox({
 							}
 						},
 					}),
-					createElement(ChevronDown, { className: 'nk-ui-combobox-chevron', size: 16, 'aria-hidden': true }),
+					createElement(ChevronDown, { className: 'bpr-ui-combobox-chevron', size: 16, 'aria-hidden': true }),
 				),
 				open
 					? createElement(
@@ -97,7 +97,7 @@ export function Combobox({
 							{
 								id: listId,
 								role: 'listbox',
-								className: 'nk-ui-combobox-list',
+								className: 'bpr-ui-combobox-list',
 							},
 							filtered.length
 								? filtered.map((opt) => {
@@ -109,7 +109,7 @@ export function Combobox({
 												key: String(val),
 												role: 'option',
 												'aria-selected': active,
-												className: 'nk-ui-combobox-option' + (active ? ' is-active' : ''),
+												className: 'bpr-ui-combobox-option' + (active ? ' is-active' : ''),
 												onMouseDown: (e) => {
 													e.preventDefault();
 													pick(opt);
@@ -118,7 +118,7 @@ export function Combobox({
 											getOptionLabel(opt),
 										);
 									})
-								: createElement('li', { className: 'nk-ui-combobox-empty', role: 'presentation' }, 'No results'),
+								: createElement('li', { className: 'bpr-ui-combobox-empty', role: 'presentation' }, 'No results'),
 						)
 					: null,
 			),

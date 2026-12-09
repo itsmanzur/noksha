@@ -2,12 +2,12 @@
 /**
  * Which gateways a page may offer.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Payments;
+namespace Bepari\Payments;
 
-use Noksha\Options;
+use Bepari\Options;
 
 final class Manager {
     public function get(string $id): ?Gateway {

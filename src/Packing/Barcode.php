@@ -2,10 +2,10 @@
 /**
  * Inline CODE128-B barcode SVG (no external libraries).
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Packing;
+namespace Bepari\Packing;
 
 final class Barcode {
     private const START_B = 104;

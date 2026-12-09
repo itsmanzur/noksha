@@ -54,7 +54,7 @@ export function Settings({ t, locale }) {
   const [smsKey, setSmsKey] = useState('');
   const [uiFont, setUiFont] = useState(readUiFont);
   const [uiSize, setUiSize] = useState(readUiSize);
-  const [bnDigits, setBnDigits] = useState(() => window.localStorage.getItem('noksha_bn_digits') === '1');
+  const [bnDigits, setBnDigits] = useState(() => window.localStorage.getItem('bepari_bn_digits') === '1');
   const [saving, setSaving] = useState(false);
   const [testPhone, setTestPhone] = useState('');
   const [testing, setTesting] = useState(false);
@@ -84,7 +84,7 @@ export function Settings({ t, locale }) {
         setSettings(data);
         setCapiToken('');
         setSmsKey('');
-        const digits = window.localStorage.getItem('noksha_bn_digits') === '1';
+        const digits = window.localStorage.getItem('bepari_bn_digits') === '1';
         setBnDigits(digits);
         setBaseline(snapshot(data, '', '', digits));
         setStatus('ready');
@@ -141,7 +141,7 @@ export function Settings({ t, locale }) {
         setSettings(data);
         setCapiToken('');
         setSmsKey('');
-        window.localStorage.setItem('noksha_bn_digits', bnDigits ? '1' : '0');
+        window.localStorage.setItem('bepari_bn_digits', bnDigits ? '1' : '0');
         const nextBaseline = snapshot(data, '', '', bnDigits);
         setBaseline(nextBaseline);
         success(t('settings.saved'));
@@ -155,7 +155,7 @@ export function Settings({ t, locale }) {
 
   if (status === 'error') {
     return (
-      <div className="nk-screen">
+      <div className="bpr-screen">
         <h1>{t('settings.title')}</h1>
         <Card>
           <p>{error}</p>
@@ -167,7 +167,7 @@ export function Settings({ t, locale }) {
 
   if (!settings || status === 'loading') {
     return (
-      <div className="nk-screen">
+      <div className="bpr-screen">
         <h1>{t('settings.title')}</h1>
         <Skeleton height={320} />
       </div>
@@ -183,7 +183,7 @@ export function Settings({ t, locale }) {
   let panel = null;
   if (tab === 'general') {
     panel = (
-      <Card className="nk-settings-card" title={t('settings.tabGeneral')}>
+      <Card className="bpr-settings-card" title={t('settings.tabGeneral')}>
         <Select
           label={t('settings.language')}
           value={settings.default_language}
@@ -217,11 +217,11 @@ export function Settings({ t, locale }) {
           help={t('settings.storeNameHelp')}
           value={settings.store_name || ''}
           onChange={(e) => patch({ store_name: e.target.value })}
-          placeholder={typeof window !== 'undefined' ? (window.nokshaBoot?.storeName || '') : ''}
+          placeholder={typeof window !== 'undefined' ? (window.bepariBoot?.storeName || '') : ''}
         />
         <div>
           <CopyField label={t('settings.trackUrl')} value={settings.trackUrl || ''} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} />
-          <p className="nk-muted" style={{ margin: '4px 0 0' }}>{t('settings.trackUrlHelp')}</p>
+          <p className="bpr-muted" style={{ margin: '4px 0 0' }}>{t('settings.trackUrlHelp')}</p>
         </div>
         <Toggle
           label={t('settings.wcEmails')}
@@ -235,7 +235,7 @@ export function Settings({ t, locale }) {
           checked={bnDigits}
           onChange={setBnDigits}
         />
-        <p className="nk-muted">{t('settings.regionHelp')}</p>
+        <p className="bpr-muted">{t('settings.regionHelp')}</p>
         <Select label={t('settings.region')} value="bd" disabled>
           <option value="bd">{t('settings.regionBd')}</option>
         </Select>
@@ -243,8 +243,8 @@ export function Settings({ t, locale }) {
     );
   } else if (tab === 'tracking') {
     panel = (
-      <Card className="nk-settings-card" title={t('settings.pixels')}>
-        <p className="nk-muted">{t('settings.pixelsHelp')}</p>
+      <Card className="bpr-settings-card" title={t('settings.pixels')}>
+        <p className="bpr-muted">{t('settings.pixelsHelp')}</p>
         <Input
           label={t('settings.meta')}
           value={settings.pixels?.meta || ''}
@@ -277,7 +277,7 @@ export function Settings({ t, locale }) {
           onChange={setCapiToken}
         />
         <RadioCards
-          name="nk-purchase-when"
+          name="bpr-purchase-when"
           legend={t('settings.purchaseWhen')}
           value={settings.pixels?.purchase_when || 'order'}
           onChange={(value) => patch({ pixels: { ...settings.pixels, purchase_when: value } })}
@@ -287,17 +287,17 @@ export function Settings({ t, locale }) {
             description: t('settings.purchaseWhen.' + value + 'Help'),
           }))}
         />
-        <p className="nk-muted">{t('settings.purchaseWhenHelp')}</p>
+        <p className="bpr-muted">{t('settings.purchaseWhenHelp')}</p>
         {(settings.pixels?.purchase_when || 'order') !== 'order'
           && !((settings.pixels?.meta || '').trim() && (settings.has_meta_capi_token || capiToken.trim() || settings.locked_by_constant?.meta_capi_token)) ? (
-            <p className="nk-note-warn" role="status">{t('settings.purchaseWhenNeedsToken')}</p>
+            <p className="bpr-note-warn" role="status">{t('settings.purchaseWhenNeedsToken')}</p>
           ) : null}
       </Card>
     );
   } else if (tab === 'sms') {
     panel = (
-      <Card className="nk-settings-card" title={t('payments.sms')}>
-        <p className="nk-muted">{t('payments.smsHelp')}</p>
+      <Card className="bpr-settings-card" title={t('payments.sms')}>
+        <p className="bpr-muted">{t('payments.smsHelp')}</p>
         <Toggle
           label={t('payments.smsEnabled')}
           checked={Boolean(settings.sms?.enabled)}
@@ -336,7 +336,7 @@ export function Settings({ t, locale }) {
           onChange={(e) => patch({ sms: { ...(settings.sms || {}), low_balance: Math.max(0, Number(e.target.value) || 0) } })}
         />
         <h3 style={{ margin: '20px 0 4px' }}>{t('sms.testTitle')}</h3>
-        <p className="nk-muted" style={{ margin: 0 }}>{t('sms.testHelp')}</p>
+        <p className="bpr-muted" style={{ margin: 0 }}>{t('sms.testHelp')}</p>
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
           <Input
             label={t('sms.testPhone')}
@@ -354,9 +354,9 @@ export function Settings({ t, locale }) {
           checked={Boolean(settings.sms?.confirm_link)}
           onChange={(v) => patch({ sms: { ...(settings.sms || {}), confirm_link: v } })}
         />
-        <p className="nk-muted" style={{ margin: 0 }}>{t('sms.confirmHelp')}</p>
+        <p className="bpr-muted" style={{ margin: 0 }}>{t('sms.confirmHelp')}</p>
         <h3 style={{ margin: '24px 0 4px' }}>{t('sms.eventsTitle')}</h3>
-        <p className="nk-muted" style={{ margin: 0 }}>{t('sms.eventsHelp')}</p>
+        <p className="bpr-muted" style={{ margin: 0 }}>{t('sms.eventsHelp')}</p>
         {SMS_EVENTS.map((event) => {
           const row = settings.sms?.events?.[event] || {};
           const defaults = settings.sms_defaults?.[event] || {};
@@ -367,7 +367,7 @@ export function Settings({ t, locale }) {
             },
           });
           return (
-            <div key={event} style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--nk-border)' }}>
+            <div key={event} style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--bpr-border)' }}>
               <Toggle
                 label={t(`sms.event.${event}`)}
                 help={event === 'cancelled' ? t('sms.cancelledHelp') : (event === 'abandoned' ? t('sms.abandonedHelp') : (event === 'review' ? t('sms.reviewHelp') : undefined))}
@@ -419,8 +419,8 @@ export function Settings({ t, locale }) {
     );
   } else if (tab === 'fraud') {
     panel = (
-      <Card className="nk-settings-card" title={t('settings.tabFraud')}>
-        <p className="nk-muted">{t('settings.fraudHelp')}</p>
+      <Card className="bpr-settings-card" title={t('settings.tabFraud')}>
+        <p className="bpr-muted">{t('settings.fraudHelp')}</p>
         <Toggle
           label={t('settings.fraudHistory')}
           help={t('settings.fraudHistoryHelp')}
@@ -434,8 +434,8 @@ export function Settings({ t, locale }) {
   } else {
     panel = (
       <>
-      <Card className="nk-settings-card" title={t('settings.tabAdvanced')}>
-        <p className="nk-muted">{t('settings.advancedHelp')}</p>
+      <Card className="bpr-settings-card" title={t('settings.tabAdvanced')}>
+        <p className="bpr-muted">{t('settings.advancedHelp')}</p>
         <Toggle
           label={t('settings.leanPages')}
           help={t('settings.leanPagesHelp')}
@@ -448,7 +448,7 @@ export function Settings({ t, locale }) {
           checked={Boolean(settings.remove_data)}
           onChange={(v) => patch({ remove_data: v })}
         />
-        <div className="nk-screen-actions">
+        <div className="bpr-screen-actions">
           <Button variant="secondary" onClick={() => { window.location.hash = '#/payments'; }}>{t('nav.payments')}</Button>
           <Button variant="secondary" onClick={() => { window.location.hash = '#/brand'; }}>{t('nav.brand')}</Button>
         </div>
@@ -464,12 +464,12 @@ export function Settings({ t, locale }) {
   }
 
   return (
-    <form className="nk-screen" onSubmit={save}>
-      <header className="nk-screen-header">
+    <form className="bpr-screen" onSubmit={save}>
+      <header className="bpr-screen-header">
         <h1>{t('settings.title')}</h1>
       </header>
-      <div className="nk-settings-layout">
-        <nav className="nk-settings-nav" aria-label={t('settings.title')}>
+      <div className="bpr-settings-layout">
+        <nav className="bpr-settings-nav" aria-label={t('settings.title')}>
           {TABS.map((item) => (
             <button
               key={item.id}
@@ -484,8 +484,8 @@ export function Settings({ t, locale }) {
         <div>{panel}</div>
       </div>
       {dirty ? (
-        <div className="nk-sticky-save">
-          <span className="nk-muted">{t('settings.unsaved')}</span>
+        <div className="bpr-sticky-save">
+          <span className="bpr-muted">{t('settings.unsaved')}</span>
           <Button type="button" variant="secondary" onClick={discard}>{t('settings.discard')}</Button>
           <Button type="submit" disabled={saving}>{saving ? t('editor.saving') : t('common.save')}</Button>
         </div>

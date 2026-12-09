@@ -260,15 +260,15 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 
 	if (status === 'loading') {
 		return (
-			<div className="nk-detail-stack" aria-busy="true">
-				<p className="nk-muted">{t('common.loading')}</p>
+			<div className="bpr-detail-stack" aria-busy="true">
+				<p className="bpr-muted">{t('common.loading')}</p>
 			</div>
 		);
 	}
 
 	if (status === 'error' || !detail) {
 		return (
-			<div className="nk-detail-stack" role="alert">
+			<div className="bpr-detail-stack" role="alert">
 				<p>{error || t('common.error')}</p>
 				<Button variant="secondary" onClick={reload}>
 					{t('common.retry')}
@@ -299,8 +299,8 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 	const statusLabel = (key) => t('status.' + key);
 
 	return (
-		<div className={['nk-detail-stack', variant === 'page' ? 'nk-screen' : ''].filter(Boolean).join(' ')}>
-			<header className="nk-screen-header">
+		<div className={['bpr-detail-stack', variant === 'page' ? 'bpr-screen' : ''].filter(Boolean).join(' ')}>
+			<header className="bpr-screen-header">
 				<div>
 					{variant === 'page' ? (
 						<Button variant="ghost" size="sm" onClick={() => go('orders')}>
@@ -308,7 +308,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 						</Button>
 					) : null}
 					<h1 style={{ margin: variant === 'page' ? '8px 0 0' : 0 }}>{detail.number}</h1>
-					<p className="nk-muted" style={{ margin: '4px 0 0', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+					<p className="bpr-muted" style={{ margin: '4px 0 0', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
 						<StatusPill status={detail.status} label={statusLabel(detail.status)} />
 						<span>{formatRelative(detail.createdAt, locale)}</span>
 						{detail.risk === 'review' ? (
@@ -320,7 +320,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 						{detail.otpVerified ? <Badge variant="success">{t('orders.otpOk')}</Badge> : null}
 					</p>
 				</div>
-				<div className="nk-screen-actions">
+				<div className="bpr-screen-actions">
 					{variant === 'drawer' ? (
 						<>
 							<Button variant="ghost" size="sm" onClick={() => go('orders/' + detail.id)}>
@@ -346,7 +346,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 				</div>
 			</header>
 
-			<div className="nk-action-needed">
+			<div className="bpr-action-needed">
 				{detail.status === 'pending' ? (
 					<>
 						<Button loading={busy} onClick={() => updateStatus('confirmed')}>
@@ -368,7 +368,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 							copyLabel={t('common.copy')}
 							copiedLabel={t('common.copied')}
 						/>
-						<p className="nk-muted" style={{ margin: '4px 0 0' }}>{t('orders.confirmLinkHelp')}</p>
+						<p className="bpr-muted" style={{ margin: '4px 0 0' }}>{t('orders.confirmLinkHelp')}</p>
 					</div>
 				) : null}
 				{walletPending ? (
@@ -403,12 +403,12 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 					</div>
 				) : null}
 				{detail.discount > 0 ? (
-					<p className="nk-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>
+					<p className="bpr-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>
 						<strong>{t('orders.discount')}:</strong> −{money(detail.discount)}{detail.coupon ? ' · ' + t('orders.coupon') + ' ' + detail.coupon : ''}
 					</p>
 				) : null}
 				{detail.wcOrderId > 0 ? (
-					<p className="nk-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>
+					<p className="bpr-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>
 						<strong>{t('orders.wcOrder')}:</strong>{' '}
 						{detail.wcEditUrl ? (
 							<a href={detail.wcEditUrl} target="_blank" rel="noreferrer">#{detail.wcOrderId}</a>
@@ -418,7 +418,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 					</p>
 				) : null}
 				{detail.status === 'shipped' && detail.trackingCode ? (
-					<p className="nk-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>
+					<p className="bpr-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>
 						<strong>{t('orders.tracking')}:</strong> {detail.trackingCode}
 						{detail.courier ? ` · ${t('courier.' + detail.courier) || detail.courier}` : ''}
 					</p>
@@ -436,9 +436,9 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 				) : null}
 			</div>
 
-			<div className="nk-split-2">
+			<div className="bpr-split-2">
 				<Card title={t('orders.customer')}>
-					<form className="nk-inline-edit" onSubmit={saveCustomer}>
+					<form className="bpr-inline-edit" onSubmit={saveCustomer}>
 						<Input
 							label={t('field.name')}
 							value={customer.name}
@@ -449,11 +449,11 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 							value={customer.phone}
 							onChange={(e) => setCustomer((c) => ({ ...c, phone: e.target.value }))}
 						/>
-						<div className="nk-phone-actions">
-							<a href={telUrl(customer.phone)} className="nk-ui-btn is-secondary is-sm">
+						<div className="bpr-phone-actions">
+							<a href={telUrl(customer.phone)} className="bpr-ui-btn is-secondary is-sm">
 								{t('orders.call')}
 							</a>
-							<a href={waMeUrl(customer.phone)} target="_blank" rel="noopener noreferrer" className="nk-ui-btn is-secondary is-sm">
+							<a href={waMeUrl(customer.phone)} target="_blank" rel="noopener noreferrer" className="bpr-ui-btn is-secondary is-sm">
 								WhatsApp
 							</a>
 						</div>
@@ -470,14 +470,14 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 				</Card>
 
 				<Card title={t('orders.address')}>
-					<form className="nk-inline-edit" onSubmit={saveAddress}>
+					<form className="bpr-inline-edit" onSubmit={saveAddress}>
 						<Textarea
 							label={t('orders.address')}
 							value={address}
 							onChange={(e) => setAddress(e.target.value)}
 							rows={3}
 						/>
-						<p className="nk-muted" style={{ margin: 0 }}>
+						<p className="bpr-muted" style={{ margin: 0 }}>
 							{[detail.upazila, detail.district, detail.division].filter(Boolean).join(', ')}
 						</p>
 						<Button type="submit" variant="secondary" loading={savingAddress}>
@@ -505,7 +505,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 					<p style={{ margin: 0, fontWeight: 600 }}>
 						{t('orders.total')}: {formatMoney(detail.total, locale)}
 					</p>
-					<label className="nk-inline-edit">
+					<label className="bpr-inline-edit">
 						<Input
 							label={t('orders.collect')}
 							type="number"
@@ -514,7 +514,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 							value={collect}
 							onChange={(e) => setCollect(e.target.value)}
 						/>
-						<p className="nk-muted" style={{ margin: 0 }}>
+						<p className="bpr-muted" style={{ margin: 0 }}>
 							{t('orders.collectCourier').replace('{amount}', formatMoney(Number(collect) || 0, locale))}
 						</p>
 						<Button variant="secondary" size="sm" onClick={saveCollect} loading={busy}>
@@ -529,7 +529,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 					<Badge>{t('pay.' + detail.method)}</Badge>
 				</p>
 				{hasAdvance ? (
-					<p className="nk-muted">
+					<p className="bpr-muted">
 						{t('orders.advance')
 							.replace('{amount}', formatMoney(Number(detail.advance), locale))
 							.replace('{method}', t('pay.' + detail.advanceMethod))}
@@ -551,7 +551,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 					<Badge variant="warning">?</Badge>
 				) : null}
 				{detail.buyerHistory ? (
-					<div className={'nk-history is-' + detail.buyerHistory.label}>
+					<div className={'bpr-history is-' + detail.buyerHistory.label}>
 						<strong>{t('orders.history.' + detail.buyerHistory.label)}</strong>
 						{detail.buyerHistory.orders > 0 ? (
 							<span>
@@ -565,7 +565,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 					</div>
 				) : null}
 				{detail.fraud ? (
-					<p className="nk-muted">
+					<p className="bpr-muted">
 						{t('orders.fraud')}: {detail.fraud.label} ({formatNumber(detail.fraud.score, locale)})
 					</p>
 				) : null}
@@ -579,13 +579,13 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 
 			<Card title={t('orders.notes')}>
 				{(detail.notes || []).length === 0 ? (
-					<p className="nk-muted">{t('orders.notesEmpty')}</p>
+					<p className="bpr-muted">{t('orders.notesEmpty')}</p>
 				) : (
 					<ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>
 						{detail.notes.map((n) => (
-							<li key={n.id} style={{ marginBottom: 8, paddingBottom: 8, borderBottom: '1px solid var(--nk-border)' }}>
+							<li key={n.id} style={{ marginBottom: 8, paddingBottom: 8, borderBottom: '1px solid var(--bpr-border)' }}>
 								<p style={{ margin: '0 0 4px' }}>{n.note}</p>
-								<small className="nk-muted">{formatRelative(n.createdAt, locale)}</small>
+								<small className="bpr-muted">{formatRelative(n.createdAt, locale)}</small>
 							</li>
 						))}
 					</ul>
@@ -602,17 +602,17 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 					</Button>
 				</form>
 				{(detail.extra || []).length ? (
-					<div className="nk-order-extra">
+					<div className="bpr-order-extra">
 						<strong>{t('orders.extra')}</strong>
 						<ul>
 							{detail.extra.map((item, index) => (
-								<li key={index}><span className="nk-muted">{item.label}:</span> {item.value}</li>
+								<li key={index}><span className="bpr-muted">{item.label}:</span> {item.value}</li>
 							))}
 						</ul>
 					</div>
 				) : null}
 				{detail.note ? (
-					<p className="nk-muted" style={{ marginTop: 12 }}>
+					<p className="bpr-muted" style={{ marginTop: 12 }}>
 						{t('orders.note')}: {detail.note}
 					</p>
 				) : null}

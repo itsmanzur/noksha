@@ -92,8 +92,8 @@ export function Analytics({ t, locale }) {
 
   if (status === 'error') {
     return (
-      <div className="nk-screen">
-        <header className="nk-screen-header">
+      <div className="bpr-screen">
+        <header className="bpr-screen-header">
           <h1>{t('analytics.title')}</h1>
         </header>
         <EmptyState
@@ -106,10 +106,10 @@ export function Analytics({ t, locale }) {
   }
 
   return (
-    <div className="nk-screen">
-      <header className="nk-screen-header">
+    <div className="bpr-screen">
+      <header className="bpr-screen-header">
         <h1>{t('analytics.title')}</h1>
-        <div className="nk-screen-actions">
+        <div className="bpr-screen-actions">
           <DateRangePicker
             presets={datePresets}
             value={{ preset: rangePreset }}
@@ -119,7 +119,7 @@ export function Analytics({ t, locale }) {
       </header>
 
       {status === 'loading' && !data ? (
-        <div className="nk-kpi-row">
+        <div className="bpr-kpi-row">
           {[1, 2, 3, 4].map((i) => (
             <Skeleton key={i} height={72} />
           ))}
@@ -128,7 +128,7 @@ export function Analytics({ t, locale }) {
 
       {funnel ? (
         <>
-          <div className="nk-kpi-row">
+          <div className="bpr-kpi-row">
             <StatCard label={t('analytics.visits')} value={formatNumber(funnel.visits, locale)} />
             <StatCard label={t('analytics.checkouts')} value={formatNumber(funnel.checkouts, locale)} />
             <StatCard label={t('analytics.orders')} value={formatNumber(funnel.orders, locale)} />
@@ -136,18 +136,18 @@ export function Analytics({ t, locale }) {
           </div>
 
           <Card title={t('analytics.funnel')}>
-            <div className="nk-funnel">
+            <div className="bpr-funnel">
               {funnelSteps.map((step) => (
-                <div key={step.key} className="nk-funnel-step">
+                <div key={step.key} className="bpr-funnel-step">
                   <span>{step.label}</span>
-                  <div className="nk-funnel-bar">
+                  <div className="bpr-funnel-bar">
                     <span style={{ width: `${Math.max(4, (step.value / maxFunnel) * 100)}%` }} />
                   </div>
                   <strong>{formatNumber(step.value, locale)}</strong>
                 </div>
               ))}
             </div>
-            <p className="nk-muted">
+            <p className="bpr-muted">
               {t('analytics.conversion')}:{' '}
               {funnel.conversion == null
                 ? t('home.notEnoughData')
@@ -163,9 +163,9 @@ export function Analytics({ t, locale }) {
             {status === 'loading' ? (
               <Skeleton height={220} />
             ) : series.length === 0 ? (
-              <p className="nk-muted">{t('home.emptyPages')}</p>
+              <p className="bpr-muted">{t('home.emptyPages')}</p>
             ) : (
-              <div className="nk-bars" style={{ height: 220, alignItems: 'flex-end' }}>
+              <div className="bpr-bars" style={{ height: 220, alignItems: 'flex-end' }}>
                 {series.map((day) => (
                   <i
                     key={day.date}
@@ -205,7 +205,7 @@ export function Analytics({ t, locale }) {
 
           {data.codReconcile ? (
             <Card title={t('analytics.codReconcile')}>
-              <div className="nk-kpi-row">
+              <div className="bpr-kpi-row">
                 <StatCard label={t('analytics.codExpected')} value={formatMoney(data.codReconcile.expected, locale)} />
                 <StatCard label={t('analytics.codReceived')} value={formatMoney(data.codReconcile.received, locale)} />
                 <StatCard label={t('analytics.codUnsettled')} value={formatMoney(data.codReconcile.unsettled, locale)} />
@@ -240,7 +240,7 @@ export function Analytics({ t, locale }) {
                       <span>
                         {row.name}
                         {row.options && row.options.length ? (
-                          <small className="nk-muted" style={{ display: 'block' }}>
+                          <small className="bpr-muted" style={{ display: 'block' }}>
                             {row.options.map((option) => option.label + ': ' + formatNumber(option.units, locale)).join(' · ')}
                           </small>
                         ) : null}
@@ -261,7 +261,7 @@ export function Analytics({ t, locale }) {
                 rows={data.byProduct}
                 rowKey={(row) => row.key}
               />
-              <p className="nk-help">{t('analytics.byProductHelp')}</p>
+              <p className="bpr-help">{t('analytics.byProductHelp')}</p>
             </Card>
           ) : null}
 

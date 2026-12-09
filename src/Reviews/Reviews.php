@@ -9,23 +9,23 @@
  * product is kept with the landing page. Every review waits for the seller's
  * approval on the Reviews screen, which can also put it on the page.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Reviews;
+namespace Bepari\Reviews;
 
-use Noksha\Front\BuyerConfirm;
-use Noksha\I18n\Catalog;
-use Noksha\Notify\Sms;
-use Noksha\Options;
-use Noksha\Orders\Repository as Orders;
-use Noksha\Pages\PostType;
-use Noksha\Support\PublicNonce;
-use Noksha\Support\RateLimit;
+use Bepari\Front\BuyerConfirm;
+use Bepari\I18n\Catalog;
+use Bepari\Notify\Sms;
+use Bepari\Options;
+use Bepari\Orders\Repository as Orders;
+use Bepari\Pages\PostType;
+use Bepari\Support\PublicNonce;
+use Bepari\Support\RateLimit;
 
 final class Reviews {
-    public const PARAM = 'nkrv';
-    public const HOOK = 'noksha_review_requests';
+    public const PARAM = 'bprrv';
+    public const HOOK = 'bepari_review_requests';
     /** Hours after delivery before the SMS. */
     public const DELAYS = [2, 24, 72];
     /** Orders delivered longer ago than this are not asked any more. */
@@ -73,7 +73,7 @@ final class Reviews {
         $order = self::order_for($code);
         if ($order !== null && isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
             // phpcs:ignore WordPress.Security.NonceVerification.Missing -- PublicNonce is checked in submit().
-            self::submit($order, wp_unslash($_POST), $_FILES['nk_photo'] ?? null);
+            self::submit($order, wp_unslash($_POST), $_FILES['bpr_photo'] ?? null);
             wp_safe_redirect(add_query_arg(self::PARAM, rawurlencode($code), home_url('/')), 303);
             exit;
         }
@@ -92,17 +92,17 @@ final class Reviews {
      * @return int|\WP_Error The comment id.
      */
     public static function submit(array $order, array $post, ?array $file = null) {
-        if (!PublicNonce::verify((string) ($post['nk_token'] ?? '')) || RateLimit::hit('review', 20)) {
-            return new \WP_Error('noksha_review_refused', 'Refused.');
+        if (!PublicNonce::verify((string) ($post['bpr_token'] ?? '')) || RateLimit::hit('review', 20)) {
+            return new \WP_Error('bepari_review_refused', 'Refused.');
         }
         if ((string) $order['status'] !== 'delivered' || self::existing((int) $order['id']) !== null) {
-            return new \WP_Error('noksha_review_refused', 'Not open.');
+            return new \WP_Error('bepari_review_refused', 'Not open.');
         }
-        $rating = (int) ($post['nk_rating'] ?? 0);
-        $text = noksha_clip(trim(sanitize_textarea_field((string) ($post['nk_text'] ?? ''))), 1000);
-        $name = noksha_clip(trim(sanitize_text_field((string) ($post['nk_name'] ?? ''))), 60);
+        $rating = (int) ($post['bpr_rating'] ?? 0);
+        $text = bepari_clip(trim(sanitize_textarea_field((string) ($post['bpr_text'] ?? ''))), 1000);
+        $name = bepari_clip(trim(sanitize_text_field((string) ($post['bpr_name'] ?? ''))), 60);
         if ($rating < 1 || $rating > 5) {
-            return new \WP_Error('noksha_review_refused', 'No rating.');
+            return new \WP_Error('bepari_review_refused', 'No rating.');
         }
         $target = self::target($order);
         $id = wp_insert_comment([
@@ -115,15 +115,15 @@ final class Reviews {
             'comment_approved' => 0,
         ]);
         if (!$id) {
-            return new \WP_Error('noksha_review_failed', 'Not saved.');
+            return new \WP_Error('bepari_review_failed', 'Not saved.');
         }
         update_comment_meta($id, 'rating', $rating);
         // WooCommerce shows "verified owner" for this.
         update_comment_meta($id, 'verified', 1);
-        update_comment_meta($id, '_noksha_order', (int) $order['id']);
+        update_comment_meta($id, '_bepari_order', (int) $order['id']);
         $photo = self::photo($file, $target);
         if ($photo > 0) {
-            update_comment_meta($id, '_noksha_photo', $photo);
+            update_comment_meta($id, '_bepari_photo', $photo);
         }
         Orders::add_note((int) $order['id'], sprintf('The buyer left a %d-star review.', $rating));
         return (int) $id;
@@ -155,15 +155,15 @@ final class Reviews {
         require_once ABSPATH . 'wp-admin/includes/file.php';
         require_once ABSPATH . 'wp-admin/includes/media.php';
         require_once ABSPATH . 'wp-admin/includes/image.php';
-        $_FILES['nk_photo'] = $file;
-        $id = media_handle_upload('nk_photo', $post_id, [], ['test_form' => false, 'mimes' => ['jpg|jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp']]);
+        $_FILES['bpr_photo'] = $file;
+        $id = media_handle_upload('bpr_photo', $post_id, [], ['test_form' => false, 'mimes' => ['jpg|jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp']]);
         return is_wp_error($id) ? 0 : (int) $id;
     }
 
     /** The review already left for this order, if any. */
     public static function existing(int $order_id): ?\WP_Comment {
         $found = get_comments([
-            'meta_key' => '_noksha_order', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+            'meta_key' => '_bepari_order', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
             'meta_value' => $order_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
             'status' => 'all',
             'type' => 'review',
@@ -174,7 +174,7 @@ final class Reviews {
 
     private static function first_name(string $name): string {
         $parts = preg_split('/\s+/', trim($name)) ?: [''];
-        return noksha_clip((string) $parts[0], 60);
+        return bepari_clip((string) $parts[0], 60);
     }
 
     public static function page(?array $order, string $code): string {
@@ -194,32 +194,32 @@ final class Reviews {
         }
         $stars = '';
         for ($i = 5; $i >= 1; $i--) {
-            $stars .= '<input type="radio" name="nk_rating" id="nk-star-' . $i . '" value="' . $i . '"' . ($i === 5 ? ' checked' : '') . ' required>'
-                . '<label for="nk-star-' . $i . '" title="' . $i . '">★</label>';
+            $stars .= '<input type="radio" name="bpr_rating" id="bpr-star-' . $i . '" value="' . $i . '"' . ($i === 5 ? ' checked' : '') . ' required>'
+                . '<label for="bpr-star-' . $i . '" title="' . $i . '">★</label>';
         }
-        $form = '<form method="post" enctype="multipart/form-data" action="' . esc_url(add_query_arg(self::PARAM, rawurlencode($code), home_url('/'))) . '" class="nk-rv">'
-            . '<input type="hidden" name="nk_token" value="' . esc_attr(PublicNonce::create()) . '">'
-            . '<fieldset class="nk-rv-stars"><legend>' . $say('review_stars') . '</legend><div>' . $stars . '</div></fieldset>'
-            . '<label for="nk-rv-text">' . $say('review_text') . '</label>'
-            . '<textarea id="nk-rv-text" name="nk_text" rows="4" maxlength="1000"></textarea>'
-            . '<label for="nk-rv-name">' . $say('review_name') . '</label>'
-            . '<input id="nk-rv-name" name="nk_name" maxlength="60" value="' . esc_attr(self::first_name((string) $order['customer_name'])) . '">'
-            . '<label for="nk-rv-photo">' . $say('review_photo') . '</label>'
-            . '<input id="nk-rv-photo" name="nk_photo" type="file" accept="image/jpeg,image/png,image/webp">'
+        $form = '<form method="post" enctype="multipart/form-data" action="' . esc_url(add_query_arg(self::PARAM, rawurlencode($code), home_url('/'))) . '" class="bpr-rv">'
+            . '<input type="hidden" name="bpr_token" value="' . esc_attr(PublicNonce::create()) . '">'
+            . '<fieldset class="bpr-rv-stars"><legend>' . $say('review_stars') . '</legend><div>' . $stars . '</div></fieldset>'
+            . '<label for="bpr-rv-text">' . $say('review_text') . '</label>'
+            . '<textarea id="bpr-rv-text" name="bpr_text" rows="4" maxlength="1000"></textarea>'
+            . '<label for="bpr-rv-name">' . $say('review_name') . '</label>'
+            . '<input id="bpr-rv-name" name="bpr_name" maxlength="60" value="' . esc_attr(self::first_name((string) $order['customer_name'])) . '">'
+            . '<label for="bpr-rv-photo">' . $say('review_photo') . '</label>'
+            . '<input id="bpr-rv-photo" name="bpr_photo" type="file" accept="image/jpeg,image/png,image/webp">'
             . '<button type="submit" class="yes">' . $say('review_send') . '</button>'
             . '</form>';
         return BuyerConfirm::document($lang, '<style>' . self::STYLE . '</style>' . $title . '<p class="note">' . $say('review_help') . '</p>' . $form);
     }
 
-    private const STYLE = '.nk-rv{display:flex;flex-direction:column;gap:8px}'
-        . '.nk-rv label{font-weight:600;margin-top:6px}'
-        . '.nk-rv textarea,.nk-rv input[type=text],.nk-rv input:not([type]){padding:10px 12px;border:1px solid var(--noksha-color-border,#cfd6d0);border-radius:var(--noksha-radius,10px);font:inherit;background:#fff;color:#1c2420}'
-        . '.nk-rv-stars{border:0;margin:0;padding:0}.nk-rv-stars legend{font-weight:600;padding:0}'
-        . '.nk-rv-stars div{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:4px}'
-        . '.nk-rv-stars input{position:absolute;opacity:0;width:1px;height:1px}'
-        . '.nk-rv-stars label{margin:0;font-size:38px;line-height:1;color:#cfd6d0;cursor:pointer}'
-        . '.nk-rv-stars input:checked~label,.nk-rv-stars label:hover,.nk-rv-stars label:hover~label{color:#f5a623}'
-        . '.nk-rv-stars input:focus-visible+label{outline:3px solid var(--noksha-color-brand,#0f6b52);outline-offset:2px}';
+    private const STYLE = '.bpr-rv{display:flex;flex-direction:column;gap:8px}'
+        . '.bpr-rv label{font-weight:600;margin-top:6px}'
+        . '.bpr-rv textarea,.bpr-rv input[type=text],.bpr-rv input:not([type]){padding:10px 12px;border:1px solid var(--bepari-color-border,#cfd6d0);border-radius:var(--bepari-radius,10px);font:inherit;background:#fff;color:#1c2420}'
+        . '.bpr-rv-stars{border:0;margin:0;padding:0}.bpr-rv-stars legend{font-weight:600;padding:0}'
+        . '.bpr-rv-stars div{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:4px}'
+        . '.bpr-rv-stars input{position:absolute;opacity:0;width:1px;height:1px}'
+        . '.bpr-rv-stars label{margin:0;font-size:38px;line-height:1;color:#cfd6d0;cursor:pointer}'
+        . '.bpr-rv-stars input:checked~label,.bpr-rv-stars label:hover,.bpr-rv-stars label:hover~label{color:#f5a623}'
+        . '.bpr-rv-stars input:focus-visible+label{outline:3px solid var(--bepari-color-brand,#0f6b52);outline-offset:2px}';
 
     // ---- The SMS a while after delivery -----------------------------------------
 
@@ -274,13 +274,13 @@ final class Reviews {
     // ---- The Reviews screen ---------------------------------------------------
 
     /**
-     * Reviews that came through Noksha links, newest first.
+     * Reviews that came through Bepari links, newest first.
      *
      * @return list<array<string, mixed>>
      */
     public static function all(string $status): array {
         $comments = get_comments([
-            'meta_key' => '_noksha_order', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+            'meta_key' => '_bepari_order', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
             'status' => $status === 'approved' ? 'approve' : 'hold',
             'type' => 'review',
             'number' => 100,
@@ -293,8 +293,8 @@ final class Reviews {
     /** @return array<string, mixed> */
     public static function row(\WP_Comment $comment): array {
         $id = (int) $comment->comment_ID;
-        $order = Orders::find((int) get_comment_meta($id, '_noksha_order', true));
-        $photo = (int) get_comment_meta($id, '_noksha_photo', true);
+        $order = Orders::find((int) get_comment_meta($id, '_bepari_order', true));
+        $photo = (int) get_comment_meta($id, '_bepari_photo', true);
         return [
             'id' => $id,
             'rating' => (int) get_comment_meta($id, 'rating', true),
@@ -307,7 +307,7 @@ final class Reviews {
             'store' => get_post_type((int) $comment->comment_post_ID) === 'product',
             'orderNumber' => (string) ($order['order_number'] ?? ''),
             'pageId' => (int) ($order['page_id'] ?? 0),
-            'onPage' => (bool) get_comment_meta($id, '_noksha_on_page', true),
+            'onPage' => (bool) get_comment_meta($id, '_bepari_on_page', true),
         ];
     }
 
@@ -318,8 +318,8 @@ final class Reviews {
      */
     public static function act(int $id, string $action) {
         $comment = get_comment($id);
-        if (!$comment || get_comment_meta($id, '_noksha_order', true) === '') {
-            return new \WP_Error('noksha_not_found', 'Review not found.', ['status' => 404]);
+        if (!$comment || get_comment_meta($id, '_bepari_order', true) === '') {
+            return new \WP_Error('bepari_not_found', 'Review not found.', ['status' => 404]);
         }
         if ($action === 'delete') {
             wp_delete_comment($id, true);
@@ -335,7 +335,7 @@ final class Reviews {
             if (is_wp_error($added)) {
                 return $added;
             }
-            update_comment_meta($id, '_noksha_on_page', 1);
+            update_comment_meta($id, '_bepari_on_page', 1);
         }
         return self::row(get_comment($id));
     }
@@ -344,9 +344,9 @@ final class Reviews {
     private static function show_on_page(array $review) {
         $page_id = (int) $review['pageId'];
         if ($page_id <= 0 || get_post_type($page_id) !== PostType::TYPE) {
-            return new \WP_Error('noksha_not_found', 'The page is gone.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'The page is gone.', ['status' => 404]);
         }
-        $doc = \Noksha\Pages\Repository::document($page_id);
+        $doc = \Bepari\Pages\Repository::document($page_id);
         $sections = $doc['sections'];
         $item = [
             'name' => $review['name'],
@@ -371,9 +371,9 @@ final class Reviews {
             $form = array_search('order_form', array_column($sections, 'type'), true);
             array_splice($sections, $form === false ? count($sections) : (int) $form, 0, [$new]);
         }
-        $saved = \Noksha\Pages\Repository::update($page_id, ['sections' => $sections]);
+        $saved = \Bepari\Pages\Repository::update($page_id, ['sections' => $sections]);
         if (!is_wp_error($saved)) {
-            \Noksha\Front\CachePurge::purge($page_id);
+            \Bepari\Front\CachePurge::purge($page_id);
         }
         return $saved;
     }

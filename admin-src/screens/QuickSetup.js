@@ -16,7 +16,7 @@ const DELIVERY_PRESETS = [
 ];
 
 function adminLink(path) {
-  const base = (window.nokshaBoot && window.nokshaBoot.adminUrl) || '';
+  const base = (window.bepariBoot && window.bepariBoot.adminUrl) || '';
   return base ? base + path : '';
 }
 
@@ -97,7 +97,7 @@ export function QuickSetup({ t, go, locale }) {
 
   // The name box gets the cursor when the seller chooses to write by hand.
   useEffect(() => {
-    const box = step === 0 && form.source === 'custom' ? document.getElementById('nk-quick-name') : null;
+    const box = step === 0 && form.source === 'custom' ? document.getElementById('bpr-quick-name') : null;
     if (box) box.focus();
   }, [form.source, step]);
 
@@ -175,19 +175,19 @@ export function QuickSetup({ t, go, locale }) {
   })();
 
   return (
-    <div className="nk-quick">
-      <div className="nk-quick-layout">
-        <form className="nk-welcome-card nk-quick-main" onSubmit={next} noValidate>
+    <div className="bpr-quick">
+      <div className="bpr-quick-layout">
+        <form className="bpr-welcome-card bpr-quick-main" onSubmit={next} noValidate>
           <h1 style={{ margin: 0 }}>{t('quick.title')}</h1>
           <Stepper steps={steps} current={step} />
 
-          {step === 0 && store === null ? <p className="nk-muted" role="status">{t('common.loading')}</p> : null}
+          {step === 0 && store === null ? <p className="bpr-muted" role="status">{t('common.loading')}</p> : null}
           {step === 0 && store !== null ? (
-            <div className="nk-detail-stack">
-              <h2 className="nk-quick-question">{t('quick.what')}</h2>
+            <div className="bpr-detail-stack">
+              <h2 className="bpr-quick-question">{t('quick.what')}</h2>
               <RadioCards
                 legend={t('quick.where')}
-                className="nk-quick-source"
+                className="bpr-quick-source"
                 value={form.source}
                 onChange={(source) => { set({ source }); setErrors({}); }}
                 options={[
@@ -220,7 +220,7 @@ export function QuickSetup({ t, go, locale }) {
               {form.source === 'custom' ? (
                 <>
                   <Input
-                    id="nk-quick-name"
+                    id="bpr-quick-name"
                     label={t('quick.name')}
                     value={form.name}
                     placeholder={t('quick.namePlaceholder')}
@@ -229,7 +229,7 @@ export function QuickSetup({ t, go, locale }) {
                     error={errors.name}
                     onChange={(e) => set({ name: e.target.value })}
                   />
-                  <div className="nk-quick-two">
+                  <div className="bpr-quick-two">
                     <Input label={t('quick.price')} type="number" min="0" inputMode="decimal" required value={form.price} error={errors.price} onChange={(e) => set({ price: e.target.value })} />
                     <Input
                       label={t('quick.compare')}
@@ -242,16 +242,16 @@ export function QuickSetup({ t, go, locale }) {
                       onChange={(e) => set({ compareAt: e.target.value })}
                     />
                   </div>
-                  <div className="nk-quick-photo">
-                    <span className="nk-ui-label">{t('quick.photoLabel')}</span>
+                  <div className="bpr-quick-photo">
+                    <span className="bpr-ui-label">{t('quick.photoLabel')}</span>
                     {form.imageUrl ? (
-                      <div className="nk-quick-photo-row">
+                      <div className="bpr-quick-photo-row">
                         <img src={form.imageUrl} alt="" width="96" height="96" />
                         <Button variant="secondary" onClick={chooseImage}>{t('image.change')}</Button>
                         <Button variant="ghost" onClick={() => set({ imageUrl: '' })}><Trash2 size={16} aria-hidden /> {t('quick.photoRemove')}</Button>
                       </div>
                     ) : (
-                      <button type="button" className="nk-quick-drop" onClick={chooseImage}>
+                      <button type="button" className="bpr-quick-drop" onClick={chooseImage}>
                         <ImagePlus size={28} aria-hidden />
                         <strong>{t('quick.photo')}</strong>
                         <small>{t('quick.photoHelp')}</small>
@@ -272,23 +272,23 @@ export function QuickSetup({ t, go, locale }) {
           ) : null}
 
           {step === 1 ? (
-            <div className="nk-detail-stack">
-              <h2 className="nk-quick-question">{t('quick.delivery')}</h2>
-              <div className="nk-quick-presets" role="group" aria-label={t('quick.presets')}>
+            <div className="bpr-detail-stack">
+              <h2 className="bpr-quick-question">{t('quick.delivery')}</h2>
+              <div className="bpr-quick-presets" role="group" aria-label={t('quick.presets')}>
                 {DELIVERY_PRESETS.map((preset) => {
                   const on = preset.inside === String(form.inside) && preset.outside === String(form.outside);
                   const label = preset.inside === '0' && preset.outside === '0'
                     ? t('quick.free')
                     : `${formatMoney(preset.inside, locale)} / ${formatMoney(preset.outside, locale)}`;
                   return (
-                    <button key={label} type="button" className={'nk-quick-chip' + (on ? ' is-on' : '')} aria-pressed={on} onClick={() => set({ inside: preset.inside, outside: preset.outside })}>
+                    <button key={label} type="button" className={'bpr-quick-chip' + (on ? ' is-on' : '')} aria-pressed={on} onClick={() => set({ inside: preset.inside, outside: preset.outside })}>
                       {on ? <Check size={14} aria-hidden /> : null}{label}
                     </button>
                   );
                 })}
               </div>
-              <p className="nk-muted">{t('quick.deliveryHelp')}</p>
-              <div className="nk-quick-two">
+              <p className="bpr-muted">{t('quick.deliveryHelp')}</p>
+              <div className="bpr-quick-two">
                 <Input label={t('quick.inside')} type="number" min="0" inputMode="numeric" value={form.inside} error={errors.inside} onChange={(e) => set({ inside: e.target.value })} />
                 <Input label={t('quick.outside')} type="number" min="0" inputMode="numeric" value={form.outside} error={errors.outside} onChange={(e) => set({ outside: e.target.value })} />
               </div>
@@ -301,16 +301,16 @@ export function QuickSetup({ t, go, locale }) {
                   { value: 'full', label: t('quick.formFull'), description: t('quick.formFullHelp') },
                 ]}
               />
-              <p className="nk-muted">{t('quick.payment')}</p>
+              <p className="bpr-muted">{t('quick.payment')}</p>
             </div>
           ) : null}
 
           {step === 2 ? (
-            <div className="nk-detail-stack">
-              <h2 className="nk-quick-question">{t('quick.look')}</h2>
+            <div className="bpr-detail-stack">
+              <h2 className="bpr-quick-question">{t('quick.look')}</h2>
               <RadioCards
                 legend={t('quick.design')}
-                className="nk-template-picker"
+                className="bpr-template-picker"
                 value={form.design}
                 onChange={(design) => set({ design })}
                 options={templateOptions(t).filter((option) => DESIGNS.includes(option.value)).map((option) => ({
@@ -321,7 +321,7 @@ export function QuickSetup({ t, go, locale }) {
               />
               <RadioCards
                 legend={t('quick.language')}
-                className="nk-quick-lang"
+                className="bpr-quick-lang"
                 value={form.language}
                 onChange={(language) => set({ language })}
                 options={[{ value: 'bn', label: 'বাংলা' }, { value: 'en', label: 'English' }]}
@@ -334,15 +334,15 @@ export function QuickSetup({ t, go, locale }) {
                 maxLength={120}
                 onChange={(e) => set({ title: e.target.value })}
               />
-              <p className="nk-quick-note">{t('quick.next')}</p>
+              <p className="bpr-quick-note">{t('quick.next')}</p>
             </div>
           ) : null}
 
-          {banner ? <p className="nk-banner" role="alert">{banner}</p> : null}
+          {banner ? <p className="bpr-banner" role="alert">{banner}</p> : null}
 
-          <div className="nk-screen-actions" style={{ justifyContent: 'space-between' }}>
+          <div className="bpr-screen-actions" style={{ justifyContent: 'space-between' }}>
             <Button variant="ghost" onClick={() => go('pages')} disabled={busy}>{t('common.cancel')}</Button>
-            <div className="nk-screen-actions">
+            <div className="bpr-screen-actions">
               {step > 0 ? <Button variant="secondary" onClick={() => { setErrors({}); setStep(step - 1); }} disabled={busy}>{t('welcome.back')}</Button> : null}
               {step < 2 ? (
                 <Button type="submit" disabled={store === null}>{t('welcome.next')}</Button>
@@ -364,82 +364,82 @@ function StorePicker({ t, locale, query, setQuery, searching, products, picked, 
   if (storeEmpty) {
     const add = adminLink('post-new.php?post_type=product');
     return (
-      <div className="nk-quick-empty">
+      <div className="bpr-quick-empty">
         <strong>{t('quick.storeEmpty')}</strong>
-        <p className="nk-muted">{t('quick.storeEmptyHelp')}</p>
-        {add ? <a className="nk-ui-btn is-secondary is-md" href={add} target="_blank" rel="noreferrer">{t('quick.addInWoo')} <ExternalLink size={14} aria-hidden /></a> : null}
+        <p className="bpr-muted">{t('quick.storeEmptyHelp')}</p>
+        {add ? <a className="bpr-ui-btn is-secondary is-md" href={add} target="_blank" rel="noreferrer">{t('quick.addInWoo')} <ExternalLink size={14} aria-hidden /></a> : null}
       </div>
     );
   }
   const one = picked.length === 1 ? picked[0] : null;
   const edit = one ? adminLink('post.php?post=' + one.id + '&action=edit') : '';
   return (
-    <div className="nk-detail-stack">
-      <div className="nk-quick-search">
+    <div className="bpr-detail-stack">
+      <div className="bpr-quick-search">
         <Search size={18} aria-hidden />
         <input
           type="search"
-          className="nk-ui-input"
+          className="bpr-ui-input"
           value={query}
           placeholder={t('offer.wcSearchPlaceholder')}
           aria-label={t('offer.wcSearch')}
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-      <p className="nk-muted" style={{ margin: 0 }}>{t('quick.pickHelp')}</p>
+      <p className="bpr-muted" style={{ margin: 0 }}>{t('quick.pickHelp')}</p>
 
       {picked.length ? (
-        <div className="nk-quick-chips" aria-live="polite">
-          <span className="nk-muted">{t('quick.picked').replace('{n}', formatNumber(picked.length, locale))}</span>
+        <div className="bpr-quick-chips" aria-live="polite">
+          <span className="bpr-muted">{t('quick.picked').replace('{n}', formatNumber(picked.length, locale))}</span>
           {picked.map((item) => (
-            <button key={item.id} type="button" className="nk-quick-chip is-on" onClick={() => toggle(item)} aria-label={t('quick.unpick').replace('{name}', item.name)}>
+            <button key={item.id} type="button" className="bpr-quick-chip is-on" onClick={() => toggle(item)} aria-label={t('quick.unpick').replace('{name}', item.name)}>
               {item.name} <X size={14} aria-hidden />
             </button>
           ))}
         </div>
       ) : null}
 
-      <ul className={'nk-quick-grid' + (searching ? ' is-busy' : '')} aria-busy={searching}>
+      <ul className={'bpr-quick-grid' + (searching ? ' is-busy' : '')} aria-busy={searching}>
         {products.map((product) => {
           const on = picked.some((item) => item.id === product.id);
           return (
             <li key={product.id}>
               <button
                 type="button"
-                className={'nk-quick-product' + (on ? ' is-picked' : '') + (product.sellable ? '' : ' is-disabled')}
+                className={'bpr-quick-product' + (on ? ' is-picked' : '') + (product.sellable ? '' : ' is-disabled')}
                 aria-pressed={on}
                 disabled={!product.sellable}
                 onClick={() => toggle(product)}
               >
-                <span className="nk-quick-product-img">
+                <span className="bpr-quick-product-img">
                   {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" /> : null}
-                  <span className="nk-quick-tick" aria-hidden>{on ? <Check size={14} /> : null}</span>
+                  <span className="bpr-quick-tick" aria-hidden>{on ? <Check size={14} /> : null}</span>
                 </span>
                 <strong>{product.name}</strong>
-                <span className="nk-quick-product-price">
+                <span className="bpr-quick-product-price">
                   {product.price > 0 ? formatMoney(product.price, locale) : t('quick.noPrice')}
                   {product.regularPrice > product.price ? <s>{formatMoney(product.regularPrice, locale)}</s> : null}
                 </span>
-                <span className="nk-quick-product-tags">
-                  {product.inStock ? null : <span className="nk-quick-tag is-warn">{t('offer.wcOut')}</span>}
-                  {product.type === 'variable' ? <span className="nk-quick-tag">{t('quick.hasOptions')}</span> : null}
-                  {product.pages > 0 ? <span className="nk-quick-tag">{t('quick.onPages').replace('{n}', formatNumber(product.pages, locale))}</span> : null}
+                <span className="bpr-quick-product-tags">
+                  {product.inStock ? null : <span className="bpr-quick-tag is-warn">{t('offer.wcOut')}</span>}
+                  {product.type === 'variable' ? <span className="bpr-quick-tag">{t('quick.hasOptions')}</span> : null}
+                  {product.pages > 0 ? <span className="bpr-quick-tag">{t('quick.onPages').replace('{n}', formatNumber(product.pages, locale))}</span> : null}
                 </span>
               </button>
             </li>
           );
         })}
       </ul>
-      {!searching && products.length === 0 ? <p className="nk-muted">{t('offer.wcNone')}</p> : null}
-      {error ? <p className="nk-ui-field-error" role="alert">{error}</p> : null}
+      {!searching && products.length === 0 ? <p className="bpr-muted">{t('offer.wcNone')}</p> : null}
+      {error ? <p className="bpr-ui-field-error" role="alert">{error}</p> : null}
 
       {one ? (
-        <p className="nk-quick-note">
+        <p className="bpr-quick-note">
           {t('quick.fromWooNote')}{' '}
           {edit ? <a href={edit} target="_blank" rel="noreferrer">{t('quick.editInWoo')} <ExternalLink size={12} aria-hidden /></a> : null}
         </p>
       ) : null}
-      {picked.length > 1 ? <p className="nk-quick-note">{t('quick.manyNote')}</p> : null}
+      {picked.length > 1 ? <p className="bpr-quick-note">{t('quick.manyNote')}</p> : null}
     </div>
   );
 }
@@ -478,37 +478,37 @@ function Preview({ t, form, picked, off }) {
   }
 
   return (
-    <aside className="nk-quick-preview" aria-label={t('quick.preview')}>
-      <p className="nk-quick-preview-label">{t('quick.preview')}</p>
-      <div className="nk-quick-phone" style={{ '--qp-brand': look.brand, '--qp-canvas': look.canvas }} lang={lang}>
-        <div className="nk-quick-hero">
-          <span className="nk-quick-hero-title">{title || words.sample}</span>
-          <span className="nk-quick-hero-sub">{words.cod}</span>
-          <span className="nk-quick-hero-btn">{words.order}</span>
+    <aside className="bpr-quick-preview" aria-label={t('quick.preview')}>
+      <p className="bpr-quick-preview-label">{t('quick.preview')}</p>
+      <div className="bpr-quick-phone" style={{ '--qp-brand': look.brand, '--qp-canvas': look.canvas }} lang={lang}>
+        <div className="bpr-quick-hero">
+          <span className="bpr-quick-hero-title">{title || words.sample}</span>
+          <span className="bpr-quick-hero-sub">{words.cod}</span>
+          <span className="bpr-quick-hero-btn">{words.order}</span>
         </div>
-        <div className="nk-quick-card">
-          <div className="nk-quick-card-img">{image ? <img src={image} alt="" /> : <ImagePlus size={28} aria-hidden />}</div>
+        <div className="bpr-quick-card">
+          <div className="bpr-quick-card-img">{image ? <img src={image} alt="" /> : <ImagePlus size={28} aria-hidden />}</div>
           {picked && picked.length > 1 ? (
-            <ul className="nk-quick-card-list">
+            <ul className="bpr-quick-card-list">
               {picked.slice(0, 4).map((item) => (
                 <li key={item.id}><span>{item.name}</span><strong>{formatMoney(Number(item.price) || 0, lang)}</strong></li>
               ))}
             </ul>
           ) : (
-            <div className="nk-quick-card-price">
+            <div className="bpr-quick-card-price">
               <strong>{price > 0 ? formatMoney(price, lang) : '৳—'}</strong>
               {was > price && price > 0 ? <s>{formatMoney(was, lang)}</s> : null}
-              {discount ? <span className="nk-quick-off">{words.off.replace('{n}', formatNumber(discount, lang))}</span> : null}
+              {discount ? <span className="bpr-quick-off">{words.off.replace('{n}', formatNumber(discount, lang))}</span> : null}
             </div>
           )}
-          <div className="nk-quick-card-ship">
+          <div className="bpr-quick-card-ship">
             <span>{words.inside}: {money(form.inside)}</span>
             <span>{words.outside}: {money(form.outside)}</span>
           </div>
-          <span className="nk-quick-hero-btn is-wide">{words.order}</span>
+          <span className="bpr-quick-hero-btn is-wide">{words.order}</span>
         </div>
       </div>
-      <p className="nk-muted nk-quick-preview-help">{t('quick.previewHelp')}</p>
+      <p className="bpr-muted bpr-quick-preview-help">{t('quick.previewHelp')}</p>
     </aside>
   );
 }

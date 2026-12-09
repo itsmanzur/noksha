@@ -62,27 +62,27 @@ export function EditorSectionList({
   const showReach = reach && reach.visits >= 5;
 
   return (
-    <div className="nk-panel-view nk-editor-sections">
-      <div className="nk-panel-head">
+    <div className="bpr-panel-view bpr-editor-sections">
+      <div className="bpr-panel-head">
         <h2>{t('editor.sections')}</h2>
-        <p className="nk-muted">{t('editor.contentHelp')}</p>
+        <p className="bpr-muted">{t('editor.contentHelp')}</p>
       </div>
-      <div className="nk-panel-body">
-        <button type="button" className="nk-settings-entry" onClick={onOpenSettings}>
-          <span className="nk-block-icon"><Icon name="tag" /></span>
-          <span className="nk-block-text">
+      <div className="bpr-panel-body">
+        <button type="button" className="bpr-settings-entry" onClick={onOpenSettings}>
+          <span className="bpr-block-icon"><Icon name="tag" /></span>
+          <span className="bpr-block-text">
             <strong>{t('editor.pageSettings')}</strong>
             <small>{t('editor.settingsEntryHint')}</small>
           </span>
           <Icon name="chevron" size={16} />
         </button>
-        {sections.length === 0 ? <p className="nk-muted">{t('editor.emptyContent')}</p> : null}
-        {showReach ? <p className="nk-reach-note">{t('reach.note').replace('{n}', String(reach.visits))}</p> : null}
-        <ol className="nk-blocks">
+        {sections.length === 0 ? <p className="bpr-muted">{t('editor.emptyContent')}</p> : null}
+        {showReach ? <p className="bpr-reach-note">{t('reach.note').replace('{n}', String(reach.visits))}</p> : null}
+        <ol className="bpr-blocks">
           {sections.map((item, index) => (
             <li
               key={item.id}
-              className={`nk-block nk-section-row${item.hidden ? ' is-hidden' : ''}${over === index ? ' is-over' : ''}${selectedId === item.id ? ' is-active' : ''}`}
+              className={`bpr-block bpr-section-row${item.hidden ? ' is-hidden' : ''}${over === index ? ' is-over' : ''}${selectedId === item.id ? ' is-active' : ''}`}
               draggable
               onDragStart={(event) => {
                 dragRef.current = index;
@@ -105,12 +105,12 @@ export function EditorSectionList({
                 setOver(-1);
               }}
             >
-              <span className="nk-grip" title={t('editor.dragHint')}><Icon name="grip" size={16} /></span>
+              <span className="bpr-grip" title={t('editor.dragHint')}><Icon name="grip" size={16} /></span>
               {renaming === item.id ? (
-                <div className="nk-block-main is-renaming">
-                  <span className="nk-block-icon"><Icon name={SECTION_ICONS[item.type]} /></span>
+                <div className="bpr-block-main is-renaming">
+                  <span className="bpr-block-icon"><Icon name={SECTION_ICONS[item.type]} /></span>
                   <input
-                    className="nk-rename"
+                    className="bpr-rename"
                     type="text"
                     autoFocus
                     maxLength={60}
@@ -126,20 +126,20 @@ export function EditorSectionList({
                   />
                 </div>
               ) : (
-              <button type="button" className="nk-block-main" title={t('editor.renameHint')} onClick={() => openSoon(item.id)} onDoubleClick={() => startRename(item)}>
-                <span className="nk-block-icon"><Icon name={SECTION_ICONS[item.type]} /></span>
-                <span className="nk-block-text">
+              <button type="button" className="bpr-block-main" title={t('editor.renameHint')} onClick={() => openSoon(item.id)} onDoubleClick={() => startRename(item)}>
+                <span className="bpr-block-icon"><Icon name={SECTION_ICONS[item.type]} /></span>
+                <span className="bpr-block-text">
                   <strong>
                     {item.name || t('section.' + item.type)}
-                    {item.name ? <em className="nk-tag">{t('section.' + item.type)}</em> : null}
-                    {item.hidden ? <em className="nk-tag">{t('editor.hiddenTag')}</em> : null}
+                    {item.name ? <em className="bpr-tag">{t('section.' + item.type)}</em> : null}
+                    {item.hidden ? <em className="bpr-tag">{t('editor.hiddenTag')}</em> : null}
                     {!item.hidden && item.style && (item.style.show === 'mobile' || item.style.show === 'desktop')
-                      ? <em className="nk-tag">{t('look.show.' + item.style.show)}</em>
+                      ? <em className="bpr-tag">{t('look.show.' + item.style.show)}</em>
                       : null}
                   </strong>
                   <small>{summaryOf(item, t)}</small>
                   {showReach && !item.hidden && !NO_REACH.includes(item.type) ? (
-                    <span className="nk-reach" title={t('reach.pct').replace('{p}', String((reach.sections[item.id] || {}).percent || 0))}>
+                    <span className="bpr-reach" title={t('reach.pct').replace('{p}', String((reach.sections[item.id] || {}).percent || 0))}>
                       <i style={{ width: ((reach.sections[item.id] || {}).percent || 0) + '%' }} />
                       <b>{t('reach.pct').replace('{p}', String((reach.sections[item.id] || {}).percent || 0))}</b>
                     </span>
@@ -147,7 +147,7 @@ export function EditorSectionList({
                 </span>
               </button>
               )}
-              <span className="nk-block-tools">
+              <span className="bpr-block-tools">
                 <IconButton icon="up" label={t('editor.up')} disabled={index === 0} onClick={() => onReorder(index, index - 1)} />
                 <IconButton icon="down" label={t('editor.down')} disabled={index === sections.length - 1} onClick={() => onReorder(index, index + 1)} />
                 {SINGLE.includes(item.type) ? null : (
@@ -163,7 +163,7 @@ export function EditorSectionList({
             </li>
           ))}
         </ol>
-        <Button variant="secondary" size="sm" className="nk-add-block" onClick={onAdd}>
+        <Button variant="secondary" size="sm" className="bpr-add-block" onClick={onAdd}>
           {t('editor.add')}
         </Button>
       </div>

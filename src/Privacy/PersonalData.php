@@ -1,19 +1,19 @@
 <?php
 /**
- * One buyer's data: what Noksha holds, a copy of it, and erasing it.
+ * One buyer's data: what Bepari holds, a copy of it, and erasing it.
  * Used by WordPress's Export and Erase Personal Data tools (which ask by email)
  * and by Settings > Privacy (which also asks by phone number or order number,
  * because most buyers give no email).
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Privacy;
+namespace Bepari\Privacy;
 
-use Noksha\Fraud\Blacklist;
-use Noksha\Leads\Repository as Leads;
-use Noksha\Orders\Repository as Orders;
-use Noksha\Region\Phone;
+use Bepari\Fraud\Blacklist;
+use Bepari\Leads\Repository as Leads;
+use Bepari\Orders\Repository as Orders;
+use Bepari\Region\Phone;
 
 final class PersonalData {
     /** Orders still being handled are kept: delivery and accounting need them. */
@@ -23,15 +23,15 @@ final class PersonalData {
 
     public static function register(): void {
         add_filter('wp_privacy_personal_data_exporters', static function (array $exporters): array {
-            $exporters['noksha'] = [
-                'exporter_friendly_name' => 'Noksha orders',
+            $exporters['bepari'] = [
+                'exporter_friendly_name' => 'Bepari orders',
                 'callback' => [self::class, 'wp_export'],
             ];
             return $exporters;
         });
         add_filter('wp_privacy_personal_data_erasers', static function (array $erasers): array {
-            $erasers['noksha'] = [
-                'eraser_friendly_name' => 'Noksha orders',
+            $erasers['bepari'] = [
+                'eraser_friendly_name' => 'Bepari orders',
                 'callback' => [self::class, 'wp_erase'],
             ];
             return $erasers;
@@ -135,17 +135,17 @@ final class PersonalData {
                 $fields[(string) ($field['label'] ?? 'Field')] = (string) ($field['value'] ?? '');
             }
             $groups[] = [
-                'group_id' => 'noksha-orders',
-                'group_label' => 'Noksha orders',
-                'item_id' => 'noksha-order-' . $order['id'],
+                'group_id' => 'bepari-orders',
+                'group_label' => 'Bepari orders',
+                'item_id' => 'bepari-order-' . $order['id'],
                 'data' => self::rows($fields),
             ];
         }
         foreach ($found['leads'] as $lead) {
             $groups[] = [
-                'group_id' => 'noksha-leads',
-                'group_label' => 'Noksha unfinished orders',
-                'item_id' => 'noksha-lead-' . $lead['id'],
+                'group_id' => 'bepari-leads',
+                'group_label' => 'Bepari unfinished orders',
+                'item_id' => 'bepari-lead-' . $lead['id'],
                 'data' => self::rows([
                     'Name' => $lead['name'],
                     'Phone' => $lead['phone'],
@@ -157,9 +157,9 @@ final class PersonalData {
         }
         foreach ($reviews as $comment) {
             $groups[] = [
-                'group_id' => 'noksha-reviews',
-                'group_label' => 'Noksha reviews',
-                'item_id' => 'noksha-review-' . $comment->comment_ID,
+                'group_id' => 'bepari-reviews',
+                'group_label' => 'Bepari reviews',
+                'item_id' => 'bepari-review-' . $comment->comment_ID,
                 'data' => self::rows([
                     'Name' => $comment->comment_author,
                     'Review' => $comment->comment_content,
@@ -181,7 +181,7 @@ final class PersonalData {
         $removed = 0;
         $retained = 0;
         $messages = [];
-        $erasable = (array) apply_filters('noksha_privacy_erasable_statuses', self::ERASABLE);
+        $erasable = (array) apply_filters('bepari_privacy_erasable_statuses', self::ERASABLE);
         $done_orders = [];
         foreach ($found['orders'] as $order) {
             $id = (int) $order['id'];
@@ -217,7 +217,7 @@ final class PersonalData {
         // Only the orders that were erased; an open order's details are still needed.
         $erased_phones = array_values(array_unique(array_column($done_orders, 'phone')));
         $open_phones = array_column(array_filter($found['orders'], static fn ($order) => !in_array($order['status'], $erasable, true)), 'phone');
-        \Noksha\Support\Failures::forget(array_values(array_diff(array_merge($erased_phones, array_column($found['leads'], 'phone')), $open_phones)), array_map('intval', array_column($done_orders, 'id')));
+        \Bepari\Support\Failures::forget(array_values(array_diff(array_merge($erased_phones, array_column($found['leads'], 'phone')), $open_phones)), array_map('intval', array_column($done_orders, 'id')));
         foreach ($found['phones'] as $phone) {
             if (Blacklist::has($phone)) {
                 $retained++;
@@ -230,7 +230,7 @@ final class PersonalData {
 
     /** What the admin screen shows before anything is erased. */
     public static function summary(array $found): array {
-        $erasable = (array) apply_filters('noksha_privacy_erasable_statuses', self::ERASABLE);
+        $erasable = (array) apply_filters('bepari_privacy_erasable_statuses', self::ERASABLE);
         return [
             'orders' => array_map(static fn ($order) => [
                 'id' => (int) $order['id'],
@@ -246,7 +246,7 @@ final class PersonalData {
         ];
     }
 
-    /** The store's own copy of the order (WooCommerce), when Noksha made one. */
+    /** The store's own copy of the order (WooCommerce), when Bepari made one. */
     private static function erase_store_copy(int $wc_order_id): void {
         if ($wc_order_id <= 0 || !function_exists('wc_get_order') || !class_exists('WC_Privacy_Erasers') || !method_exists('WC_Privacy_Erasers', 'remove_order_personal_data')) {
             return;
@@ -269,10 +269,10 @@ final class PersonalData {
                 'comment_author_IP' => '',
                 'comment_agent' => '',
             ]);
-            $photo = (int) get_comment_meta((int) $comment->comment_ID, '_noksha_photo', true);
+            $photo = (int) get_comment_meta((int) $comment->comment_ID, '_bepari_photo', true);
             if ($photo > 0) {
                 wp_delete_attachment($photo, true);
-                delete_comment_meta((int) $comment->comment_ID, '_noksha_photo');
+                delete_comment_meta((int) $comment->comment_ID, '_bepari_photo');
             }
             $count++;
         }
@@ -288,7 +288,7 @@ final class PersonalData {
         $found = get_comments([
             'type' => 'review',
             'status' => 'all',
-            'meta_query' => [['key' => '_noksha_order', 'value' => $ids, 'compare' => 'IN']], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+            'meta_query' => [['key' => '_bepari_order', 'value' => $ids, 'compare' => 'IN']], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
         ]);
         return is_array($found) ? array_values($found) : [];
     }

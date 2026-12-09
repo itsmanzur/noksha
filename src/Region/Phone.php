@@ -2,10 +2,10 @@
 /**
  * Bangladesh mobile numbers.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Region;
+namespace Bepari\Region;
 
 final class Phone {
     public static function normalize(string $raw): string {

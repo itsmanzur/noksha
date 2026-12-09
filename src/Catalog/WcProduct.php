@@ -6,10 +6,10 @@
  * and stock are read here on every render and every checkout, so the price a
  * visitor sees is always the price the order is charged.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Catalog;
+namespace Bepari\Catalog;
 
 final class WcProduct {
     public const SOURCE_CUSTOM = 'custom';
@@ -33,10 +33,10 @@ final class WcProduct {
      * @param int $variation_id Chosen variation, 0 for the default one.
      */
     public static function apply(array $offer, int $variation_id = 0): array {
-        if (\Noksha\Orders\Cart::is_multi($offer)) {
+        if (\Bepari\Orders\Cart::is_multi($offer)) {
             return self::apply_bump(($offer['source'] ?? '') === 'woocommerce'
                 ? self::apply_items($offer)
-                : \Noksha\Orders\Cart::apply_custom($offer));
+                : \Bepari\Orders\Cart::apply_custom($offer));
         }
         return self::apply_bump(self::apply_main($offer, $variation_id));
     }
@@ -120,7 +120,7 @@ final class WcProduct {
         $price = (float) $buy->get_price();
         $stock = self::stock_of($buy);
         $limited = $stock !== null && !$buy->backorders_allowed();
-        $max = $limited ? min(\Noksha\Orders\Cart::MAX_QTY, $stock) : \Noksha\Orders\Cart::MAX_QTY;
+        $max = $limited ? min(\Bepari\Orders\Cart::MAX_QTY, $stock) : \Bepari\Orders\Cart::MAX_QTY;
         $available = $buy->is_in_stock() && $buy->is_purchasable() && $price > 0 && $max > 0;
         return array_merge($out, [
             'name' => $name,
@@ -445,7 +445,7 @@ final class WcProduct {
                 'inStock' => $product->is_in_stock(),
                 'imageUrl' => self::image_url($product),
                 // Landing pages (published or draft) already selling it.
-                'pages' => count(\Noksha\Front\CachePurge::pages_using($product->get_id(), ['publish', 'draft'])),
+                'pages' => count(\Bepari\Front\CachePurge::pages_using($product->get_id(), ['publish', 'draft'])),
             ] + ($with_options && $product->is_type('variable') ? ['options' => self::options($product)] : []);
         }
         return $out;

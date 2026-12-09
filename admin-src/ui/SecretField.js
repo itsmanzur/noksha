@@ -29,20 +29,20 @@ export function SecretField({
 	if (lockedByConstant) {
 		return createElement(
 			'div',
-			{ className: 'nk-ui-secret-field is-locked' },
+			{ className: 'bpr-ui-secret-field is-locked' },
 			createElement(Input, {
 				label,
 				help: help || 'Defined in wp-config.php and cannot be changed here.',
 				value: displayValue,
 				readOnly: true,
 			}),
-			createElement('span', { className: 'nk-ui-secret-saved' }, savedLabel),
+			createElement('span', { className: 'bpr-ui-secret-saved' }, savedLabel),
 		);
 	}
 
 	return createElement(
 		'div',
-		{ className: 'nk-ui-secret-field' },
+		{ className: 'bpr-ui-secret-field' },
 		createElement(Input, {
 			label,
 			help,
@@ -57,7 +57,7 @@ export function SecretField({
 		}),
 		createElement(
 			'div',
-			{ className: 'nk-ui-secret-actions' },
+			{ className: 'bpr-ui-secret-actions' },
 			createElement(IconButton, {
 				icon: visible ? EyeOff : Eye,
 				'aria-label': visible ? 'Hide secret' : 'Show secret',
@@ -66,8 +66,8 @@ export function SecretField({
 			saved && !draft
 				? createElement(
 						'div',
-						{ className: 'nk-ui-secret-saved-row' },
-						createElement('span', { className: 'nk-ui-secret-saved' }, savedLabel),
+						{ className: 'bpr-ui-secret-saved-row' },
+						createElement('span', { className: 'bpr-ui-secret-saved' }, savedLabel),
 						createElement(
 							Button,
 							{

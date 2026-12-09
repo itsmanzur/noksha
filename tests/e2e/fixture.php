@@ -1,30 +1,30 @@
 <?php
 /**
  * Creates the store data the browser tests need, and writes where it is to
- * the JSON file named in the NK_E2E_OUT environment variable.
+ * the JSON file named in the BPR_E2E_OUT environment variable.
  *
- * Run with: wp eval-file wp-content/plugins/noksha/tests/e2e/fixture.php
- * Remove with: wp eval-file wp-content/plugins/noksha/tests/e2e/teardown.php
+ * Run with: wp eval-file wp-content/plugins/bepari/tests/e2e/fixture.php
+ * Remove with: wp eval-file wp-content/plugins/bepari/tests/e2e/teardown.php
  *
- * @package Noksha
+ * @package Bepari
  */
 
-use Noksha\Pages\Repository as Pages;
+use Bepari\Pages\Repository as Pages;
 
 if (!defined('ABSPATH')) {
     exit(1);
 }
 
-$out = getenv('NK_E2E_OUT');
+$out = getenv('BPR_E2E_OUT');
 if (!$out) {
-    fwrite(STDERR, "Set NK_E2E_OUT to the JSON file to write.\n");
+    fwrite(STDERR, "Set BPR_E2E_OUT to the JSON file to write.\n");
     exit(1);
 }
 
 /**
  * A small coloured picture in the media library, so the gallery has real images.
  */
-function nk_e2e_image(string $name, array $rgb): int {
+function bpr_e2e_image(string $name, array $rgb): int {
     require_once ABSPATH . 'wp-admin/includes/image.php';
     $upload = wp_upload_dir();
     $path = trailingslashit($upload['path']) . $name . '.png';
@@ -37,10 +37,10 @@ function nk_e2e_image(string $name, array $rgb): int {
 }
 
 $images = [
-    nk_e2e_image('nk-e2e-front', [200, 60, 60]),
-    nk_e2e_image('nk-e2e-back', [60, 160, 80]),
-    nk_e2e_image('nk-e2e-detail', [60, 90, 200]),
-    nk_e2e_image('nk-e2e-variation', [230, 190, 40]),
+    bpr_e2e_image('bpr-e2e-front', [200, 60, 60]),
+    bpr_e2e_image('bpr-e2e-back', [60, 160, 80]),
+    bpr_e2e_image('bpr-e2e-detail', [60, 90, 200]),
+    bpr_e2e_image('bpr-e2e-variation', [230, 190, 40]),
 ];
 
 // A shirt in two sizes, both for sale, with a description, a material, three pictures and reviews.
@@ -163,7 +163,7 @@ array_splice($sections, $form_at, 0, [
     ['type' => 'text', 'props' => ['title' => 'Coming offer', 'body' => '<p>Later</p>'], 'style' => ['when' => 'dates', 'from' => wp_date('Y-m-d', time() + 30 * DAY_IN_SECONDS) . 'T09:00']],
     ['type' => 'text', 'props' => ['title' => 'Back soon', 'body' => '<p>Sold out</p>'], 'style' => ['when' => 'sold_out']],
 ]);
-Pages::update($page_id, ['status' => 'publish', 'slug' => 'e2e-noksha', 'offer' => $offer, 'checkout' => $checkout, 'sections' => $sections]);
+Pages::update($page_id, ['status' => 'publish', 'slug' => 'e2e-bepari', 'offer' => $offer, 'checkout' => $checkout, 'sections' => $sections]);
 
 // A second page that asks for the district and takes delivery from WooCommerce zones (Auto).
 $ship_page_id = Pages::create('single', 'en', 'E2E delivery');
@@ -179,9 +179,9 @@ foreach (['upazila', 'address'] as $field) {
 $ship_checkout['payments'] = ['cod'];
 // This page uses the two-step form.
 $ship_checkout['multiStep'] = true;
-Pages::update($ship_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-ship', 'offer' => $ship_offer, 'checkout' => $ship_checkout]);
+Pages::update($ship_page_id, ['status' => 'publish', 'slug' => 'e2e-bepari-ship', 'offer' => $ship_offer, 'checkout' => $ship_checkout]);
 $districts = [];
-foreach (Noksha\Region\Geo::data()['divisions'] as $division) {
+foreach (Bepari\Region\Geo::data()['divisions'] as $division) {
     foreach ($division['districts'] as $district) {
         if (in_array($district['en'], ['Dhaka', 'Gazipur', 'Sylhet'], true)) {
             $districts[strtolower($district['en'])] = ['division' => (string) $division['id'], 'district' => (string) $district['id']];
@@ -211,17 +211,17 @@ foreach (['division', 'district', 'upazila', 'address'] as $field) {
 }
 $many_checkout['payments'] = ['cod'];
 $many_checkout['coupon'] = true;
-Pages::update($many_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-many', 'offer' => $many_offer, 'checkout' => $many_checkout]);
+Pages::update($many_page_id, ['status' => 'publish', 'slug' => 'e2e-bepari-many', 'offer' => $many_offer, 'checkout' => $many_checkout]);
 
 // A copy for the editor test to change and save.
 $many_edit_id = Pages::duplicate($many_page_id, 'E2E many for editing');
 
 // A page that asks everyone for the delivery charge as an advance, by bKash.
-$settings_before = get_option('noksha_settings', []);
+$settings_before = get_option('bepari_settings', []);
 $wallet_settings = is_array($settings_before) ? $settings_before : [];
 if (trim((string) ($wallet_settings['gateways']['manual_bkash']['number'] ?? '')) === '' || empty($wallet_settings['gateways']['manual_bkash']['enabled'])) {
     $wallet_settings['gateways']['manual_bkash'] = array_merge((array) ($wallet_settings['gateways']['manual_bkash'] ?? []), ['enabled' => true, 'number' => '01700000002']);
-    update_option('noksha_settings', $wallet_settings, false);
+    update_option('bepari_settings', $wallet_settings, false);
 }
 $advance_page_id = Pages::create('single', 'en', 'E2E advance');
 $advance_doc = Pages::payload($advance_page_id);
@@ -234,7 +234,7 @@ $advance_checkout['advance'] = ['mode' => 'delivery', 'who' => 'all'];
 // bKash in full, with a discount for paying now.
 $advance_checkout['payments'] = ['cod', 'manual_bkash'];
 $advance_checkout['prepaid'] = ['type' => 'fixed', 'amount' => 30];
-Pages::update($advance_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-advance', 'checkout' => $advance_checkout]);
+Pages::update($advance_page_id, ['status' => 'publish', 'slug' => 'e2e-bepari-advance', 'checkout' => $advance_checkout]);
 
 // A page with the newer looks: two copies of a tabs section, full and wide
 // sections, four columns with the newer blocks, and lines around the order button.
@@ -256,9 +256,9 @@ $looks_column = static fn(string $icon, string $title) => ['blocks' => [
     ['type' => 'heading', 'text' => $title],
     ['type' => 'icon', 'icon' => $icon, 'title' => $title, 'text' => 'A short line about it.'],
     ['type' => 'divider'],
-    ['type' => 'button', 'label' => 'Order', 'link' => '#nk-order'],
+    ['type' => 'button', 'label' => 'Order', 'link' => '#bpr-order'],
 ]];
-Pages::update($looks_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-looks', 'offer' => $looks_offer, 'checkout' => $looks_checkout, 'sections' => [
+Pages::update($looks_page_id, ['status' => 'publish', 'slug' => 'e2e-bepari-looks', 'offer' => $looks_offer, 'checkout' => $looks_checkout, 'sections' => [
     $looks_tabs,
     $looks_tabs,
     ['type' => 'text', 'props' => ['title' => 'Edge to edge', 'body' => '<p>Full</p>'], 'style' => ['width' => 'full', 'bg' => 'dark', 'space' => 'none', 'align' => 'center']],
@@ -270,12 +270,12 @@ Pages::update($looks_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-look
 
 // Several written products (one always in the cart), with the confirmation on a
 // screen of its own and on a WordPress page, each with an order to look at.
-add_filter('noksha_rate_limits', static function (array $limits): array {
+add_filter('bepari_rate_limits', static function (array $limits): array {
     $limits['checkout'] = 100000;
     $limits['phone_checkout'] = 100000;
     return $limits;
 });
-$thanks_wp_id = (int) wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'E2E thank you page', 'post_name' => 'e2e-noksha-thank-you', 'post_content' => '<p>Our own thank-you words.</p>']);
+$thanks_wp_id = (int) wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'E2E thank you page', 'post_name' => 'e2e-bepari-thank-you', 'post_content' => '<p>Our own thank-you words.</p>']);
 $cart_ids = [];
 $cart_urls = [];
 foreach (['cart' => ['mode' => 'separate'], 'wpthanks' => ['mode' => 'page', 'pageId' => $thanks_wp_id]] as $key => $thanks) {
@@ -297,9 +297,9 @@ foreach (['cart' => ['mode' => 'separate'], 'wpthanks' => ['mode' => 'page', 'pa
     }
     $cart_checkout['payments'] = ['cod'];
     $cart_checkout['thanks'] = $thanks;
-    Pages::update($cart_id, ['status' => 'publish', 'slug' => 'e2e-noksha-' . $key, 'offer' => $cart_offer, 'checkout' => $cart_checkout]);
-    $placed = (new Noksha\Orders\Checkout())->place([
-        'nonce' => Noksha\Support\PublicNonce::create(), 'page_id' => $cart_id, 'name' => 'E2E Buyer', 'phone' => '01999000111',
+    Pages::update($cart_id, ['status' => 'publish', 'slug' => 'e2e-bepari-' . $key, 'offer' => $cart_offer, 'checkout' => $cart_checkout]);
+    $placed = (new Bepari\Orders\Checkout())->place([
+        'nonce' => Bepari\Support\PublicNonce::create(), 'page_id' => $cart_id, 'name' => 'E2E Buyer', 'phone' => '01999000111',
         'payment_method' => 'cod', 'items' => [['id' => 111111, 'qty' => 1]], 'session_id' => 'e2e' . $key . '01',
     ]);
     $cart_ids[$key] = $cart_id;
@@ -312,7 +312,7 @@ $cart_edit_id = Pages::duplicate($cart_ids['cart'], 'E2E cart for editing');
 
 // An order waiting for the buyer's confirmation, and its SMS link. Earlier runs may
 // have used up the checkout limits for this phone and address, so they are lifted here.
-add_filter('noksha_rate_limits', static function (array $limits): array {
+add_filter('bepari_rate_limits', static function (array $limits): array {
     $limits['checkout'] = 100000;
     $limits['phone_checkout'] = 100000;
     return $limits;
@@ -324,9 +324,9 @@ foreach (['division', 'district', 'upazila', 'address'] as $field) {
     $confirm_checkout['fields'][$field] = ['enabled' => false, 'required' => false];
 }
 $confirm_checkout['payments'] = ['cod'];
-Pages::update($confirm_page_id, ['status' => 'publish', 'slug' => 'e2e-noksha-confirm', 'checkout' => $confirm_checkout]);
-$confirm_result = (new Noksha\Orders\Checkout())->place([
-    'nonce' => Noksha\Support\PublicNonce::create(),
+Pages::update($confirm_page_id, ['status' => 'publish', 'slug' => 'e2e-bepari-confirm', 'checkout' => $confirm_checkout]);
+$confirm_result = (new Bepari\Orders\Checkout())->place([
+    'nonce' => Bepari\Support\PublicNonce::create(),
     'page_id' => $confirm_page_id,
     'name' => 'E2E Buyer',
     'phone' => '01999000111',
@@ -334,14 +334,14 @@ $confirm_result = (new Noksha\Orders\Checkout())->place([
     'qty' => 1,
     'session_id' => 'e2econfirm01',
 ]);
-$confirm_order = is_array($confirm_result) ? Noksha\Orders\Repository::find_by_number($confirm_result['orderNumber']) : null;
+$confirm_order = is_array($confirm_result) ? Bepari\Orders\Repository::find_by_number($confirm_result['orderNumber']) : null;
 
 // The same page offers one more product after the order; a second order to answer it.
 $confirm_offer = Pages::payload($confirm_page_id)['offer'];
 $confirm_offer['upsell'] = ['enabled' => true, 'name' => 'E2E Extra Jar', 'price' => 150, 'compareAt' => 200, 'minutes' => 60];
 Pages::update($confirm_page_id, ['offer' => $confirm_offer]);
-$upsell_result = (new Noksha\Orders\Checkout())->place([
-    'nonce' => Noksha\Support\PublicNonce::create(),
+$upsell_result = (new Bepari\Orders\Checkout())->place([
+    'nonce' => Bepari\Support\PublicNonce::create(),
     'page_id' => $confirm_page_id,
     'name' => 'E2E Buyer',
     'phone' => '01999000111',
@@ -349,14 +349,14 @@ $upsell_result = (new Noksha\Orders\Checkout())->place([
     'qty' => 1,
     'session_id' => 'e2eupsell01',
 ]);
-$upsell_order = is_array($upsell_result) ? Noksha\Orders\Repository::find_by_number($upsell_result['orderNumber']) : null;
+$upsell_order = is_array($upsell_result) ? Bepari\Orders\Repository::find_by_number($upsell_result['orderNumber']) : null;
 // The upsell order is delivered later on, for the review test.
-$upsell_url = $upsell_order ? add_query_arg(['nk_order' => $upsell_order['order_number'], 'nk_key' => Noksha\Pages\Renderer::order_key($upsell_order)], get_permalink($confirm_page_id)) : '';
-$confirm_url = $confirm_order ? Noksha\Front\BuyerConfirm::link($confirm_order) : '';
+$upsell_url = $upsell_order ? add_query_arg(['bpr_order' => $upsell_order['order_number'], 'bpr_key' => Bepari\Pages\Renderer::order_key($upsell_order)], get_permalink($confirm_page_id)) : '';
+$confirm_url = $confirm_order ? Bepari\Front\BuyerConfirm::link($confirm_order) : '';
 
 // A delivered order and its review link (on the same written-product page).
-$review_result = (new Noksha\Orders\Checkout())->place([
-    'nonce' => Noksha\Support\PublicNonce::create(),
+$review_result = (new Bepari\Orders\Checkout())->place([
+    'nonce' => Bepari\Support\PublicNonce::create(),
     'page_id' => $confirm_page_id,
     'name' => 'E2E Buyer',
     'phone' => '01999000111',
@@ -368,29 +368,29 @@ $review_result = (new Noksha\Orders\Checkout())->place([
 ]);
 $review_url = '';
 if (is_array($review_result)) {
-    $review_order = Noksha\Orders\Repository::find_by_number($review_result['orderNumber']);
+    $review_order = Bepari\Orders\Repository::find_by_number($review_result['orderNumber']);
     foreach (['confirmed', 'shipped', 'delivered'] as $step) {
-        Noksha\Orders\Repository::update((int) $review_order['id'], ['status' => $step]);
+        Bepari\Orders\Repository::update((int) $review_order['id'], ['status' => $step]);
     }
-    $review_url = Noksha\Reviews\Reviews::link(Noksha\Orders\Repository::find((int) $review_order['id']));
+    $review_url = Bepari\Reviews\Reviews::link(Bepari\Orders\Repository::find((int) $review_order['id']));
 }
 
 // An administrator to open the editor with.
-$login = 'nk_e2e';
+$login = 'bpr_e2e';
 $password = wp_generate_password(24, false);
 $user = get_user_by('login', $login);
 if ($user) {
     wp_set_password($password, $user->ID);
     $user_id = $user->ID;
 } else {
-    $user_id = wp_insert_user(['user_login' => $login, 'user_pass' => $password, 'user_email' => 'nk-e2e@example.invalid', 'role' => 'administrator']);
+    $user_id = wp_insert_user(['user_login' => $login, 'user_pass' => $password, 'user_email' => 'bpr-e2e@example.invalid', 'role' => 'administrator']);
 }
 
 // Earlier runs may have used up the checkout and coupon limits for this address.
 global $wpdb;
-$wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_noksha\\_rl\\_%' OR option_name LIKE '\\_transient\\_timeout\\_noksha\\_rl\\_%'");
+$wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_bepari\\_rl\\_%' OR option_name LIKE '\\_transient\\_timeout\\_bepari\\_rl\\_%'");
 
-update_option('noksha_e2e_state', [
+update_option('bepari_e2e_state', [
     'pageId' => $page_id,
     'productIds' => [$shirt_id, $addon_id],
     'couponId' => $coupon_id,
@@ -412,7 +412,7 @@ update_option('noksha_e2e_state', [
 file_put_contents($out, wp_json_encode([
     'pageId' => $page_id,
     'url' => get_permalink($page_id),
-    'adminUrl' => admin_url('admin.php?page=noksha'),
+    'adminUrl' => admin_url('admin.php?page=bepari'),
     'loginUrl' => wp_login_url(),
     'shirtId' => $shirt_id,
     'shipPageId' => $ship_page_id,

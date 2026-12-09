@@ -2,22 +2,22 @@
 /**
  * Public courier status webhooks (Steadfast / Pathao / RedX).
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Shipping;
+namespace Bepari\Shipping;
 
-use Noksha\Options;
-use Noksha\Orders\Repository as Orders;
+use Bepari\Options;
+use Bepari\Orders\Repository as Orders;
 
 final class Webhooks {
     public static function handle(string $courier, \WP_REST_Request $request) {
         $courier = sanitize_key($courier);
         if (!in_array($courier, ['steadfast', 'pathao', 'redx'], true)) {
-            return new \WP_Error('noksha_unknown_courier', 'Unknown courier.', ['status' => 404]);
+            return new \WP_Error('bepari_unknown_courier', 'Unknown courier.', ['status' => 404]);
         }
         if (!self::authorized($courier, $request)) {
-            return new \WP_Error('noksha_forbidden', 'Invalid webhook secret.', ['status' => 403]);
+            return new \WP_Error('bepari_forbidden', 'Invalid webhook secret.', ['status' => 403]);
         }
 
         $payload = $request->get_json_params();
@@ -35,7 +35,7 @@ final class Webhooks {
             default => null,
         };
         if ($parsed === null) {
-            return new \WP_Error('noksha_bad_webhook', 'Unrecognized webhook payload.', ['status' => 400]);
+            return new \WP_Error('bepari_bad_webhook', 'Unrecognized webhook payload.', ['status' => 400]);
         }
 
         $order = self::find_order($courier, $parsed);
@@ -78,7 +78,7 @@ final class Webhooks {
         if ($expected === '') {
             return false;
         }
-        $got = (string) ($request->get_header('x-noksha-webhook-secret') ?: '');
+        $got = (string) ($request->get_header('x-bepari-webhook-secret') ?: '');
         return $got !== '' && hash_equals($expected, $got);
     }
 
@@ -111,7 +111,7 @@ final class Webhooks {
             'consignment_id' => $consignment,
             'tracking_code' => $tracking,
             'invoice' => $invoice,
-            'courier_status' => $raw !== '' ? noksha_clip($raw, 32) : 'updated',
+            'courier_status' => $raw !== '' ? bepari_clip($raw, 32) : 'updated',
             'order_status' => self::map_status($raw),
         ];
     }
@@ -132,7 +132,7 @@ final class Webhooks {
             'consignment_id' => $consignment,
             'tracking_code' => $tracking,
             'invoice' => $invoice,
-            'courier_status' => $raw !== '' ? noksha_clip($raw, 32) : 'updated',
+            'courier_status' => $raw !== '' ? bepari_clip($raw, 32) : 'updated',
             'order_status' => self::map_status($raw),
         ];
     }
@@ -153,7 +153,7 @@ final class Webhooks {
             'consignment_id' => $consignment,
             'tracking_code' => $tracking,
             'invoice' => $invoice,
-            'courier_status' => $raw !== '' ? noksha_clip($raw, 32) : 'updated',
+            'courier_status' => $raw !== '' ? bepari_clip($raw, 32) : 'updated',
             'order_status' => self::map_status($raw),
         ];
     }

@@ -38,15 +38,15 @@ export function UiKit({ t, locale }) {
   const [secret, setSecret] = useState('');
 
   return (
-    <div className="nk-uikit">
+    <div className="bpr-uikit">
       <div>
         <h1>{t('uikit.title')}</h1>
-        <p className="nk-muted">{t('uikit.help')}</p>
+        <p className="bpr-muted">{t('uikit.help')}</p>
       </div>
 
       <section>
         <h2>Buttons</h2>
-        <div className="nk-uikit-row">
+        <div className="bpr-uikit-row">
           <Button variant="primary">{t('common.save')}</Button>
           <Button variant="secondary">Secondary</Button>
           <Button variant="ghost">Ghost</Button>
@@ -58,7 +58,7 @@ export function UiKit({ t, locale }) {
 
       <section>
         <h2>Forms</h2>
-        <div className="nk-uikit-grid">
+        <div className="bpr-uikit-grid">
           <Input label="Name" placeholder="Customer" />
           <Select label="Method">
             <option value="cod">COD</option>
@@ -66,7 +66,7 @@ export function UiKit({ t, locale }) {
           </Select>
           <Textarea label="Note" rows={2} style={{ minHeight: 0 }} />
         </div>
-        <div className="nk-uikit-row nk-uikit-row-loose">
+        <div className="bpr-uikit-row bpr-uikit-row-loose">
           <Toggle checked={toggle} onChange={setToggle} label="Enabled" />
           <Checkbox checked={check} onChange={setCheck} label="Agree" />
         </div>
@@ -93,17 +93,17 @@ export function UiKit({ t, locale }) {
 
       <section>
         <h2>Status & stats</h2>
-        <div className="nk-uikit-row">
+        <div className="bpr-uikit-row">
           {['pending', 'confirmed', 'paid', 'shipped', 'delivered', 'returned', 'fake', 'no_answer'].map((s) => (
             <StatusPill key={s} status={s} label={t('status.' + s)} />
           ))}
           <Badge>Badge</Badge>
         </div>
-        <div className="nk-uikit-row">
+        <div className="bpr-uikit-row">
           <StatCard label={t('home.todayOrders')} value={formatMoney(1250, locale)} delta={12} sparkline={[4, 8, 6, 10, 9, 14, 12]} />
           <StatCard label={t('home.revenue')} value={formatMoney(48200, locale)} delta={-3} sparkline={[20, 18, 22, 19, 17, 16, 15]} />
         </div>
-        <p className="nk-muted">{formatRelative(Date.now() - 5 * 60 * 1000, locale)}</p>
+        <p className="bpr-muted">{formatRelative(Date.now() - 5 * 60 * 1000, locale)}</p>
       </section>
 
       <section>
@@ -133,20 +133,20 @@ export function UiKit({ t, locale }) {
           value={tab}
           onChange={setTab}
           tabs={[
-            { value: 'one', label: 'One', children: <p className="nk-muted">Panel one</p> },
-            { value: 'two', label: 'Two', children: <p className="nk-muted">Panel two</p> },
+            { value: 'one', label: 'One', children: <p className="bpr-muted">Panel one</p> },
+            { value: 'two', label: 'Two', children: <p className="bpr-muted">Panel two</p> },
           ]}
         />
         <Stepper current={1} steps={[{ label: 'Basics' }, { label: 'Payments' }, { label: 'Done' }]} />
         <DateRangePicker value={range} onChange={setRange} />
-        <CopyField label="Webhook" value="https://example.test/wp-json/noksha/v1/webhooks/pathao" />
+        <CopyField label="Webhook" value="https://example.test/wp-json/bepari/v1/webhooks/pathao" />
         <SecretField label="API key" value={secret} onChange={setSecret} saved={false} />
       </section>
 
       <section className="is-bare">
         <h2>Card / toast</h2>
-        <Card title="Card"><p className="nk-muted">Calm commerce operations surface.</p></Card>
-        <div className="nk-uikit-row">
+        <Card title="Card"><p className="bpr-muted">Calm commerce operations surface.</p></Card>
+        <div className="bpr-uikit-row">
           <Button variant="secondary" onClick={() => toast({ message: t('uikit.toast') })}>Toast</Button>
         </div>
       </section>

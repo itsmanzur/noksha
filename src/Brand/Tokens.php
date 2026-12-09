@@ -2,13 +2,13 @@
 /**
  * Style tokens. Admin and public pages both read these CSS variables.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Brand;
+namespace Bepari\Brand;
 
 final class Tokens {
-    public const OPTION = 'noksha_tokens';
+    public const OPTION = 'bepari_tokens';
 
     public static function presets(): array {
         return [
@@ -144,21 +144,21 @@ final class Tokens {
 
     public static function declarations(array $tokens): string {
         $vars = [
-            '--noksha-color-canvas' => $tokens['color']['canvas'],
-            '--noksha-color-card' => $tokens['color']['card'],
-            '--noksha-color-text' => $tokens['color']['text'],
-            '--noksha-color-muted' => $tokens['color']['muted'],
-            '--noksha-color-border' => $tokens['color']['border'],
-            '--noksha-color-brand' => $tokens['color']['brand'],
-            '--noksha-color-brand-foreground' => $tokens['color']['brandForeground'],
-            '--noksha-color-accent' => $tokens['color']['accent'],
-            '--noksha-color-success' => $tokens['color']['success'],
-            '--noksha-color-warning' => $tokens['color']['warning'],
-            '--noksha-color-danger' => $tokens['color']['danger'],
-            '--noksha-font-sans' => $tokens['font']['sans'],
-            '--noksha-radius' => $tokens['radius'],
-            '--noksha-shadow' => $tokens['shadow'],
-            '--noksha-space' => $tokens['space'],
+            '--bepari-color-canvas' => $tokens['color']['canvas'],
+            '--bepari-color-card' => $tokens['color']['card'],
+            '--bepari-color-text' => $tokens['color']['text'],
+            '--bepari-color-muted' => $tokens['color']['muted'],
+            '--bepari-color-border' => $tokens['color']['border'],
+            '--bepari-color-brand' => $tokens['color']['brand'],
+            '--bepari-color-brand-foreground' => $tokens['color']['brandForeground'],
+            '--bepari-color-accent' => $tokens['color']['accent'],
+            '--bepari-color-success' => $tokens['color']['success'],
+            '--bepari-color-warning' => $tokens['color']['warning'],
+            '--bepari-color-danger' => $tokens['color']['danger'],
+            '--bepari-font-sans' => $tokens['font']['sans'],
+            '--bepari-radius' => $tokens['radius'],
+            '--bepari-shadow' => $tokens['shadow'],
+            '--bepari-space' => $tokens['space'],
         ];
         $body = [];
         foreach ($vars as $name => $value) {

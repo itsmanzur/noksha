@@ -237,7 +237,7 @@ export function Orders({ t, go, orderId, locale }) {
 				const url = window.URL.createObjectURL(blob);
 				const link = document.createElement('a');
 				link.href = url;
-				link.download = data.filename || 'noksha-orders.csv';
+				link.download = data.filename || 'bepari-orders.csv';
 				link.click();
 				window.URL.revokeObjectURL(url);
 				success(t('orders.exportDone'));
@@ -268,7 +268,7 @@ export function Orders({ t, go, orderId, locale }) {
 				key: 'number',
 				label: t('orders.orderNumber'),
 				render: (order) => (
-					<strong className="nk-nowrap">{order.number}</strong>
+					<strong className="bpr-nowrap">{order.number}</strong>
 				),
 			},
 			{
@@ -277,9 +277,9 @@ export function Orders({ t, go, orderId, locale }) {
 				render: (order) => (
 					<div onClick={(e) => e.stopPropagation()} role="presentation">
 						<div>{order.name || '—'}</div>
-						<div className="nk-phone-actions" style={{ marginTop: 4 }}>
-							<a href={telUrl(order.phone)} className="nk-ui-btn is-ghost is-sm">{order.phone}</a>
-							<a href={waMeUrl(order.phone)} target="_blank" rel="noopener noreferrer" className="nk-ui-btn is-ghost is-sm" aria-label="WhatsApp">WA</a>
+						<div className="bpr-phone-actions" style={{ marginTop: 4 }}>
+							<a href={telUrl(order.phone)} className="bpr-ui-btn is-ghost is-sm">{order.phone}</a>
+							<a href={waMeUrl(order.phone)} target="_blank" rel="noopener noreferrer" className="bpr-ui-btn is-ghost is-sm" aria-label="WhatsApp">WA</a>
 						</div>
 					</div>
 				),
@@ -287,7 +287,7 @@ export function Orders({ t, go, orderId, locale }) {
 			{
 				key: 'total',
 				label: t('orders.total'),
-				render: (order) => <span className="nk-nowrap">{formatMoney(order.total, locale)}</span>,
+				render: (order) => <span className="bpr-nowrap">{formatMoney(order.total, locale)}</span>,
 			},
 			{
 				key: 'payment',
@@ -297,9 +297,9 @@ export function Orders({ t, go, orderId, locale }) {
 						<Badge>{t('pay.' + order.method)}</Badge>
 						{order.trxId ? (
 							<span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
-								<span className="nk-muted" style={{ fontSize: 'var(--nk-text-sm)' }}>{order.trxId}</span>
+								<span className="bpr-muted" style={{ fontSize: 'var(--bpr-text-sm)' }}>{order.trxId}</span>
 								{order.trxVerified ? (
-									<Check size={14} className="nk-ui-text-success" aria-label={t('orders.trxVerified')} />
+									<Check size={14} className="bpr-ui-text-success" aria-label={t('orders.trxVerified')} />
 								) : (
 									<HelpCircle size={14} aria-label="?" />
 								)}
@@ -332,10 +332,10 @@ export function Orders({ t, go, orderId, locale }) {
 						<span>
 							{order.courier ? t('courier.' + order.courier) || order.courier : '—'}
 							<br />
-							<small className="nk-muted">{order.trackingCode}</small>
+							<small className="bpr-muted">{order.trackingCode}</small>
 						</span>
 					) : (
-						<span className="nk-muted">—</span>
+						<span className="bpr-muted">—</span>
 					)
 				),
 			},
@@ -375,18 +375,18 @@ export function Orders({ t, go, orderId, locale }) {
 	};
 
 	return (
-		<div className="nk-screen">
-			<header className="nk-screen-header">
+		<div className="bpr-screen">
+			<header className="bpr-screen-header">
 				<h1>{t('orders.title')}</h1>
-				<div className="nk-screen-actions">
+				<div className="bpr-screen-actions">
 					<Button variant="secondary" onClick={exportCsv}>
 						{t('orders.export')}
 					</Button>
 				</div>
 			</header>
 
-			<div className="nk-ui-tabs">
-				<div role="tablist" className="nk-ui-tabs-list" aria-label={t('orders.title')}>
+			<div className="bpr-ui-tabs">
+				<div role="tablist" className="bpr-ui-tabs-list" aria-label={t('orders.title')}>
 					{STATUS_TABS.map((item) => {
 						const active = tab === item.id;
 						const count = tabCounts[item.id === 'all' ? 'all' : item.id === 'cancelled_fake' ? 'cancelled_fake' : item.status];
@@ -396,7 +396,7 @@ export function Orders({ t, go, orderId, locale }) {
 								type="button"
 								role="tab"
 								aria-selected={active}
-								className={'nk-ui-tab' + (active ? ' is-active' : '')}
+								className={'bpr-ui-tab' + (active ? ' is-active' : '')}
 								onClick={() => setTab(item.id)}
 							>
 								{tabLabel(item.id)}
@@ -411,8 +411,8 @@ export function Orders({ t, go, orderId, locale }) {
 				</div>
 			</div>
 
-			<form className="nk-filters nk-orders-filters" onSubmit={applySearch}>
-				<div className="nk-orders-search">
+			<form className="bpr-filters bpr-orders-filters" onSubmit={applySearch}>
+				<div className="bpr-orders-search">
 					<Input
 						aria-label={t('orders.search')}
 						placeholder={t('orders.search')}
@@ -452,7 +452,7 @@ export function Orders({ t, go, orderId, locale }) {
 			</form>
 
 			{listStatus === 'error' ? (
-				<div className="nk-banner" role="alert">
+				<div className="bpr-banner" role="alert">
 					<p>{listError || t('common.error')}</p>
 					<Button onClick={loadList}>{t('common.retry')}</Button>
 				</div>
@@ -471,8 +471,8 @@ export function Orders({ t, go, orderId, locale }) {
 			)}
 
 			{listStatus === 'ready' && total > 0 ? (
-				<div className="nk-pager">
-					<span className="nk-muted">
+				<div className="bpr-pager">
+					<span className="bpr-muted">
 						{t('orders.pageOf')
 							.replace('{page}', formatNumber(page, locale))
 							.replace('{total}', formatNumber(totalPages, locale))
@@ -499,7 +499,7 @@ export function Orders({ t, go, orderId, locale }) {
 			) : null}
 
 			{selected.length > 0 ? (
-				<div className="nk-bulk-bar" role="region" aria-label={t('orders.bulkBar')}>
+				<div className="bpr-bulk-bar" role="region" aria-label={t('orders.bulkBar')}>
 					<strong>{t('orders.selected').replace('{n}', formatNumber(selected.length, locale))}</strong>
 					<Button size="sm" onClick={() => runBulk('confirmed')}>
 						{t('orders.bulkConfirm')}

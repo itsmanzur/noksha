@@ -1,16 +1,16 @@
 <?php
 /**
- * WordPress admin screen that mounts the Noksha app.
+ * WordPress admin screen that mounts the Bepari app.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Admin;
+namespace Bepari\Admin;
 
-use Noksha\Brand\Tokens;
-use Noksha\Caps;
-use Noksha\I18n\Locale;
-use Noksha\Options;
+use Bepari\Brand\Tokens;
+use Bepari\Caps;
+use Bepari\I18n\Locale;
+use Bepari\Options;
 // Prefs lives in this namespace.
 
 final class Menu {
@@ -22,10 +22,10 @@ final class Menu {
 
     public function menu(): void {
         add_menu_page(
-            'Noksha',
-            'Noksha',
+            'Bepari',
+            'Bepari',
             Caps::MANAGE,
-            'noksha',
+            'bepari',
             [$this, 'render'],
             'dashicons-welcome-widgets-menus',
             56
@@ -33,35 +33,35 @@ final class Menu {
     }
 
     public function render(): void {
-        echo '<div id="noksha-root"></div>';
+        echo '<div id="bepari-root"></div>';
     }
 
     public function body_class(string $classes): string {
         $screen = function_exists('get_current_screen') ? get_current_screen() : null;
-        if ($screen && $screen->id === 'toplevel_page_noksha') {
-            $classes .= ' noksha-screen';
+        if ($screen && $screen->id === 'toplevel_page_bepari') {
+            $classes .= ' bepari-screen';
         }
         return $classes;
     }
 
     public function assets(string $hook): void {
-        if ($hook !== 'toplevel_page_noksha') {
+        if ($hook !== 'toplevel_page_bepari') {
             return;
         }
         wp_enqueue_media();
         wp_enqueue_style(
-            'noksha-fonts',
-            NOKSHA_URL . 'assets/fonts.css',
+            'bepari-fonts',
+            BEPARI_URL . 'assets/fonts.css',
             [],
-            NOKSHA_VERSION
+            BEPARI_VERSION
         );
 
-        $asset_path = NOKSHA_DIR . 'build/admin.asset.php';
-        $script_path = NOKSHA_DIR . 'build/admin.js';
+        $asset_path = BEPARI_DIR . 'build/admin.asset.php';
+        $script_path = BEPARI_DIR . 'build/admin.js';
         if (!is_file($asset_path) || !is_file($script_path)) {
             wp_add_inline_style('wp-admin', '');
             add_action('admin_notices', static function (): void {
-                echo '<div class="notice notice-error"><p>' . esc_html__('Noksha admin assets are missing. Run npm run build inside the plugin folder.', 'noksha') . '</p></div>';
+                echo '<div class="notice notice-error"><p>' . esc_html__('Bepari admin assets are missing. Run npm run build inside the plugin folder.', 'bepari') . '</p></div>';
             });
             return;
         }
@@ -74,45 +74,45 @@ final class Menu {
             }
         ));
         wp_enqueue_script(
-            'noksha-admin',
-            NOKSHA_URL . 'build/admin.js',
+            'bepari-admin',
+            BEPARI_URL . 'build/admin.js',
             $dependencies,
             $asset['version'],
             true
         );
-        $style_deps = ['noksha-fonts'];
-        if (is_file(NOKSHA_DIR . 'build/admin.css')) {
+        $style_deps = ['bepari-fonts'];
+        if (is_file(BEPARI_DIR . 'build/admin.css')) {
             wp_enqueue_style(
-                'noksha-admin-app',
-                NOKSHA_URL . 'build/admin.css',
+                'bepari-admin-app',
+                BEPARI_URL . 'build/admin.css',
                 $style_deps,
-                $asset['version'] . '.' . (int) filemtime(NOKSHA_DIR . 'build/admin.css')
+                $asset['version'] . '.' . (int) filemtime(BEPARI_DIR . 'build/admin.css')
             );
-            wp_style_add_data('noksha-admin-app', 'rtl', 'replace');
-            $style_deps[] = 'noksha-admin-app';
+            wp_style_add_data('bepari-admin-app', 'rtl', 'replace');
+            $style_deps[] = 'bepari-admin-app';
         }
-        if (is_file(NOKSHA_DIR . 'build/style-admin.css')) {
+        if (is_file(BEPARI_DIR . 'build/style-admin.css')) {
             wp_enqueue_style(
-                'noksha-admin',
-                NOKSHA_URL . 'build/style-admin.css',
+                'bepari-admin',
+                BEPARI_URL . 'build/style-admin.css',
                 $style_deps,
                 // The asset version is the script's hash; add the stylesheet's own time so a
                 // CSS-only change is not served from the browser cache.
-                $asset['version'] . '.' . (int) filemtime(NOKSHA_DIR . 'build/style-admin.css')
+                $asset['version'] . '.' . (int) filemtime(BEPARI_DIR . 'build/style-admin.css')
             );
-            wp_style_add_data('noksha-admin', 'rtl', 'replace');
+            wp_style_add_data('bepari-admin', 'rtl', 'replace');
         }
         $locale = Locale::preference();
         $user = wp_get_current_user();
         $settings = Options::settings();
         $store = trim((string) ($settings['store_name'] ?? ''));
         if ($store === '') {
-            $store = trim((string) get_bloginfo('name')) ?: 'Noksha';
+            $store = trim((string) get_bloginfo('name')) ?: 'Bepari';
         }
         wp_add_inline_script(
-            'noksha-admin',
-            'window.nokshaBoot = ' . wp_json_encode([
-                'root' => esc_url_raw(rest_url('noksha/v1/')),
+            'bepari-admin',
+            'window.bepariBoot = ' . wp_json_encode([
+                'root' => esc_url_raw(rest_url('bepari/v1/')),
                 'adminUrl' => esc_url_raw(admin_url()),
                 'nonce' => wp_create_nonce('wp_rest'),
                 'locale' => $locale,
@@ -125,7 +125,7 @@ final class Menu {
                 'counts' => Prefs::shell_counts(),
                 'debug' => defined('WP_DEBUG') && WP_DEBUG,
                 'unfilteredHtml' => current_user_can('unfiltered_html'),
-                'version' => NOKSHA_VERSION,
+                'version' => BEPARI_VERSION,
             ]) . ';',
             'before'
         );

@@ -138,12 +138,12 @@ export function Payments({ t, onSandbox, locale }) {
       ? Boolean(settings.couriers?.[id]?.enabled)
       : Boolean(settings.gateways?.[id]?.enabled);
     return (
-      <div key={id} className="nk-provider-card">
-        <div className="nk-provider-head">
+      <div key={id} className="bpr-provider-card">
+        <div className="bpr-provider-head">
           <strong>{providerLabel(id)}</strong>
           <Badge>{statusLabel(providerStatus(id))}</Badge>
         </div>
-        <p className="nk-muted nk-provider-about">{t('payments.about.' + id)}</p>
+        <p className="bpr-muted bpr-provider-about">{t('payments.about.' + id)}</p>
         <Toggle
           checked={enabled}
           onChange={(checked) => {
@@ -164,12 +164,12 @@ export function Payments({ t, onSandbox, locale }) {
   const drawerBody = useMemo(() => {
     if (!settings || !drawerId) return null;
     if (drawerId === 'cod') {
-      return <p className="nk-muted">{t('payments.codHelp')}</p>;
+      return <p className="bpr-muted">{t('payments.codHelp')}</p>;
     }
     if (drawerId === 'manual_bkash' || drawerId === 'manual_nagad') {
       const gw = settings.gateways[drawerId];
       return (
-        <div className="nk-detail-stack">
+        <div className="bpr-detail-stack">
           <Input
             label={t('payments.number')}
             value={gw.number || ''}
@@ -181,17 +181,17 @@ export function Payments({ t, onSandbox, locale }) {
             value={gw.instructions || ''}
             onChange={(e) => patchGateway(drawerId, { instructions: e.target.value })}
           />
-          <details className="nk-more">
+          <details className="bpr-more">
           <summary>{t('payments.autoTitle')}</summary>
-          <div className="nk-detail-stack">
+          <div className="bpr-detail-stack">
           <Toggle
             checked={Boolean(gw.auto_verify)}
             onChange={(checked) => patchGateway(drawerId, { auto_verify: checked })}
             label={t('payments.autoVerify')}
           />
-          <p className="nk-muted">{t('payments.autoVerifyHelp')}</p>
+          <p className="bpr-muted">{t('payments.autoVerifyHelp')}</p>
           <Card padding={false}>
-            <p className="nk-muted" style={{ padding: 12, margin: 0 }}>{t('payments.autoVerifyNote')}</p>
+            <p className="bpr-muted" style={{ padding: 12, margin: 0 }}>{t('payments.autoVerifyNote')}</p>
           </Card>
           {drawerId === 'manual_bkash' ? (
             <>
@@ -244,7 +244,7 @@ export function Payments({ t, onSandbox, locale }) {
     }
     if (drawerId === 'sslcommerz') {
       return (
-        <div className="nk-detail-stack">
+        <div className="bpr-detail-stack">
           <Input
             label={t('payments.storeId')}
             value={settings.sslcommerz_store_id || ''}
@@ -256,14 +256,14 @@ export function Payments({ t, onSandbox, locale }) {
             onChange={setPassword}
             saved={settings.ssl_ready}
           />
-          <p className="nk-muted">{t('payments.passwordHelp')}</p>
-          {sslMissing ? <p className="nk-muted">{t('payments.missing')}</p> : null}
+          <p className="bpr-muted">{t('payments.passwordHelp')}</p>
+          {sslMissing ? <p className="bpr-muted">{t('payments.missing')}</p> : null}
         </div>
       );
     }
     if (drawerId === 'steadfast') {
       return (
-        <div className="nk-detail-stack">
+        <div className="bpr-detail-stack">
           <SecretField
             label={t('payments.apiKey')}
             value={courierSecrets.steadfast_api_key || ''}
@@ -281,7 +281,7 @@ export function Payments({ t, onSandbox, locale }) {
     }
     if (drawerId === 'pathao') {
       return (
-        <div className="nk-detail-stack">
+        <div className="bpr-detail-stack">
           <Input
             label={t('payments.storeId')}
             value={settings.couriers?.pathao?.store_id || ''}
@@ -315,7 +315,7 @@ export function Payments({ t, onSandbox, locale }) {
     }
     if (drawerId === 'redx') {
       return (
-        <div className="nk-detail-stack">
+        <div className="bpr-detail-stack">
           <Input
             label={t('payments.storeId')}
             value={settings.couriers?.redx?.store_id || ''}
@@ -335,9 +335,9 @@ export function Payments({ t, onSandbox, locale }) {
 
   if (status === 'loading' && !settings) {
     return (
-      <div className="nk-screen">
+      <div className="bpr-screen">
         <Skeleton height={48} />
-        <p className="nk-muted">{t('common.loading')}</p>
+        <p className="bpr-muted">{t('common.loading')}</p>
       </div>
     );
   }
@@ -345,7 +345,7 @@ export function Payments({ t, onSandbox, locale }) {
   if (status === 'error' && !settings) {
     return (
       <Card>
-        <p className="nk-muted">{error || t('common.error')}</p>
+        <p className="bpr-muted">{error || t('common.error')}</p>
         <Button onClick={load}>{t('common.retry')}</Button>
       </Card>
     );
@@ -354,35 +354,35 @@ export function Payments({ t, onSandbox, locale }) {
   if (!settings) return null;
 
   return (
-    <form className="nk-screen" onSubmit={save}>
-      <header className="nk-screen-header">
+    <form className="bpr-screen" onSubmit={save}>
+      <header className="bpr-screen-header">
         <div>
           <h1>{t('payments.title')}</h1>
-          <p className="nk-muted">{t('payments.intro')}</p>
+          <p className="bpr-muted">{t('payments.intro')}</p>
         </div>
       </header>
 
       {error ? (
         <Card>
-          <p className="nk-muted">{error}</p>
+          <p className="bpr-muted">{error}</p>
         </Card>
       ) : null}
 
-      <section className="nk-detail-stack">
+      <section className="bpr-detail-stack">
         <h2 style={{ margin: 0 }}>{t('payments.getPaid')}</h2>
-        <p className="nk-muted">{t('payments.getPaidHelp')}</p>
-        <div className="nk-provider-grid">{GATEWAYS.map(card)}</div>
+        <p className="bpr-muted">{t('payments.getPaidHelp')}</p>
+        <div className="bpr-provider-grid">{GATEWAYS.map(card)}</div>
       </section>
 
-      <section className="nk-detail-stack">
+      <section className="bpr-detail-stack">
         <h2 style={{ margin: 0 }}>{t('payments.sendParcels')}</h2>
-        <p className="nk-muted">{t('payments.sendParcelsHelp')}</p>
-        <div className="nk-provider-grid">{COURIERS.map(card)}</div>
+        <p className="bpr-muted">{t('payments.sendParcelsHelp')}</p>
+        <div className="bpr-provider-grid">{COURIERS.map(card)}</div>
       </section>
 
-      <details className="nk-more">
+      <details className="bpr-more">
       <summary>{t('payments.advanced')}</summary>
-      <div className="nk-detail-stack">
+      <div className="bpr-detail-stack">
       <Card title={t('payments.testTitle')}>
         <Toggle
           checked={Boolean(settings.sandbox)}
@@ -392,12 +392,12 @@ export function Payments({ t, onSandbox, locale }) {
           }}
           label={t('payments.sandboxMode')}
         />
-        <p className="nk-muted">{t(settings.sandbox ? 'payments.sandboxHelp' : 'payments.liveWarning')}</p>
+        <p className="bpr-muted">{t(settings.sandbox ? 'payments.sandboxHelp' : 'payments.liveWarning')}</p>
       </Card>
 
       <Card title={t('payments.webhooks')}>
-        <p className="nk-muted">{t('payments.webhooksHelp')}</p>
-        <p className="nk-muted">{t('payments.webhookHeader')}</p>
+        <p className="bpr-muted">{t('payments.webhooksHelp')}</p>
+        <p className="bpr-muted">{t('payments.webhookHeader')}</p>
         <SecretField
           label={t('payments.webhookSecret')}
           value={courierSecrets.courier_webhook_secret || ''}
@@ -413,7 +413,7 @@ export function Payments({ t, onSandbox, locale }) {
       </Card>
 
       <Card title={t('payments.smsBlock')}>
-        <p className="nk-muted">{t('payments.smsHelp')}</p>
+        <p className="bpr-muted">{t('payments.smsHelp')}</p>
         <Toggle
           checked={Boolean(settings.sms?.enabled)}
           onChange={(checked) => setSettings({ ...settings, sms: { ...(settings.sms || {}), enabled: checked } })}
@@ -439,12 +439,12 @@ export function Payments({ t, onSandbox, locale }) {
           <option value="risk">{t('payments.otpRisk')}</option>
           <option value="always">{t('payments.otpAlways')}</option>
         </Select>
-        <p className="nk-muted">{t('payments.otpHelp')}</p>
+        <p className="bpr-muted">{t('payments.otpHelp')}</p>
       </Card>
       </div>
       </details>
 
-      <div className="nk-sticky-save">
+      <div className="bpr-sticky-save">
         <Button type="submit" loading={saving}>
           {t('common.save')}
         </Button>
@@ -457,7 +457,7 @@ export function Payments({ t, onSandbox, locale }) {
         width={420}
       >
         {drawerBody}
-        <div className="nk-screen-actions" style={{ marginTop: 16 }}>
+        <div className="bpr-screen-actions" style={{ marginTop: 16 }}>
           <Button type="submit" loading={saving}>
             {t('common.save')}
           </Button>

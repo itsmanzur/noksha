@@ -6,10 +6,10 @@
  * so WordPress treats every caller as signed out. A signed-in admin testing a page then always failed with
  * "The form expired". This token does not depend on who is signed in.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Support;
+namespace Bepari\Support;
 
 final class PublicNonce {
     private const LIFETIME = 12 * HOUR_IN_SECONDS;
@@ -32,6 +32,6 @@ final class PublicNonce {
     }
 
     private static function token(int $tick): string {
-        return substr(hash_hmac('sha256', 'noksha_public|' . $tick, wp_salt('nonce')), 0, 12);
+        return substr(hash_hmac('sha256', 'bepari_public|' . $tick, wp_salt('nonce')), 0, 12);
     }
 }

@@ -7,20 +7,20 @@
  * pressing a button does. Each link carries a key made from the order and the
  * site's secret, so order numbers cannot be guessed into links.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Front;
+namespace Bepari\Front;
 
-use Noksha\Brand\Tokens;
-use Noksha\I18n\Catalog;
-use Noksha\Orders\Repository as Orders;
-use Noksha\Pages\Renderer;
-use Noksha\Support\PublicNonce;
-use Noksha\Support\RateLimit;
+use Bepari\Brand\Tokens;
+use Bepari\I18n\Catalog;
+use Bepari\Orders\Repository as Orders;
+use Bepari\Pages\Renderer;
+use Bepari\Support\PublicNonce;
+use Bepari\Support\RateLimit;
 
 final class BuyerConfirm {
-    public const PARAM = 'nkc';
+    public const PARAM = 'bprc';
 
     /** Orders still waiting for the buyer's word. */
     private const OPEN = ['pending', 'no_answer'];
@@ -31,7 +31,7 @@ final class BuyerConfirm {
 
     /** Whether the "order placed" SMS carries the link. */
     public static function enabled(): bool {
-        return !empty(\Noksha\Options::settings()['sms']['confirm_link']);
+        return !empty(\Bepari\Options::settings()['sms']['confirm_link']);
     }
 
     public static function key(array $order): string {
@@ -90,8 +90,8 @@ final class BuyerConfirm {
         nocache_headers();
         $order = self::order_for($code);
         if ($order !== null && isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
-            $token = isset($_POST['nk_token']) ? sanitize_text_field(wp_unslash($_POST['nk_token'])) : '';
-            $answer = isset($_POST['nk_answer']) ? sanitize_key(wp_unslash($_POST['nk_answer'])) : '';
+            $token = isset($_POST['bpr_token']) ? sanitize_text_field(wp_unslash($_POST['bpr_token'])) : '';
+            $answer = isset($_POST['bpr_answer']) ? sanitize_key(wp_unslash($_POST['bpr_answer'])) : '';
             if (PublicNonce::verify($token) && !RateLimit::hit('buyer_confirm', 30)) {
                 self::answer($order, $answer);
             }
@@ -108,7 +108,7 @@ final class BuyerConfirm {
 
     /** The whole page: the order and the two buttons, or what has happened to it. */
     public static function page(?array $order, string $code): string {
-        $lang = ($order['language'] ?? (\Noksha\Options::settings()['default_language'] ?? 'en')) === 'bn' ? 'bn' : 'en';
+        $lang = ($order['language'] ?? (\Bepari\Options::settings()['default_language'] ?? 'en')) === 'bn' ? 'bn' : 'en';
         $say = static fn(string $key): string => esc_html(Catalog::line($lang, $key));
         $money = static fn(float $amount): string => esc_html(Renderer::money($amount, $lang));
 
@@ -135,14 +135,14 @@ final class BuyerConfirm {
                 . ($address !== '' ? '<div><dt>' . $say('confirm_address') . '</dt><dd>' . esc_html($address) . '</dd></div>' : '')
                 . '</dl>';
             $form = static fn(string $buttons): string => '<form method="post" action="' . esc_url(add_query_arg(self::PARAM, rawurlencode($code), home_url('/'))) . '">'
-                . '<input type="hidden" name="nk_token" value="' . esc_attr(PublicNonce::create()) . '">'
+                . '<input type="hidden" name="bpr_token" value="' . esc_attr(PublicNonce::create()) . '">'
                 . $buttons . '</form>';
             $state = match (true) {
                 in_array($status, self::OPEN, true) => '<p class="ask">' . $say('confirm_question') . '</p>'
-                    . $form('<button type="submit" name="nk_answer" value="yes" class="yes">' . $say('confirm_yes') . '</button>'
-                        . '<button type="submit" name="nk_answer" value="no" class="no">' . $say('confirm_no') . '</button>'),
+                    . $form('<button type="submit" name="bpr_answer" value="yes" class="yes">' . $say('confirm_yes') . '</button>'
+                        . '<button type="submit" name="bpr_answer" value="no" class="no">' . $say('confirm_no') . '</button>'),
                 $status === 'awaiting_payment' => '<p class="note">' . $say('confirm_waiting') . '</p>'
-                    . $form('<button type="submit" name="nk_answer" value="no" class="no">' . $say('confirm_no') . '</button>'),
+                    . $form('<button type="submit" name="bpr_answer" value="no" class="no">' . $say('confirm_no') . '</button>'),
                 in_array($status, ['confirmed', 'paid'], true) => '<p class="done">' . $say('confirm_done') . '</p>',
                 in_array($status, ['shipped', 'delivered'], true) => '<p class="done">' . $say('confirm_moving') . '</p>',
                 default => '<p class="note">' . $say('confirm_cancelled') . '</p>',
@@ -155,29 +155,29 @@ final class BuyerConfirm {
 
     /** A small page of its own in the store's colours: this page and the tracking page. */
     public static function document(string $lang, string $body): string {
-        $store = esc_html(\Noksha\Notify\Sms::store_name());
+        $store = esc_html(\Bepari\Notify\Sms::store_name());
         return '<!doctype html><html lang="' . ($lang === 'bn' ? 'bn' : 'en') . '"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
             . '<title>' . $store . '</title>'
-            . \Noksha\Pages\Renderer::asset_tags(['noksha-fonts'], [])
+            . \Bepari\Pages\Renderer::asset_tags(['bepari-fonts'], [])
             . '<style>' . Tokens::css(Tokens::merge(null)) . self::STYLE . '</style></head>'
             . '<body><main><p class="store">' . $store . '</p>' . $body . '</main></body></html>';
     }
 
-    private const STYLE = 'body{margin:0;background:var(--noksha-color-canvas,#f6f7f4);color:var(--noksha-color-text,#1c2420);'
-        . 'font:17px/1.6 var(--noksha-font-sans,system-ui,sans-serif)}'
+    private const STYLE = 'body{margin:0;background:var(--bepari-color-canvas,#f6f7f4);color:var(--bepari-color-text,#1c2420);'
+        . 'font:17px/1.6 var(--bepari-font-sans,system-ui,sans-serif)}'
         . 'main{max-width:480px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-left)) 48px;display:flex;flex-direction:column;gap:16px}'
-        . '.store{margin:0;font-weight:700;color:var(--noksha-color-brand,#0f6b52)}'
+        . '.store{margin:0;font-weight:700;color:var(--bepari-color-brand,#0f6b52)}'
         . 'h1{margin:0;font-size:1.35rem;line-height:1.3}'
-        . '.lines{margin:0;padding:0;list-style:none;border-top:1px solid var(--noksha-color-border,#dde3dd)}'
-        . '.lines li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--noksha-color-border,#dde3dd)}'
+        . '.lines{margin:0;padding:0;list-style:none;border-top:1px solid var(--bepari-color-border,#dde3dd)}'
+        . '.lines li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--bepari-color-border,#dde3dd)}'
         . 'dl{margin:0;display:flex;flex-direction:column;gap:6px}dl div{display:flex;justify-content:space-between;gap:12px}'
-        . 'dt{color:var(--noksha-color-muted,#5b6760)}dd{margin:0;font-weight:600;text-align:right}'
-        . 'p{margin:0}.ask{font-weight:600}.done{font-weight:600;color:var(--noksha-color-success,#15803d)}'
-        . '.note{color:var(--noksha-color-muted,#5b6760)}'
+        . 'dt{color:var(--bepari-color-muted,#5b6760)}dd{margin:0;font-weight:600;text-align:right}'
+        . 'p{margin:0}.ask{font-weight:600}.done{font-weight:600;color:var(--bepari-color-success,#15803d)}'
+        . '.note{color:var(--bepari-color-muted,#5b6760)}'
         . 'form{display:flex;flex-direction:column;gap:10px}'
-        . 'button{min-height:52px;border-radius:var(--noksha-radius,10px);font:inherit;font-weight:700;cursor:pointer}'
-        . '.yes{border:0;background:var(--noksha-color-brand,#0f6b52);color:var(--noksha-color-brand-foreground,#fff)}'
-        . '.no{border:1px solid var(--noksha-color-border,#dde3dd);background:transparent;color:inherit}'
-        . 'button:focus-visible{outline:3px solid var(--noksha-color-brand,#0f6b52);outline-offset:2px}';
+        . 'button{min-height:52px;border-radius:var(--bepari-radius,10px);font:inherit;font-weight:700;cursor:pointer}'
+        . '.yes{border:0;background:var(--bepari-color-brand,#0f6b52);color:var(--bepari-color-brand-foreground,#fff)}'
+        . '.no{border:1px solid var(--bepari-color-border,#dde3dd);background:transparent;color:inherit}'
+        . 'button:focus-visible{outline:3px solid var(--bepari-color-brand,#0f6b52);outline-offset:2px}';
 }

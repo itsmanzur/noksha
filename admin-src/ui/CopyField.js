@@ -19,14 +19,14 @@ export function CopyField({ label, help, value, readOnly = true, onCopy, copyLab
 
 	return createElement(
 		'div',
-		{ className: 'nk-ui-copy-field' },
+		{ className: 'bpr-ui-copy-field' },
 		createElement(Input, { label, help, value: value ?? '', readOnly }),
 		createElement(
 			Button,
 			{
 				variant: 'secondary',
 				size: 'sm',
-				className: 'nk-ui-copy-field-btn',
+				className: 'bpr-ui-copy-field-btn',
 				onClick: copy,
 				'aria-live': 'polite',
 			},

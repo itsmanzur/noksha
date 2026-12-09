@@ -131,10 +131,10 @@ export function DateRangePicker({ value, onChange, presets = PRESETS, className 
 
 	return createElement(
 		'div',
-		{ className: ['nk-ui-date-range', className].filter(Boolean).join(' ') },
+		{ className: ['bpr-ui-date-range', className].filter(Boolean).join(' ') },
 		createElement(
 			'div',
-			{ className: 'nk-ui-date-range-presets', role: 'group', 'aria-label': 'Date presets' },
+			{ className: 'bpr-ui-date-range-presets', role: 'group', 'aria-label': 'Date presets' },
 			presets.map((p) =>
 				createElement(
 					Button,
@@ -150,12 +150,12 @@ export function DateRangePicker({ value, onChange, presets = PRESETS, className 
 			),
 		),
 		summary
-			? createElement('span', { className: 'nk-ui-date-range-summary' }, summary)
+			? createElement('span', { className: 'bpr-ui-date-range-summary' }, summary)
 			: null,
 		showInputs
 			? createElement(
 					'div',
-					{ className: 'nk-ui-date-range-inputs' },
+					{ className: 'bpr-ui-date-range-inputs' },
 					createElement(Input, {
 						label: 'From',
 						type: 'date',

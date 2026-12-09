@@ -111,7 +111,7 @@ export function Brand({ t, onPreview, locale }) {
 
   if (status === 'error') {
     return (
-      <div className="nk-screen">
+      <div className="bpr-screen">
         <h1>{t('brand.title')}</h1>
         <Card>
           <p>{error}</p>
@@ -123,7 +123,7 @@ export function Brand({ t, onPreview, locale }) {
 
   if (!draft || status === 'loading') {
     return (
-      <div className="nk-screen">
+      <div className="bpr-screen">
         <h1>{t('brand.title')}</h1>
         <Skeleton height={360} />
       </div>
@@ -133,22 +133,22 @@ export function Brand({ t, onPreview, locale }) {
   const fontOptions = fonts.concat(draft.font.sans).filter((font, index, list) => list.indexOf(font) === index);
 
   return (
-    <form className="nk-screen" onSubmit={save}>
-      <header className="nk-screen-header">
+    <form className="bpr-screen" onSubmit={save}>
+      <header className="bpr-screen-header">
         <div>
           <h1>{t('brand.title')}</h1>
-          <p className="nk-muted">{t('brand.intro')}</p>
+          <p className="bpr-muted">{t('brand.intro')}</p>
         </div>
-        <div className="nk-screen-actions">
+        <div className="bpr-screen-actions">
           <Button type="button" variant="secondary" onClick={() => presets.ink && setDraft(presets.ink)}>{t('brand.reset')}</Button>
           <Button type="submit" disabled={saving}>{t('brand.save')}</Button>
         </div>
       </header>
 
-      <div className="nk-split-brand">
-        <div className="nk-screen" style={{ gap: 16 }}>
+      <div className="bpr-split-brand">
+        <div className="bpr-screen" style={{ gap: 16 }}>
           <Card title={t('brand.preset')}>
-            <div className="nk-screen-actions">
+            <div className="bpr-screen-actions">
               {Object.keys(presets).map((name) => (
                 <Button
                   key={name}
@@ -165,13 +165,13 @@ export function Brand({ t, onPreview, locale }) {
 
           <Card title={t('brand.colors')}>
             {!contrastOk ? (
-              <p className="nk-banner" role="status">{t('brand.contrastWarning')}</p>
+              <p className="bpr-banner" role="status">{t('brand.contrastWarning')}</p>
             ) : null}
-            <div className="nk-grid-cards">
+            <div className="bpr-grid-cards">
               {COLOR_KEYS.map((key) => (
-                <label key={key} className="nk-ui-field">
-                  <span className="nk-ui-label">{t('brand.' + key)}</span>
-                  <div className="nk-color" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <label key={key} className="bpr-ui-field">
+                  <span className="bpr-ui-label">{t('brand.' + key)}</span>
+                  <div className="bpr-color" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <input
                       type="color"
                       value={draft.color[key]}
@@ -213,7 +213,7 @@ export function Brand({ t, onPreview, locale }) {
         <aside>
           <Card title={t('brand.preview')}>
             <div
-              className="nk-page-card"
+              className="bpr-page-card"
               style={{
                 background: draft.color.card,
                 color: draft.color.text,
@@ -222,12 +222,12 @@ export function Brand({ t, onPreview, locale }) {
               }}
             >
               <div
-                className="nk-page-card-thumb"
+                className="bpr-page-card-thumb"
                 style={{ background: `linear-gradient(135deg, ${draft.color.brand}, ${draft.color.accent})` }}
                 aria-hidden="true"
               />
               <strong>{locale === 'bn' ? 'আপনার স্টোর' : 'Your store'}</strong>
-              <p className="nk-muted" style={{ color: draft.color.muted, margin: 0 }}>
+              <p className="bpr-muted" style={{ color: draft.color.muted, margin: 0 }}>
                 {locale === 'bn' ? 'লাইভ ব্র্যান্ড প্রিভিউ' : 'Live brand preview'}
               </p>
               <button

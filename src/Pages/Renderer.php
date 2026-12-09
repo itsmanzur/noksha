@@ -2,16 +2,16 @@
 /**
  * Public landing markup. The editor preview uses the same HTML.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
-use Noksha\Brand\Tokens;
-use Noksha\Catalog\WcProduct;
-use Noksha\I18n\Catalog;
-use Noksha\Orders\Cart;
-use Noksha\Options;
+use Bepari\Brand\Tokens;
+use Bepari\Catalog\WcProduct;
+use Bepari\I18n\Catalog;
+use Bepari\Orders\Cart;
+use Bepari\Options;
 
 final class Renderer {
     /** @var array<int, string> */
@@ -37,7 +37,7 @@ final class Renderer {
             self::$variant_cache[$page_id] = 'a';
             return 'a';
         }
-        $cookie = 'noksha_ab_' . $page_id;
+        $cookie = 'bepari_ab_' . $page_id;
         $variant = isset($_COOKIE[$cookie]) ? strtolower((string) wp_unslash($_COOKIE[$cookie])) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
         if (!in_array($variant, ['a', 'b'], true)) {
             $split = max(10, min(90, (int) ($ab['split'] ?? 50)));
@@ -73,22 +73,22 @@ final class Renderer {
     }
 
     /**
-     * Noksha's own style and script files, registered with WordPress, and the tags
-     * WordPress prints for them: for the pages Noksha writes whole (the editor's
+     * Bepari's own style and script files, registered with WordPress, and the tags
+     * WordPress prints for them: for the pages Bepari writes whole (the editor's
      * preview, the buyer's confirm page, the packing slip), which have no wp_head().
      *
-     * @param string[] $styles  Handles: noksha-fonts, noksha-landing.
-     * @param string[] $scripts Handles: noksha-landing.
+     * @param string[] $styles  Handles: bepari-fonts, bepari-landing.
+     * @param string[] $scripts Handles: bepari-landing.
      */
     public static function asset_tags(array $styles, array $scripts): string {
-        if (!wp_style_is('noksha-fonts', 'registered')) {
-            wp_register_style('noksha-fonts', NOKSHA_URL . 'assets/fonts.css', [], NOKSHA_VERSION);
+        if (!wp_style_is('bepari-fonts', 'registered')) {
+            wp_register_style('bepari-fonts', BEPARI_URL . 'assets/fonts.css', [], BEPARI_VERSION);
         }
-        if (!wp_style_is('noksha-landing', 'registered')) {
-            wp_register_style('noksha-landing', NOKSHA_URL . 'assets/landing.css', ['noksha-fonts'], NOKSHA_VERSION);
+        if (!wp_style_is('bepari-landing', 'registered')) {
+            wp_register_style('bepari-landing', BEPARI_URL . 'assets/landing.css', ['bepari-fonts'], BEPARI_VERSION);
         }
-        if (!wp_script_is('noksha-landing', 'registered')) {
-            wp_register_script('noksha-landing', NOKSHA_URL . 'assets/landing.js', [], NOKSHA_VERSION, ['strategy' => 'defer']);
+        if (!wp_script_is('bepari-landing', 'registered')) {
+            wp_register_script('bepari-landing', BEPARI_URL . 'assets/landing.js', [], BEPARI_VERSION, ['strategy' => 'defer']);
         }
         ob_start();
         if ($styles !== []) {
@@ -112,13 +112,13 @@ final class Renderer {
         return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<title>' . $title . '</title>'
             . $seo['html']
-            . self::asset_tags(['noksha-landing'], [])
+            . self::asset_tags(['bepari-landing'], [])
             . '<style>' . $style . '</style>'
-            . ($code['css'] !== '' ? '<style id="noksha-custom-css">' . $code['css'] . '</style>' : '')
-            . '</head><body class="noksha-landing-body">'
+            . ($code['css'] !== '' ? '<style id="bepari-custom-css">' . $code['css'] . '</style>' : '')
+            . '</head><body class="bepari-landing-body">'
             . $article
-            . '<script>window.nokshaFront = ' . $config . ';</script>'
-            . self::asset_tags([], ['noksha-landing'])
+            . '<script>window.bepariFront = ' . $config . ';</script>'
+            . self::asset_tags([], ['bepari-landing'])
             // The seller's scripts run on the real page, not inside the editor.
             . ($preview ? '' : self::script_tags($code['js']))
             . '</body></html>';
@@ -234,14 +234,14 @@ final class Renderer {
         self::$token_values = self::token_values($payload, $lang);
         $tokens = Tokens::merge(is_array($payload['tokens'] ?? null) ? $payload['tokens'] : null);
         $style = esc_attr(Tokens::declarations($tokens));
-        $motion = ($payload['motion'] ?? 'simple') === 'lively' ? ' nk-motion-lively' : '';
-        $html = '<article class="nk-landing' . $motion . '" lang="' . esc_attr($lang === 'bn' ? 'bn' : 'en') . '" style="' . $style . '">';
+        $motion = ($payload['motion'] ?? 'simple') === 'lively' ? ' bpr-motion-lively' : '';
+        $html = '<article class="bpr-landing' . $motion . '" lang="' . esc_attr($lang === 'bn' ? 'bn' : 'en') . '" style="' . $style . '">';
         $html .= Translation::switcher($payload, $preview);
         // After the order, a page may show only the confirmation, as a screen of its own.
         if (!$preview && ($payload['checkout']['thanks']['mode'] ?? 'same') !== 'same') {
             $done = self::thanks($payload);
             if ($done !== '') {
-                return $html . '<section class="nk-section nk-order nk-thanks-only" id="nk-order">' . $done . '</section></article>';
+                return $html . '<section class="bpr-section bpr-order bpr-thanks-only" id="bpr-order">' . $done . '</section></article>';
             }
         }
         $has_form = false;
@@ -264,9 +264,9 @@ final class Renderer {
             $sticky = Cart::is_multi($offer)
                 ? Cart::total(self::default_picks($offer))
                 : (float) ($offer['price'] ?? 0);
-            $html .= '<div class="nk-sticky-cta" role="complementary">'
-                . '<div class="nk-sticky-cta-price">' . esc_html($sticky > 0 || !Cart::is_multi($offer) ? self::money($sticky, $lang) : '') . '</div>'
-                . '<a class="nk-btn" href="#nk-order">' . esc_html(($form_props['stickyLabel'] ?? '') !== '' ? (string) $form_props['stickyLabel'] : Catalog::line($lang, 'place_order')) . '</a>'
+            $html .= '<div class="bpr-sticky-cta" role="complementary">'
+                . '<div class="bpr-sticky-cta-price">' . esc_html($sticky > 0 || !Cart::is_multi($offer) ? self::money($sticky, $lang) : '') . '</div>'
+                . '<a class="bpr-btn" href="#bpr-order">' . esc_html(($form_props['stickyLabel'] ?? '') !== '' ? (string) $form_props['stickyLabel'] : Catalog::line($lang, 'place_order')) . '</a>'
                 . '</div>';
         }
         $html .= '</article>';
@@ -277,11 +277,11 @@ final class Renderer {
         $lang = ($payload['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
         $offer = $payload['offer'];
         return [
-            'root' => esc_url_raw(rest_url('noksha/v1/')),
-            'nonce' => \Noksha\Support\PublicNonce::create(),
+            'root' => esc_url_raw(rest_url('bepari/v1/')),
+            'nonce' => \Bepari\Support\PublicNonce::create(),
             'nonceCreatedAt' => time(),
             'pageId' => (int) ($payload['id'] ?? 0),
-            'geoUrl' => esc_url_raw(NOKSHA_URL . 'data/bd-geo.json'),
+            'geoUrl' => esc_url_raw(BEPARI_URL . 'data/bd-geo.json'),
             'lang' => $lang,
             'preview' => $preview,
             'price' => (float) $offer['price'],
@@ -292,12 +292,12 @@ final class Renderer {
             'shippingInside' => (float) ($offer['shippingInside'] ?? $offer['shipping'] ?? 0),
             'shippingOutside' => (float) ($offer['shippingOutside'] ?? $offer['shipping'] ?? 0),
             'shippingZones' => is_array($offer['shippingZones'] ?? null) ? $offer['shippingZones'] : [],
-            'shippingSource' => \Noksha\Shipping\WcRates::source($offer),
+            'shippingSource' => \Bepari\Shipping\WcRates::source($offer),
             'dhakaDistrictId' => '47',
             'productName' => (string) ($offer['productName'] ?? ''),
             // Ad-platform ids: this page's product, and each option's own.
-            'contentId' => \Noksha\Analytics\ContentId::for_offer($offer, (int) ($payload['id'] ?? 0)),
-            'contentIds' => (object) \Noksha\Analytics\ContentId::for_variations($offer, (int) ($payload['id'] ?? 0)),
+            'contentId' => \Bepari\Analytics\ContentId::for_offer($offer, (int) ($payload['id'] ?? 0)),
+            'contentIds' => (object) \Bepari\Analytics\ContentId::for_variations($offer, (int) ($payload['id'] ?? 0)),
             'variationId' => (int) ($offer['variationId'] ?? 0),
             'variations' => is_array($offer['wc']['variations'] ?? null) ? $offer['wc']['variations'] : [],
             'stockHint' => [
@@ -309,13 +309,13 @@ final class Renderer {
             'bumps' => is_array($offer['bumps'] ?? null) ? $offer['bumps'] : [],
             'multi' => Cart::is_multi($offer),
             // An advance by bKash or Nagad on cash on delivery, when the page takes one.
-            'advance' => \Noksha\Orders\Advance::config(is_array($payload['checkout'] ?? null) ? $payload['checkout'] : [], $lang),
-            'prepaid' => \Noksha\Orders\Prepaid::clean(is_array($payload['checkout'] ?? null) ? ($payload['checkout']['prepaid'] ?? []) : []),
+            'advance' => \Bepari\Orders\Advance::config(is_array($payload['checkout'] ?? null) ? $payload['checkout'] : [], $lang),
+            'prepaid' => \Bepari\Orders\Prepaid::clean(is_array($payload['checkout'] ?? null) ? ($payload['checkout']['prepaid'] ?? []) : []),
             'items' => self::script_items($offer, (int) ($payload['id'] ?? 0)),
             'areas' => Cart::areas($offer, $lang),
             'variant' => (string) ($payload['variant'] ?? 'a'),
             'otpMode' => (string) (Options::settings()['sms']['otp_mode'] ?? 'risk'),
-            'otpReady' => \Noksha\Notify\Otp::ready(),
+            'otpReady' => \Bepari\Notify\Otp::ready(),
             'pixels' => [
                 'meta' => (string) (Options::settings()['pixels']['meta'] ?? ''),
                 'ga4' => (string) (Options::settings()['pixels']['ga4'] ?? ''),
@@ -374,7 +374,7 @@ final class Renderer {
         $text = $lang === 'bn'
             ? 'সোশ্যাল প্রুফ পপআপ চালু আছে (শুধু লাইভ পেইজে দেখাবে)'
             : 'Social proof popup is on (shows on the live page only)';
-        return '<div class="nk-proof-note">' . esc_html($text) . '</div>';
+        return '<div class="bpr-proof-note">' . esc_html($text) . '</div>';
     }
 
     /** Settings for the "someone just ordered" popup, or null when the page has no (visible) proof section. */
@@ -421,10 +421,10 @@ final class Renderer {
             'text' => self::rich_text($props, $preview),
             'columns' => self::columns($props, $preview),
             'shortcode' => ($props['code'] ?? '') !== ''
-                ? '<section class="nk-section nk-shortcode-section">' . self::run_shortcode((string) $props['code']) . '</section>'
+                ? '<section class="bpr-section bpr-shortcode-section">' . self::run_shortcode((string) $props['code']) . '</section>'
                 : '',
             'html' => ($props['html'] ?? '') !== ''
-                ? '<section class="nk-section nk-html"><div class="nk-html-inner">' . Sanitizer::clean_html((string) $props['html']) . '</div></section>'
+                ? '<section class="bpr-section bpr-html"><div class="bpr-html-inner">' . Sanitizer::clean_html((string) $props['html']) . '</div></section>'
                 : '',
             default => '',
         };
@@ -432,10 +432,10 @@ final class Renderer {
         $html = self::apply_when($html, is_array($section['style'] ?? null) ? $section['style'] : [], $payload, $preview);
         $html = self::apply_anchor($html, $section);
         if ($preview && $html !== '') {
-            $html = preg_replace('/^<([a-z0-9]+)/i', '<$1 data-nk-section="' . esc_attr((string) ($section['id'] ?? '')) . '"', $html, 1) ?? $html;
+            $html = preg_replace('/^<([a-z0-9]+)/i', '<$1 data-bpr-section="' . esc_attr((string) ($section['id'] ?? '')) . '"', $html, 1) ?? $html;
         } elseif ($html !== '' && $type !== 'order_form' && ($section['id'] ?? '') !== '') {
             // Live pages mark each section so the script can report how far visitors scroll.
-            $html = preg_replace('/^<([a-z0-9]+)/i', '<$1 data-nk-sec="' . esc_attr((string) $section['id']) . '"', $html, 1) ?? $html;
+            $html = preg_replace('/^<([a-z0-9]+)/i', '<$1 data-bpr-sec="' . esc_attr((string) $section['id']) . '"', $html, 1) ?? $html;
         }
         return $html;
     }
@@ -471,17 +471,17 @@ final class Renderer {
         if ($html === '' || !in_array($when, Sanitizer::WHENS, true) || $when === 'always') {
             return $html;
         }
-        $attrs = ' data-nk-when="' . esc_attr($when) . '"';
+        $attrs = ' data-bpr-when="' . esc_attr($when) . '"';
         $from = $when === 'dates' ? self::stamp((string) ($style['from'] ?? '')) : 0;
         $to = $when === 'dates' ? self::stamp((string) ($style['to'] ?? '')) : 0;
         if ($from > 0) {
-            $attrs .= ' data-nk-from="' . $from . '"';
+            $attrs .= ' data-bpr-from="' . $from . '"';
         }
         if ($to > 0) {
-            $attrs .= ' data-nk-to="' . $to . '"';
+            $attrs .= ' data-bpr-to="' . $to . '"';
         }
         if ($preview) {
-            $attrs .= ' data-nk-when-preview=""';
+            $attrs .= ' data-bpr-when-preview=""';
         } elseif (!self::when_now($when, $from, $to, $payload)) {
             $attrs .= ' hidden';
         }
@@ -521,30 +521,30 @@ final class Renderer {
         $classes = [];
         $layout = sanitize_key((string) ($style['layout'] ?? ''));
         if ($layout !== '') {
-            $classes[] = 'nk-layout-' . $layout;
+            $classes[] = 'bpr-layout-' . $layout;
         }
         $bg = sanitize_key((string) ($style['bg'] ?? 'none'));
         if ($bg !== '' && $bg !== 'none') {
-            $classes[] = 'nk-has-band';
-            $classes[] = 'nk-bg-' . $bg;
+            $classes[] = 'bpr-has-band';
+            $classes[] = 'bpr-bg-' . $bg;
         }
         $space = sanitize_key((string) ($style['space'] ?? 'normal'));
         if ($space !== '' && $space !== 'normal') {
-            $classes[] = 'nk-space-' . $space;
+            $classes[] = 'bpr-space-' . $space;
         }
         $show = sanitize_key((string) ($style['show'] ?? 'all'));
         if ($show === 'mobile' || $show === 'desktop') {
-            $classes[] = 'nk-only-' . $show;
+            $classes[] = 'bpr-only-' . $show;
         }
         foreach (['size' => 'md', 'width' => 'normal', 'ratio' => 'auto', 'fit' => 'cover', 'round' => 'md'] as $key => $default) {
             $value = sanitize_key((string) ($style[$key] ?? $default));
             if ($value !== '' && $value !== $default) {
-                $classes[] = 'nk-' . $key . '-' . $value;
+                $classes[] = 'bpr-' . $key . '-' . $value;
             }
         }
         $align = sanitize_key((string) ($style['align'] ?? ''));
         if (in_array($align, Sanitizer::ALIGNS, true)) {
-            $classes[] = 'nk-align-' . $align;
+            $classes[] = 'bpr-align-' . $align;
         }
         // Custom padding and margin (whole px) go on the section itself, so they beat the presets.
         $css = '';
@@ -581,28 +581,28 @@ final class Renderer {
         $price_block = '';
         if ($price > 0 && !Cart::is_multi($offer)) {
             $save = $compare > $price ? ($compare - $price) : 0;
-            $price_block = '<div class="nk-price-block">'
-                . '<strong class="nk-price-now">' . esc_html(self::money($price, $lang)) . '</strong>'
-                . ($compare > $price ? '<s class="nk-price-was">' . esc_html(self::money($compare, $lang)) . '</s>' : '')
-                . ($save > 0 ? '<span class="nk-save-badge">' . esc_html(Catalog::line($lang, 'you_save') . ' ' . self::money($save, $lang)) . '</span>' : '')
+            $price_block = '<div class="bpr-price-block">'
+                . '<strong class="bpr-price-now">' . esc_html(self::money($price, $lang)) . '</strong>'
+                . ($compare > $price ? '<s class="bpr-price-was">' . esc_html(self::money($compare, $lang)) . '</s>' : '')
+                . ($save > 0 ? '<span class="bpr-save-badge">' . esc_html(Catalog::line($lang, 'you_save') . ' ' . self::money($save, $lang)) . '</span>' : '')
                 . '</div>';
         }
-        $trust = '<ul class="nk-trust-row" aria-label="trust">'
+        $trust = '<ul class="bpr-trust-row" aria-label="trust">'
             . '<li>' . esc_html(Catalog::line($lang, 'trust_cod')) . '</li>'
             . '<li>' . esc_html(Catalog::line($lang, 'trust_delivery')) . '</li>'
             . '<li>' . esc_html(Catalog::line($lang, 'trust_secure')) . '</li>'
             . '</ul>';
         $cta = $props['buttonLabel'] !== ''
-            ? self::editable('a', 'buttonLabel', $props['buttonLabel'], 'nk-btn', $preview, ['href' => '#nk-order'])
-            : '<a class="nk-btn" href="#nk-order">' . esc_html(Catalog::line($lang, 'place_order')) . '</a>';
+            ? self::editable('a', 'buttonLabel', $props['buttonLabel'], 'bpr-btn', $preview, ['href' => '#bpr-order'])
+            : '<a class="bpr-btn" href="#bpr-order">' . esc_html(Catalog::line($lang, 'place_order')) . '</a>';
         $thumbs = self::thumbs($offer, $lang);
         $rating = self::rating_line($offer, $lang);
-        return '<header class="nk-hero">'
-            . '<div class="nk-hero-media">' . $media . $thumbs . '</div>'
-            . '<div class="nk-hero-copy">'
-            . ($props['eyebrow'] !== '' ? self::editable('p', 'eyebrow', $props['eyebrow'], 'nk-eyebrow', $preview) : '')
+        return '<header class="bpr-hero">'
+            . '<div class="bpr-hero-media">' . $media . $thumbs . '</div>'
+            . '<div class="bpr-hero-copy">'
+            . ($props['eyebrow'] !== '' ? self::editable('p', 'eyebrow', $props['eyebrow'], 'bpr-eyebrow', $preview) : '')
             . self::editable('h1', 'title', $props['title'], '', $preview)
-            . ($props['subtitle'] !== '' ? self::editable('p', 'subtitle', $props['subtitle'], 'nk-lead', $preview) : '')
+            . ($props['subtitle'] !== '' ? self::editable('p', 'subtitle', $props['subtitle'], 'bpr-lead', $preview) : '')
             . $price_block
             . $rating
             . $cta
@@ -613,15 +613,15 @@ final class Renderer {
     private static function benefits(array $props, bool $preview = false): string {
         $items = '';
         foreach ($props['items'] as $index => $item) {
-            $items .= '<li class="nk-benefit-card">'
-                . '<span class="nk-benefit-icon" aria-hidden="true">✓</span>'
+            $items .= '<li class="bpr-benefit-card">'
+                . '<span class="bpr-benefit-icon" aria-hidden="true">✓</span>'
                 . '<div>'
                 . self::editable('h3', 'items.' . $index . '.title', $item['title'], '', $preview)
                 . self::editable('p', 'items.' . $index . '.text', $item['text'], '', $preview)
                 . '</div></li>';
         }
-        return '<section class="nk-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
-            . '<ul class="nk-benefits">' . $items . '</ul></section>';
+        return '<section class="bpr-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
+            . '<ul class="bpr-benefits">' . $items . '</ul></section>';
     }
 
     private static function product(array $props, array $payload, bool $preview = false): string {
@@ -634,17 +634,17 @@ final class Renderer {
         $price = (float) $offer['price'];
         $compare = (float) $offer['compareAt'];
         $img = $props['imageUrl'] ?: ($offer['imageUrl'] ?? '');
-        $gallery = '<div class="nk-gallery">' . self::image($img, $props['title'], false) . '</div>';
-        $price_html = Cart::is_multi($offer) ? '' : '<div class="nk-price-block">'
-            . '<strong class="nk-price-now">' . esc_html(self::money($price, $lang)) . '</strong>'
-            . ($compare > $price ? '<s class="nk-price-was">' . esc_html(Catalog::line($lang, 'was') . ' ' . self::money($compare, $lang)) . '</s>' : '')
+        $gallery = '<div class="bpr-gallery">' . self::image($img, $props['title'], false) . '</div>';
+        $price_html = Cart::is_multi($offer) ? '' : '<div class="bpr-price-block">'
+            . '<strong class="bpr-price-now">' . esc_html(self::money($price, $lang)) . '</strong>'
+            . ($compare > $price ? '<s class="bpr-price-was">' . esc_html(Catalog::line($lang, 'was') . ' ' . self::money($compare, $lang)) . '</s>' : '')
             . '</div>';
-        return '<section class="nk-section nk-product">'
+        return '<section class="bpr-section bpr-product">'
             . $gallery
             . '<div>' . self::editable('h2', 'title', $props['title'], '', $preview)
             . $price_html
             . self::editable('p', 'text', $props['text'], '', $preview)
-            . ($bullets !== '' ? '<ul class="nk-bullets">' . $bullets . '</ul>' : '')
+            . ($bullets !== '' ? '<ul class="bpr-bullets">' . $bullets . '</ul>' : '')
             . '</div></section>';
     }
 
@@ -666,15 +666,15 @@ final class Renderer {
         foreach (['days', 'hours', 'minutes', 'seconds'] as $unit) {
             $units .= '<div><strong data-unit="' . esc_attr($unit) . '">00</strong><span>' . esc_html(Catalog::line($lang, $unit)) . '</span></div>';
         }
-        $count = '<div class="nk-count" data-ends="' . esc_attr($props['endsAt']) . '">' . $units . '</div>';
-        return '<section class="nk-section nk-countdown" data-countdown-block>'
+        $count = '<div class="bpr-count" data-ends="' . esc_attr($props['endsAt']) . '">' . $units . '</div>';
+        return '<section class="bpr-section bpr-countdown" data-countdown-block>'
             . self::editable('h2', 'title', $props['title'], '', $preview)
             . '<p>' . esc_html(Catalog::line($lang, 'offer_ends')) . '</p>'
             . $count
             . '</section>'
-            . '<div class="nk-countdown-bar" data-countdown-bar hidden>'
+            . '<div class="bpr-countdown-bar" data-countdown-bar hidden>'
             . '<span>' . esc_html($props['title'] !== '' ? $props['title'] : Catalog::line($lang, 'offer_ends')) . '</span>'
-            . '<div class="nk-count" data-ends="' . esc_attr($props['endsAt']) . '">' . $units . '</div>'
+            . '<div class="bpr-count" data-ends="' . esc_attr($props['endsAt']) . '">' . $units . '</div>'
             . '</div>';
     }
 
@@ -683,32 +683,32 @@ final class Renderer {
         foreach ($props['items'] as $index => $item) {
             $stars = str_repeat('★', max(0, min(5, (int) $item['rating'])));
             $photo = !empty($item['imageUrl']) ? self::image((string) $item['imageUrl'], (string) $item['name'], false) : '';
-            $items .= '<blockquote class="nk-review-card">'
+            $items .= '<blockquote class="bpr-review-card">'
                 . $photo
-                . '<div class="nk-stars" aria-hidden="true">' . esc_html($stars) . '</div>'
+                . '<div class="bpr-stars" aria-hidden="true">' . esc_html($stars) . '</div>'
                 . self::editable('p', 'items.' . $index . '.text', $item['text'], '', $preview)
                 . '<footer>'
                 . self::editable('span', 'items.' . $index . '.name', $item['name'], '', $preview)
-                . (!empty($item['verified']) ? ' <span class="nk-verified">' . esc_html(Catalog::line($lang, 'verified_buyer')) . '</span>' : '')
+                . (!empty($item['verified']) ? ' <span class="bpr-verified">' . esc_html(Catalog::line($lang, 'verified_buyer')) . '</span>' : '')
                 . '</footer></blockquote>';
         }
-        return '<section class="nk-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
-            . '<div class="nk-reviews">' . $items . '</div></section>';
+        return '<section class="bpr-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
+            . '<div class="bpr-reviews">' . $items . '</div></section>';
     }
 
     private static function faq(array $props, bool $preview = false): string {
         $items = '';
         foreach ($props['items'] as $index => $item) {
-            $id = 'nk-faq-' . $index;
-            $items .= '<div class="nk-faq-item">'
-                . '<button type="button" id="' . esc_attr($id) . '-btn" aria-expanded="false" aria-controls="' . esc_attr($id) . '" data-nk-prop="items.' . esc_attr((string) $index) . '.q">'
+            $id = 'bpr-faq-' . $index;
+            $items .= '<div class="bpr-faq-item">'
+                . '<button type="button" id="' . esc_attr($id) . '-btn" aria-expanded="false" aria-controls="' . esc_attr($id) . '" data-bpr-prop="items.' . esc_attr((string) $index) . '.q">'
                 . self::text($item['q'])
                 . '</button><div id="' . esc_attr($id) . '" role="region" aria-labelledby="' . esc_attr($id) . '-btn" hidden>'
                 . self::editable('p', 'items.' . $index . '.a', $item['a'], '', $preview)
                 . '</div></div>';
         }
-        return '<section class="nk-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
-            . '<div class="nk-faq nk-faq-one">' . $items . '</div></section>';
+        return '<section class="bpr-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
+            . '<div class="bpr-faq bpr-faq-one">' . $items . '</div></section>';
     }
 
     /** Tabs: a row of buttons, one panel shown at a time (the page script switches them). */
@@ -716,7 +716,7 @@ final class Renderer {
         $buttons = '';
         $panels = '';
         // Unique per drawn section, so a copied section's buttons switch its own panels.
-        $base = wp_unique_id('nk-tabs-');
+        $base = wp_unique_id('bpr-tabs-');
         foreach ($props['items'] as $index => $item) {
             $id = $base . '-' . $index;
             $on = $index === 0;
@@ -727,21 +727,21 @@ final class Renderer {
         if ($buttons === '') {
             return '';
         }
-        return '<section class="nk-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
-            . '<div class="nk-tabs"><div class="nk-tab-list" role="tablist">' . $buttons . '</div>' . $panels . '</div></section>';
+        return '<section class="bpr-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
+            . '<div class="bpr-tabs"><div class="bpr-tab-list" role="tablist">' . $buttons . '</div>' . $panels . '</div></section>';
     }
 
     private static function gallery(array $props, bool $preview): string {
         $figures = '';
         foreach ($props['images'] as $image) {
             $alt = $image['alt'] !== '' ? $image['alt'] : $props['title'];
-            $figures .= '<figure class="nk-photo">' . self::image($image['url'], $alt, false) . '</figure>';
+            $figures .= '<figure class="bpr-photo">' . self::image($image['url'], $alt, false) . '</figure>';
         }
         if ($figures === '' && !$preview) {
             return '';
         }
-        return '<section class="nk-section nk-photos">' . self::editable('h2', 'title', $props['title'], '', $preview)
-            . '<div class="nk-photo-track">' . $figures . '</div></section>';
+        return '<section class="bpr-section bpr-photos">' . self::editable('h2', 'title', $props['title'], '', $preview)
+            . '<div class="bpr-photo-track">' . $figures . '</div></section>';
     }
 
     /** @return array{0:string,1:string,2:string}|null Provider, video id and optional Vimeo privacy hash. */
@@ -783,10 +783,10 @@ final class Renderer {
         }
         $title = self::editable('h2', 'title', $props['title'], '', $preview);
         if ($embed === null) {
-            return '<section class="nk-section nk-video">' . $title . '<div class="nk-video-frame nk-video-empty">▶</div></section>';
+            return '<section class="bpr-section bpr-video">' . $title . '<div class="bpr-video-frame bpr-video-empty">▶</div></section>';
         }
-        $caption = $props['caption'] !== '' ? self::editable('p', 'caption', $props['caption'], 'nk-video-caption', $preview) : '';
-        return '<section class="nk-section nk-video">' . $title
+        $caption = $props['caption'] !== '' ? self::editable('p', 'caption', $props['caption'], 'bpr-video-caption', $preview) : '';
+        return '<section class="bpr-section bpr-video">' . $title
             . self::video_frame($embed, $props['title'] !== '' ? $props['title'] : 'Play video')
             . $caption . '</section>';
     }
@@ -797,28 +797,28 @@ final class Renderer {
         $thumb = $kind === 'youtube'
             ? '<img src="' . esc_url('https://i.ytimg.com/vi/' . $id . '/hqdefault.jpg') . '" alt="" loading="lazy" decoding="async" width="480" height="360">'
             : '';
-        return '<div class="nk-video-frame" data-nk-video="' . esc_attr($kind) . '" data-id="' . esc_attr($id) . '"' . ($hash !== '' ? ' data-hash="' . esc_attr($hash) . '"' : '') . '>'
-            . '<button type="button" class="nk-video-play" aria-label="' . esc_attr($label) . '">'
-            . $thumb . '<span class="nk-video-icon" aria-hidden="true">▶</span></button></div>';
+        return '<div class="bpr-video-frame" data-bpr-video="' . esc_attr($kind) . '" data-id="' . esc_attr($id) . '"' . ($hash !== '' ? ' data-hash="' . esc_attr($hash) . '"' : '') . '>'
+            . '<button type="button" class="bpr-video-play" aria-label="' . esc_attr($label) . '">'
+            . $thumb . '<span class="bpr-video-icon" aria-hidden="true">▶</span></button></div>';
     }
 
     private static function steps(array $props, bool $preview): string {
         $items = '';
         foreach ($props['items'] as $index => $item) {
-            $items .= '<li class="nk-step"><span class="nk-step-num" aria-hidden="true"></span><div>'
+            $items .= '<li class="bpr-step"><span class="bpr-step-num" aria-hidden="true"></span><div>'
                 . self::editable('h3', 'items.' . $index . '.title', $item['title'], '', $preview)
                 . self::editable('p', 'items.' . $index . '.text', $item['text'], '', $preview)
                 . '</div></li>';
         }
-        return '<section class="nk-section nk-steps-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
-            . '<ol class="nk-steps">' . $items . '</ol></section>';
+        return '<section class="bpr-section bpr-steps-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
+            . '<ol class="bpr-steps">' . $items . '</ol></section>';
     }
 
     /** Delivery timeline: milestones in a row on wide screens, a column on phones. */
     private static function timeline(array $props, bool $preview): string {
         $items = '';
         foreach ($props['items'] as $index => $item) {
-            $items .= '<li><span class="nk-tl-dot" aria-hidden="true"></span><div>'
+            $items .= '<li><span class="bpr-tl-dot" aria-hidden="true"></span><div>'
                 . self::editable('h3', 'items.' . $index . '.title', $item['title'], '', $preview)
                 . self::editable('p', 'items.' . $index . '.text', $item['text'], '', $preview)
                 . '</div></li>';
@@ -826,8 +826,8 @@ final class Renderer {
         if ($items === '' && !$preview) {
             return '';
         }
-        return '<section class="nk-section nk-timeline-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
-            . '<ol class="nk-timeline">' . $items . '</ol></section>';
+        return '<section class="bpr-section bpr-timeline-section">' . self::editable('h2', 'title', $props['title'], '', $preview)
+            . '<ol class="bpr-timeline">' . $items . '</ol></section>';
     }
 
     /** Before and after photos with a slider; the script moves the divider, without it both halves show. */
@@ -840,16 +840,16 @@ final class Renderer {
         $after = $props['afterLabel'] !== '' ? $props['afterLabel'] : Catalog::line($lang, 'ba_after');
         $title = self::editable('h2', 'title', $props['title'], '', $preview);
         if ($props['beforeUrl'] === '' || $props['afterUrl'] === '') {
-            return '<section class="nk-section nk-ba">' . $title . '<div class="nk-ba-frame nk-ba-empty">⇆</div></section>';
+            return '<section class="bpr-section bpr-ba">' . $title . '<div class="bpr-ba-frame bpr-ba-empty">⇆</div></section>';
         }
-        $caption = $props['caption'] !== '' ? self::editable('p', 'caption', $props['caption'], 'nk-ba-caption', $preview) : '';
-        return '<section class="nk-section nk-ba">' . $title
-            . '<div class="nk-ba-frame" data-nk-ba style="--nk-ba:50%">'
+        $caption = $props['caption'] !== '' ? self::editable('p', 'caption', $props['caption'], 'bpr-ba-caption', $preview) : '';
+        return '<section class="bpr-section bpr-ba">' . $title
+            . '<div class="bpr-ba-frame" data-bpr-ba style="--bpr-ba:50%">'
             . self::image($props['afterUrl'], $after)
-            . '<div class="nk-ba-top">' . self::image($props['beforeUrl'], $before) . '</div>'
-            . '<span class="nk-ba-tag nk-ba-tag-before">' . esc_html($before) . '</span>'
-            . '<span class="nk-ba-tag nk-ba-tag-after">' . esc_html($after) . '</span>'
-            . '<span class="nk-ba-handle" aria-hidden="true"></span>'
+            . '<div class="bpr-ba-top">' . self::image($props['beforeUrl'], $before) . '</div>'
+            . '<span class="bpr-ba-tag bpr-ba-tag-before">' . esc_html($before) . '</span>'
+            . '<span class="bpr-ba-tag bpr-ba-tag-after">' . esc_html($after) . '</span>'
+            . '<span class="bpr-ba-handle" aria-hidden="true"></span>'
             . '<input type="range" min="0" max="100" value="50" aria-label="' . esc_attr($before . ' / ' . $after) . '">'
             . '</div>' . $caption . '</section>';
     }
@@ -863,17 +863,17 @@ final class Renderer {
                 if (!$preview) {
                     continue;
                 }
-                $frame = '<div class="nk-video-frame nk-video-empty">▶</div>';
+                $frame = '<div class="bpr-video-frame bpr-video-empty">▶</div>';
             } else {
                 [$kind, $id, $hash] = $embed;
                 $thumb = $kind === 'youtube'
                     ? '<img src="' . esc_url('https://i.ytimg.com/vi/' . $id . '/hqdefault.jpg') . '" alt="" loading="lazy" decoding="async" width="480" height="360">'
                     : '';
-                $frame = '<div class="nk-video-frame" data-nk-video="' . esc_attr($kind) . '" data-id="' . esc_attr($id) . '"' . ($hash !== '' ? ' data-hash="' . esc_attr($hash) . '"' : '') . '>'
-                    . '<button type="button" class="nk-video-play" aria-label="' . esc_attr($item['name'] !== '' ? $item['name'] : 'Play video') . '">'
-                    . $thumb . '<span class="nk-video-icon" aria-hidden="true">▶</span></button></div>';
+                $frame = '<div class="bpr-video-frame" data-bpr-video="' . esc_attr($kind) . '" data-id="' . esc_attr($id) . '"' . ($hash !== '' ? ' data-hash="' . esc_attr($hash) . '"' : '') . '>'
+                    . '<button type="button" class="bpr-video-play" aria-label="' . esc_attr($item['name'] !== '' ? $item['name'] : 'Play video') . '">'
+                    . $thumb . '<span class="bpr-video-icon" aria-hidden="true">▶</span></button></div>';
             }
-            $cards .= '<figure class="nk-vr-card">' . $frame . '<figcaption>'
+            $cards .= '<figure class="bpr-vr-card">' . $frame . '<figcaption>'
                 . ($item['name'] !== '' ? self::editable('strong', 'items.' . $index . '.name', $item['name'], '', $preview) : '')
                 . ($item['text'] !== '' ? self::editable('span', 'items.' . $index . '.text', $item['text'], '', $preview) : '')
                 . '</figcaption></figure>';
@@ -882,10 +882,10 @@ final class Renderer {
             if (!$preview) {
                 return '';
             }
-            $cards = '<figure class="nk-vr-card"><div class="nk-video-frame nk-video-empty">▶</div></figure>';
+            $cards = '<figure class="bpr-vr-card"><div class="bpr-video-frame bpr-video-empty">▶</div></figure>';
         }
-        return '<section class="nk-section nk-vr">' . self::editable('h2', 'title', $props['title'], '', $preview)
-            . '<div class="nk-vr-grid">' . $cards . '</div></section>';
+        return '<section class="bpr-section bpr-vr">' . self::editable('h2', 'title', $props['title'], '', $preview)
+            . '<div class="bpr-vr-grid">' . $cards . '</div></section>';
     }
 
     /** Call and Messenger buttons. */
@@ -898,13 +898,13 @@ final class Renderer {
         $buttons = '';
         if ($phone !== '') {
             $label = $props['callLabel'] !== '' ? $props['callLabel'] : Catalog::line($lang, 'call_us');
-            $buttons .= '<a class="nk-btn nk-call-btn" href="' . esc_url('tel:' . $phone) . '" data-nk-contact="call">'
+            $buttons .= '<a class="bpr-btn bpr-call-btn" href="' . esc_url('tel:' . $phone) . '" data-bpr-contact="call">'
                 . '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>'
                 . '<span>' . esc_html($label) . '</span><small>' . esc_html($phone) . '</small></a>';
         }
         if ($props['messenger'] !== '') {
             $label = $props['messengerLabel'] !== '' ? $props['messengerLabel'] : Catalog::line($lang, 'chat_messenger');
-            $buttons .= '<a class="nk-btn nk-msgr-btn" href="' . esc_url('https://m.me/' . $props['messenger']) . '" target="_blank" rel="noopener" data-nk-contact="messenger">'
+            $buttons .= '<a class="bpr-btn bpr-msgr-btn" href="' . esc_url('https://m.me/' . $props['messenger']) . '" target="_blank" rel="noopener" data-bpr-contact="messenger">'
                 . '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 2C6.5 2 2 6.2 2 11.4c0 2.9 1.4 5.5 3.6 7.2V22l3.3-1.8c.9.2 2 .4 3.1.4 5.5 0 10-4.2 10-9.4S17.5 2 12 2zm1 12.6-2.5-2.7-4.9 2.7 5.4-5.7 2.6 2.7 4.8-2.7z"/></svg>'
                 . '<span>' . esc_html($label) . '</span></a>';
         }
@@ -912,30 +912,30 @@ final class Renderer {
             if (!$preview) {
                 return '';
             }
-            $buttons = '<p class="nk-muted">' . esc_html(Catalog::line($lang, 'call_empty')) . '</p>';
+            $buttons = '<p class="bpr-muted">' . esc_html(Catalog::line($lang, 'call_empty')) . '</p>';
         }
-        return '<section class="nk-section nk-callbar">'
+        return '<section class="bpr-section bpr-callbar">'
             . ($props['title'] !== '' ? self::editable('h2', 'title', $props['title'], '', $preview) : '')
-            . '<div class="nk-callbar-row">' . $buttons . '</div></section>';
+            . '<div class="bpr-callbar-row">' . $buttons . '</div></section>';
     }
 
     private static function compare(array $props, bool $preview): string {
         $rows = '';
         foreach ($props['rows'] as $index => $row) {
             $cells = '';
-            foreach (['us' => 'nk-us', 'them' => 'nk-them'] as $key => $class) {
+            foreach (['us' => 'bpr-us', 'them' => 'bpr-them'] as $key => $class) {
                 $value = $row[$key];
-                $mark = $value === '✓' ? ' nk-yes' : ($value === '✗' ? ' nk-no' : '');
+                $mark = $value === '✓' ? ' bpr-yes' : ($value === '✗' ? ' bpr-no' : '');
                 $cells .= self::editable('td', 'rows.' . $index . '.' . $key, $value, $class . $mark, $preview);
             }
             $rows .= '<tr>' . self::editable('th', 'rows.' . $index . '.label', $row['label'], '', $preview, ['scope' => 'row']) . $cells . '</tr>';
         }
         $head = '<thead><tr><td></td>'
-            . self::editable('th', 'usLabel', $props['usLabel'], 'nk-us', $preview, ['scope' => 'col'])
-            . self::editable('th', 'themLabel', $props['themLabel'], 'nk-them', $preview, ['scope' => 'col'])
+            . self::editable('th', 'usLabel', $props['usLabel'], 'bpr-us', $preview, ['scope' => 'col'])
+            . self::editable('th', 'themLabel', $props['themLabel'], 'bpr-them', $preview, ['scope' => 'col'])
             . '</tr></thead>';
-        return '<section class="nk-section nk-compare">' . self::editable('h2', 'title', $props['title'], '', $preview)
-            . '<div class="nk-compare-scroll"><table class="nk-compare-table">' . $head . '<tbody>' . $rows . '</tbody></table></div></section>';
+        return '<section class="bpr-section bpr-compare">' . self::editable('h2', 'title', $props['title'], '', $preview)
+            . '<div class="bpr-compare-scroll"><table class="bpr-compare-table">' . $head . '<tbody>' . $rows . '</tbody></table></div></section>';
     }
 
     private static function whatsapp(array $props, array $payload): string {
@@ -952,7 +952,7 @@ final class Renderer {
         $lang = ($payload['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
         $label = $props['label'] !== '' ? $props['label'] : Catalog::line($lang, 'whatsapp_us');
         $href = 'https://wa.me/' . $number . ($props['message'] !== '' ? '?text=' . rawurlencode($props['message']) : '');
-        return '<a class="nk-wa-float" href="' . esc_url($href) . '" target="_blank" rel="noopener" aria-label="' . esc_attr($label) . '">'
+        return '<a class="bpr-wa-float" href="' . esc_url($href) . '" target="_blank" rel="noopener" aria-label="' . esc_attr($label) . '">'
             . '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.04 2a9.9 9.9 0 0 0-8.43 15.1L2 22l5.05-1.32A9.9 9.9 0 1 0 12.04 2zm5.8 14.1c-.25.7-1.45 1.33-2 1.4-.52.07-1.17.1-1.89-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.9-4.27-5.05-4.47-.15-.2-1.2-1.6-1.2-3.05s.76-2.16 1.03-2.46c.27-.3.58-.37.78-.37h.56c.18 0 .43-.07.67.51.25.6.85 2.07.92 2.22.08.15.13.32.03.52-.1.2-.15.32-.3.5-.15.17-.31.38-.45.51-.15.15-.3.31-.13.6.17.3.77 1.27 1.65 2.05 1.13 1 2.09 1.31 2.39 1.46.3.15.47.13.65-.08.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.72.81 2.02.96.3.15.5.22.57.35.08.12.08.72-.17 1.42z"/></svg>'
             . '<span>' . esc_html($label) . '</span></a>';
     }
@@ -980,14 +980,14 @@ final class Renderer {
         if ($items === '') {
             return '';
         }
-        return '<section class="nk-assure">'
+        return '<section class="bpr-assure">'
             . ($props['title'] !== '' ? self::editable('h2', 'title', $props['title'], '', $preview) : '')
             . '<ul>' . $items . '</ul></section>';
     }
 
     private static function guarantee(array $props, bool $preview = false): string {
-        return '<section class="nk-guarantee">'
-            . '<div class="nk-guarantee-badge" aria-hidden="true">✓</div>'
+        return '<section class="bpr-guarantee">'
+            . '<div class="bpr-guarantee-badge" aria-hidden="true">✓</div>'
             . self::editable('h2', 'title', $props['title'], '', $preview)
             . self::editable('p', 'text', $props['text'], '', $preview)
             . '</section>';
@@ -1003,7 +1003,7 @@ final class Renderer {
         }
         $has_token = self::has_token($value);
         if ($preview && !$has_token) {
-            $attr .= ' data-nk-prop="' . esc_attr($prop) . '"';
+            $attr .= ' data-bpr-prop="' . esc_attr($prop) . '"';
         }
         return '<' . $tag . $attr . '>' . self::text($value) . '</' . $tag . '>';
     }
@@ -1051,7 +1051,7 @@ final class Renderer {
         $out = '';
         foreach ($parts as $part) {
             if (preg_match('/^\{(' . implode('|', self::TOKENS) . ')\}$/', $part, $m)) {
-                $out .= '<span data-nk-token="' . esc_attr($m[1]) . '">' . esc_html(self::$token_values[$m[1]] ?? '') . '</span>';
+                $out .= '<span data-bpr-token="' . esc_attr($m[1]) . '">' . esc_html(self::$token_values[$m[1]] ?? '') . '</span>';
             } else {
                 $out .= esc_html($part);
             }
@@ -1073,7 +1073,7 @@ final class Renderer {
         $position = $checkout['summaryPosition'];
         $thanks = self::thanks($payload);
         if ($thanks !== '') {
-            return '<section class="nk-section nk-order" id="nk-order">' . $thanks . '</section>';
+            return '<section class="bpr-section bpr-order" id="bpr-order">' . $thanks . '</section>';
         }
         $notice = self::payment_notice($lang);
 
@@ -1109,11 +1109,11 @@ final class Renderer {
         if ($areas !== []) {
             $shipping = $areas[0]['price'];
             foreach ($areas as $i => $area) {
-                $area_html .= '<label class="nk-area"><input type="radio" name="shipping_zone" value="' . esc_attr($area['id']) . '" data-price="' . esc_attr((string) $area['price']) . '"' . ($i === 0 ? ' checked' : '') . '>'
+                $area_html .= '<label class="bpr-area"><input type="radio" name="shipping_zone" value="' . esc_attr($area['id']) . '" data-price="' . esc_attr((string) $area['price']) . '"' . ($i === 0 ? ' checked' : '') . '>'
                     . '<span>' . esc_html($area['label']) . '</span>'
                     . '<em>' . esc_html(self::money($area['price'], $lang)) . '</em></label>';
             }
-            $area_html = '<fieldset class="nk-areas"><legend>' . esc_html(Catalog::line($lang, 'delivery_area')) . '</legend>' . $area_html . '</fieldset>';
+            $area_html = '<fieldset class="bpr-areas"><legend>' . esc_html(Catalog::line($lang, 'delivery_area')) . '</legend>' . $area_html . '</fieldset>';
             $fields .= $area_html;
         }
         $wc = is_array($offer['wc'] ?? null) ? $offer['wc'] : null;
@@ -1127,54 +1127,54 @@ final class Renderer {
                 continue;
             }
             $checked = !empty($bump['checkedDefault']) ? ' checked' : '';
-            $bump_html .= '<label class="nk-bump"><input type="checkbox" name="bump" form="nk-order-form" value="1" data-bump-index="' . esc_attr((string) $bump_index) . '"' . $checked . '>'
+            $bump_html .= '<label class="bpr-bump"><input type="checkbox" name="bump" form="bpr-order-form" value="1" data-bump-index="' . esc_attr((string) $bump_index) . '"' . $checked . '>'
                 . '<span><strong>' . esc_html((string) ($bump['name'] ?: Catalog::line($lang, 'bump_add'))) . '</strong>'
                 . '<em>+' . esc_html(self::money((float) $bump['price'], $lang)) . '</em></span></label>';
         }
 
         $otp_digits = '';
         for ($i = 0; $i < 6; $i++) {
-            $otp_digits .= '<input class="nk-otp-box" type="text" inputmode="numeric" maxlength="1" autocomplete="' . ($i === 0 ? 'one-time-code' : 'off') . '" aria-label="' . esc_attr(Catalog::line($lang, 'otp_label') . ' ' . ($i + 1)) . '">';
+            $otp_digits .= '<input class="bpr-otp-box" type="text" inputmode="numeric" maxlength="1" autocomplete="' . ($i === 0 ? 'one-time-code' : 'off') . '" aria-label="' . esc_attr(Catalog::line($lang, 'otp_label') . ' ' . ($i + 1)) . '">';
         }
-        $otp = '<div class="nk-otp" hidden>'
-            . '<p class="nk-otp-label">' . esc_html(Catalog::line($lang, 'otp_label')) . '</p>'
-            . '<div class="nk-otp-digits">' . $otp_digits . '</div>'
+        $otp = '<div class="bpr-otp" hidden>'
+            . '<p class="bpr-otp-label">' . esc_html(Catalog::line($lang, 'otp_label')) . '</p>'
+            . '<div class="bpr-otp-digits">' . $otp_digits . '</div>'
             . '<input type="hidden" name="otp_code" value="">'
-            . '<button type="button" class="nk-btn-ghost" data-otp-send>' . esc_html(Catalog::line($lang, 'otp_send')) . '</button>'
+            . '<button type="button" class="bpr-btn-ghost" data-otp-send>' . esc_html(Catalog::line($lang, 'otp_send')) . '</button>'
             . '</div>';
 
         $pay_part = $otp
-            . '<fieldset class="nk-payments"><legend>' . esc_html(Catalog::line($lang, 'payment')) . '</legend>' . $methods . '</fieldset>'
-            . '<div class="nk-trx" hidden>'
+            . '<fieldset class="bpr-payments"><legend>' . esc_html(Catalog::line($lang, 'payment')) . '</legend>' . $methods . '</fieldset>'
+            . '<div class="bpr-trx" hidden>'
             . '<label>' . esc_html(Catalog::line($lang, 'trx'))
             . '<input name="trx_id" inputmode="text" autocomplete="off" maxlength="40"></label>'
             . '</div>'
             . self::advance_box($checkout, $lang)
-            . '<div class="nk-hp" aria-hidden="true"><label>Website<input name="company_website" tabindex="-1" autocomplete="off"></label></div>';
-        $submit = '<p class="nk-ship-hint" data-ship-hint data-text="' . esc_attr(Catalog::line($lang, 'ship_hint')) . '" data-free="' . esc_attr(Catalog::line($lang, 'ship_hint_free')) . '" hidden></p>'
-            . '<button class="nk-btn nk-submit" type="submit"' . ($sold_out && !$preview ? ' disabled' : '') . '><span class="nk-btn-label">' . esc_html($button) . '</span><span class="nk-btn-spinner" aria-hidden="true"></span></button>'
-            . ((string) ($checkout['assurance'] ?? '') !== '' ? '<p class="nk-assurance">' . esc_html((string) $checkout['assurance']) . '</p>' : '');
+            . '<div class="bpr-hp" aria-hidden="true"><label>Website<input name="company_website" tabindex="-1" autocomplete="off"></label></div>';
+        $submit = '<p class="bpr-ship-hint" data-ship-hint data-text="' . esc_attr(Catalog::line($lang, 'ship_hint')) . '" data-free="' . esc_attr(Catalog::line($lang, 'ship_hint_free')) . '" hidden></p>'
+            . '<button class="bpr-btn bpr-submit" type="submit"' . ($sold_out && !$preview ? ' disabled' : '') . '><span class="bpr-btn-label">' . esc_html($button) . '</span><span class="bpr-btn-spinner" aria-hidden="true"></span></button>'
+            . ((string) ($checkout['assurance'] ?? '') !== '' ? '<p class="bpr-assurance">' . esc_html((string) $checkout['assurance']) . '</p>' : '');
         if (!empty($checkout['multiStep'])) {
             // Step 1: the buyer's details. Step 2: payment and the order button.
             $label = static fn(int $n, string $key): string => esc_html(sprintf(Catalog::line($lang, 'step_of'), $n, 2) . ' · ' . Catalog::line($lang, $key));
-            $body = '<p class="nk-step-count" aria-live="polite">'
+            $body = '<p class="bpr-step-count" aria-live="polite">'
                 . '<span data-step-label="1">' . $label(1, 'step_details') . '</span>'
                 . '<span data-step-label="2" hidden>' . $label(2, 'step_payment') . '</span>'
                 . '</p>'
-                . '<div class="nk-step" data-step="1">' . $fields
-                . '<button type="button" class="nk-btn nk-step-next" data-step-next' . ($sold_out && !$preview ? ' disabled' : '') . '>' . esc_html(Catalog::line($lang, 'step_next')) . '</button>'
+                . '<div class="bpr-step" data-step="1">' . $fields
+                . '<button type="button" class="bpr-btn bpr-step-next" data-step-next' . ($sold_out && !$preview ? ' disabled' : '') . '>' . esc_html(Catalog::line($lang, 'step_next')) . '</button>'
                 . '</div>'
-                . '<div class="nk-step" data-step="2" hidden>' . $pay_part . $submit
-                . '<button type="button" class="nk-btn-ghost nk-step-back" data-step-back>' . esc_html(Catalog::line($lang, 'step_back')) . '</button>'
+                . '<div class="bpr-step" data-step="2" hidden>' . $pay_part . $submit
+                . '<button type="button" class="bpr-btn-ghost bpr-step-back" data-step-back>' . esc_html(Catalog::line($lang, 'step_back')) . '</button>'
                 . '</div>';
         } else {
             $body = $fields . $pay_part . $submit;
         }
-        $form = '<form class="nk-form' . (!empty($checkout['multiStep']) ? ' nk-form-steps' : '') . '" id="nk-order-form" data-preview="' . ($preview ? '1' : '0') . '" novalidate>'
+        $form = '<form class="bpr-form' . (!empty($checkout['multiStep']) ? ' bpr-form-steps' : '') . '" id="bpr-order-form" data-preview="' . ($preview ? '1' : '0') . '" novalidate>'
             . '<h2>' . self::text($props['title']) . '</h2>'
             . $notice
             . $thanks
-            . '<div class="nk-form-error" hidden tabindex="-1"></div>'
+            . '<div class="bpr-form-error" hidden tabindex="-1"></div>'
             . $body
             . '</form>';
 
@@ -1193,13 +1193,13 @@ final class Renderer {
                     . (empty($variation['inStock']) ? ' disabled' : '') . '>'
                     . esc_html($label) . '</option>';
             }
-            $variation_html = '<label class="nk-variation">'
+            $variation_html = '<label class="bpr-variation">'
                 . '<span>' . esc_html(Catalog::line($lang, 'choose_option')) . '</span>'
-                . '<select name="variation_id" form="nk-order-form" data-variation>' . $options . '</select></label>';
+                . '<select name="variation_id" form="bpr-order-form" data-variation>' . $options . '</select></label>';
         }
         $unavailable_key = ($wc['reason'] ?? '') === 'out_of_stock' ? 'out_of_stock' : 'product_unavailable';
         $sold_out_html = $sold_out
-            ? '<p class="nk-form-error nk-sold-out" role="alert">' . esc_html(Catalog::line($lang, $unavailable_key)) . '</p>'
+            ? '<p class="bpr-form-error bpr-sold-out" role="alert">' . esc_html(Catalog::line($lang, $unavailable_key)) . '</p>'
             : '';
 
         if ($multi) {
@@ -1208,57 +1208,57 @@ final class Renderer {
 
         $coupon_html = '';
         if (!empty($checkout['coupon']) && WcProduct::is_wc_offer($offer) && !$sold_out) {
-            $coupon_html = '<div class="nk-coupon">'
-                . '<label for="nk-coupon-code">' . esc_html(Catalog::line($lang, 'coupon_label')) . '</label>'
-                . '<div class="nk-coupon-row">'
-                . '<input id="nk-coupon-code" name="coupon_code" form="nk-order-form" autocomplete="off" maxlength="64">'
-                . '<button type="button" class="nk-btn-ghost" data-coupon-apply>' . esc_html(Catalog::line($lang, 'coupon_apply')) . '</button>'
+            $coupon_html = '<div class="bpr-coupon">'
+                . '<label for="bpr-coupon-code">' . esc_html(Catalog::line($lang, 'coupon_label')) . '</label>'
+                . '<div class="bpr-coupon-row">'
+                . '<input id="bpr-coupon-code" name="coupon_code" form="bpr-order-form" autocomplete="off" maxlength="64">'
+                . '<button type="button" class="bpr-btn-ghost" data-coupon-apply>' . esc_html(Catalog::line($lang, 'coupon_apply')) . '</button>'
                 . '</div>'
-                . '<p class="nk-coupon-msg" data-coupon-msg role="status" hidden></p>'
+                . '<p class="bpr-coupon-msg" data-coupon-msg role="status" hidden></p>'
                 . '</div>';
         }
 
         if ($multi) {
             // The ticked products, one line each; the script keeps the list in step.
             $subtotal = Cart::total($picks);
-            $chosen = '<ul class="nk-lines" data-lines>' . self::summary_lines($picks, $offer, $lang) . '</ul>' . $sold_out_html;
+            $chosen = '<ul class="bpr-lines" data-lines>' . self::summary_lines($picks, $offer, $lang) . '</ul>' . $sold_out_html;
         } else {
             $subtotal = $price;
-            $chosen = '<p class="nk-summary-name">' . esc_html($offer['productName']) . '</p>'
+            $chosen = '<p class="bpr-summary-name">' . esc_html($offer['productName']) . '</p>'
                 . self::stock_hint($offer, $lang)
                 . $variation_html
                 . $sold_out_html
-                . '<div class="nk-qty">'
+                . '<div class="bpr-qty">'
                 . '<span>' . esc_html(Catalog::line($lang, 'qty')) . '</span>'
-                . '<div class="nk-qty-stepper">'
-                . '<button type="button" class="nk-qty-btn" data-qty-dec aria-label="-">−</button>'
-                . '<input name="qty" form="nk-order-form" type="number" min="1" max="' . esc_attr((string) $qty_max) . '" value="1" inputmode="numeric">'
-                . '<button type="button" class="nk-qty-btn" data-qty-inc aria-label="+">+</button>'
+                . '<div class="bpr-qty-stepper">'
+                . '<button type="button" class="bpr-qty-btn" data-qty-dec aria-label="-">−</button>'
+                . '<input name="qty" form="bpr-order-form" type="number" min="1" max="' . esc_attr((string) $qty_max) . '" value="1" inputmode="numeric">'
+                . '<button type="button" class="bpr-qty-btn" data-qty-inc aria-label="+">+</button>'
                 . '</div></div>';
         }
-        $summary = '<aside class="nk-summary"><h3>' . esc_html(Catalog::line($lang, 'summary')) . '</h3>'
+        $summary = '<aside class="bpr-summary"><h3>' . esc_html(Catalog::line($lang, 'summary')) . '</h3>'
             . $chosen
             . self::tiers_html($offer, $lang, $qty_max)
             . $bump_html
             . $coupon_html
-            . ((float) ($offer['freeShippingOver'] ?? 0) > 0 ? '<div class="nk-freeship" data-freeship><p></p><span class="nk-freeship-bar"><i></i></span></div>' : '')
+            . ((float) ($offer['freeShippingOver'] ?? 0) > 0 ? '<div class="bpr-freeship" data-freeship><p></p><span class="bpr-freeship-bar"><i></i></span></div>' : '')
             . '<dl>'
             . '<div><dt>' . esc_html(Catalog::line($lang, 'subtotal')) . '</dt><dd data-subtotal>' . esc_html($subtotal > 0 ? self::money($subtotal, $lang) : '৳0') . '</dd></div>'
             . '<div><dt>' . esc_html(Catalog::line($lang, 'shipping')) . '</dt><dd data-shipping>' . esc_html(self::money($shipping, $lang)) . '</dd></div>'
-            . '<div class="nk-tier-row" data-tier-row hidden><dt>' . esc_html(Catalog::line($lang, 'tier_discount')) . '</dt><dd data-tier></dd></div>'
-            . '<div class="nk-discount-row" data-discount-row hidden><dt>' . esc_html(Catalog::line($lang, 'discount')) . '</dt><dd data-discount></dd></div>'
-            . '<div class="nk-prepaid-row" data-prepaid-row hidden><dt>' . esc_html(Catalog::line($lang, 'prepaid_row')) . '</dt><dd data-prepaid></dd></div>'
-            . '<div class="nk-total-row"><dt>' . esc_html(Catalog::line($lang, 'total')) . '</dt><dd data-total>' . esc_html(self::money($subtotal + $shipping, $lang)) . '</dd></div>'
-            . '<div class="nk-advance-row" data-advance-row hidden><dt>' . esc_html(Catalog::line($lang, 'advance_now')) . '</dt><dd data-advance-now></dd></div>'
-            . '<div class="nk-advance-row" data-advance-row hidden><dt>' . esc_html(Catalog::line($lang, 'advance_later')) . '</dt><dd data-advance-later></dd></div>'
+            . '<div class="bpr-tier-row" data-tier-row hidden><dt>' . esc_html(Catalog::line($lang, 'tier_discount')) . '</dt><dd data-tier></dd></div>'
+            . '<div class="bpr-discount-row" data-discount-row hidden><dt>' . esc_html(Catalog::line($lang, 'discount')) . '</dt><dd data-discount></dd></div>'
+            . '<div class="bpr-prepaid-row" data-prepaid-row hidden><dt>' . esc_html(Catalog::line($lang, 'prepaid_row')) . '</dt><dd data-prepaid></dd></div>'
+            . '<div class="bpr-total-row"><dt>' . esc_html(Catalog::line($lang, 'total')) . '</dt><dd data-total>' . esc_html(self::money($subtotal + $shipping, $lang)) . '</dd></div>'
+            . '<div class="bpr-advance-row" data-advance-row hidden><dt>' . esc_html(Catalog::line($lang, 'advance_now')) . '</dt><dd data-advance-now></dd></div>'
+            . '<div class="bpr-advance-row" data-advance-row hidden><dt>' . esc_html(Catalog::line($lang, 'advance_later')) . '</dt><dd data-advance-later></dd></div>'
             . '</dl>'
-            . ($checkout['deliveryNote'] !== '' ? '<p class="nk-note">' . esc_html($checkout['deliveryNote']) . '</p>' : '')
-            . ($badges !== '' ? '<ul class="nk-trust">' . $badges . '</ul>' : '')
+            . ($checkout['deliveryNote'] !== '' ? '<p class="bpr-note">' . esc_html($checkout['deliveryNote']) . '</p>' : '')
+            . ($badges !== '' ? '<ul class="bpr-trust">' . $badges . '</ul>' : '')
             . '</aside>';
 
-        return '<section class="nk-section nk-order nk-order-' . esc_attr($position) . '" id="nk-order">'
+        return '<section class="bpr-section bpr-order bpr-order-' . esc_attr($position) . '" id="bpr-order">'
             . ($multi ? self::picker($offer, $lang) : '')
-            . '<div class="nk-order-layout">' . $form . $summary . '</div></section>';
+            . '<div class="bpr-order-layout">' . $form . $summary . '</div></section>';
     }
 
     /**
@@ -1266,7 +1266,7 @@ final class Renderer {
      * transaction id. Hidden until the page script finds that an advance applies.
      */
     private static function advance_box(array $checkout, string $lang): string {
-        $config = \Noksha\Orders\Advance::config($checkout, $lang);
+        $config = \Bepari\Orders\Advance::config($checkout, $lang);
         if ($config === null) {
             return '';
         }
@@ -1274,19 +1274,19 @@ final class Renderer {
         $rows = '';
         foreach ($config['wallets'] as $i => $wallet) {
             $name = esc_html($wallet['label']);
-            $rows .= '<div class="nk-advance-wallet">'
+            $rows .= '<div class="bpr-advance-wallet">'
                 . ($several
-                    ? '<label class="nk-advance-pick"><input type="radio" name="advance_method" value="' . esc_attr($wallet['id']) . '"' . ($i === 0 ? ' checked' : '') . '><span>' . $name . '</span></label>'
+                    ? '<label class="bpr-advance-pick"><input type="radio" name="advance_method" value="' . esc_attr($wallet['id']) . '"' . ($i === 0 ? ' checked' : '') . '><span>' . $name . '</span></label>'
                     : '<input type="hidden" name="advance_method" value="' . esc_attr($wallet['id']) . '"><strong>' . $name . '</strong>')
-                . '<span class="nk-wallet-number">' . esc_html($wallet['number']) . '</span>'
-                . '<button type="button" class="nk-btn-ghost" data-copy="' . esc_attr($wallet['number']) . '">' . esc_html(Catalog::line($lang, 'copy')) . '</button>'
+                . '<span class="bpr-wallet-number">' . esc_html($wallet['number']) . '</span>'
+                . '<button type="button" class="bpr-btn-ghost" data-copy="' . esc_attr($wallet['number']) . '">' . esc_html(Catalog::line($lang, 'copy')) . '</button>'
                 . '</div>';
         }
-        return '<div class="nk-advance" data-advance hidden>'
-            . '<p class="nk-advance-title" data-advance-title></p>'
-            . '<p class="nk-muted">' . esc_html(Catalog::line($lang, 'advance_help')) . '</p>'
+        return '<div class="bpr-advance" data-advance hidden>'
+            . '<p class="bpr-advance-title" data-advance-title></p>'
+            . '<p class="bpr-muted">' . esc_html(Catalog::line($lang, 'advance_help')) . '</p>'
             . $rows
-            . '<label class="nk-field" data-field="advance_trx"><span class="nk-field-label">' . esc_html(Catalog::line($lang, 'advance_trx')) . '</span>'
+            . '<label class="bpr-field" data-field="advance_trx"><span class="bpr-field-label">' . esc_html(Catalog::line($lang, 'advance_trx')) . '</span>'
             . '<input name="advance_trx" autocomplete="off" maxlength="40" inputmode="text"></label>'
             . '</div>';
     }
@@ -1322,28 +1322,28 @@ final class Renderer {
             $checked = $open && (!empty($item['selected']) || $required);
             $image = (string) $item['imageUrl'] !== ''
                 ? '<img src="' . esc_url($item['imageUrl']) . '" alt="" width="72" height="72" loading="lazy">'
-                : '<span class="nk-pick-noimg" aria-hidden="true"></span>';
+                : '<span class="bpr-pick-noimg" aria-hidden="true"></span>';
             $was = (float) $item['regularPrice'] > (float) $item['price'];
-            $cards .= '<div class="nk-pick' . ($checked ? ' is-picked' : '') . ($open ? '' : ' is-sold-out') . ($required ? ' is-required' : '') . '" data-pick="' . esc_attr($id) . '">'
-                . '<label class="nk-pick-main"><input type="checkbox" data-pick-check' . ($checked ? ' checked' : '') . ($open && !$required ? '' : ' disabled') . '>'
+            $cards .= '<div class="bpr-pick' . ($checked ? ' is-picked' : '') . ($open ? '' : ' is-sold-out') . ($required ? ' is-required' : '') . '" data-pick="' . esc_attr($id) . '">'
+                . '<label class="bpr-pick-main"><input type="checkbox" data-pick-check' . ($checked ? ' checked' : '') . ($open && !$required ? '' : ' disabled') . '>'
                 . $image
-                . '<span class="nk-pick-name">' . esc_html($item['name'])
-                . ($required ? ' <em class="nk-pick-included">' . esc_html(Catalog::line($lang, 'item_included')) . '</em>' : '')
+                . '<span class="bpr-pick-name">' . esc_html($item['name'])
+                . ($required ? ' <em class="bpr-pick-included">' . esc_html(Catalog::line($lang, 'item_included')) . '</em>' : '')
                 . '</span></label>'
-                . '<div class="nk-pick-foot">'
+                . '<div class="bpr-pick-foot">'
                 . ($open
-                    ? '<div class="nk-qty-stepper">'
-                        . '<button type="button" class="nk-qty-btn" data-pick-dec aria-label="' . esc_attr(Catalog::line($lang, 'qty_less') . ': ' . $item['name']) . '">−</button>'
+                    ? '<div class="bpr-qty-stepper">'
+                        . '<button type="button" class="bpr-qty-btn" data-pick-dec aria-label="' . esc_attr(Catalog::line($lang, 'qty_less') . ': ' . $item['name']) . '">−</button>'
                         . '<input type="number" data-pick-qty min="1" max="' . esc_attr((string) $item['maxQty']) . '" value="1" inputmode="numeric" aria-label="' . esc_attr(Catalog::line($lang, 'qty') . ': ' . $item['name']) . '">'
-                        . '<button type="button" class="nk-qty-btn" data-pick-inc aria-label="' . esc_attr(Catalog::line($lang, 'qty_more') . ': ' . $item['name']) . '">+</button>'
+                        . '<button type="button" class="bpr-qty-btn" data-pick-inc aria-label="' . esc_attr(Catalog::line($lang, 'qty_more') . ': ' . $item['name']) . '">+</button>'
                         . '</div>'
-                    : '<span class="nk-pick-out">' . esc_html(Catalog::line($lang, 'sold_out')) . '</span>')
-                . '<span class="nk-pick-price"><strong data-pick-price>' . esc_html(self::money((float) $item['price'], $lang)) . '</strong>'
+                    : '<span class="bpr-pick-out">' . esc_html(Catalog::line($lang, 'sold_out')) . '</span>')
+                . '<span class="bpr-pick-price"><strong data-pick-price>' . esc_html(self::money((float) $item['price'], $lang)) . '</strong>'
                 . '<s data-pick-was' . ($was ? '' : ' hidden') . '>' . esc_html($was ? self::money((float) $item['regularPrice'], $lang) : '') . '</s></span>'
                 . '</div></div>';
         }
-        return '<fieldset class="nk-picker"><legend>' . esc_html(Catalog::line($lang, 'choose_products')) . '</legend>'
-            . '<div class="nk-picker-grid">' . $cards . '</div></fieldset>';
+        return '<fieldset class="bpr-picker"><legend>' . esc_html(Catalog::line($lang, 'choose_products')) . '</legend>'
+            . '<div class="bpr-picker-grid">' . $cards . '</div></fieldset>';
     }
 
     private static function summary_lines(array $picks, array $offer, string $lang): string {
@@ -1351,10 +1351,10 @@ final class Renderer {
         foreach ($picks as $line) {
             $html .= '<li>'
                 . ((string) $line['imageUrl'] !== '' ? '<img src="' . esc_url($line['imageUrl']) . '" alt="" width="44" height="44">' : '')
-                . '<span class="nk-line-name">' . esc_html($line['name']) . ' <em>× ' . esc_html((string) $line['qty']) . '</em></span>'
+                . '<span class="bpr-line-name">' . esc_html($line['name']) . ' <em>× ' . esc_html((string) $line['qty']) . '</em></span>'
                 . '<strong>' . esc_html(self::money((float) $line['price'] * (int) $line['qty'], $lang)) . '</strong></li>';
         }
-        return $html !== '' ? $html : '<li class="nk-lines-empty">' . esc_html(Catalog::line($lang, 'choose_product')) . '</li>';
+        return $html !== '' ? $html : '<li class="bpr-lines-empty">' . esc_html(Catalog::line($lang, 'choose_product')) . '</li>';
     }
 
     /**
@@ -1375,7 +1375,7 @@ final class Renderer {
                 'maxQty' => (int) $item['maxQty'],
                 'available' => !empty($item['available']),
                 'required' => !empty($item['required']),
-                'contentId' => \Noksha\Analytics\ContentId::for_ids($page_id, (int) $item['productId'], (int) $item['variationId']),
+                'contentId' => \Bepari\Analytics\ContentId::for_ids($page_id, (int) $item['productId'], (int) $item['variationId']),
             ];
         }, $offer['items']));
     }
@@ -1396,7 +1396,7 @@ final class Renderer {
                 . '</select>',
             default => '<input type="text" name="' . $name . '" maxlength="200"' . $req . '>',
         };
-        return '<label class="nk-field" data-field="' . esc_attr((string) $field['id']) . '"><span class="nk-field-label">' . esc_html((string) $field['label']) . $mark . '</span>' . $input . '</label>';
+        return '<label class="bpr-field" data-field="' . esc_attr((string) $field['id']) . '"><span class="bpr-field-label">' . esc_html((string) $field['label']) . $mark . '</span>' . $input . '</label>';
     }
 
     private static function field(string $key, array $field, string $lang): string {
@@ -1416,11 +1416,11 @@ final class Renderer {
             $mode = $key === 'phone' ? ' inputmode="tel"' : '';
             $input = '<input type="' . $type . '" name="' . $name . '" autocomplete="' . $auto . '"' . $mode . $req . '>';
         }
-        return '<label class="nk-field" data-field="' . esc_attr($key) . '"><span class="nk-field-label">' . esc_html($label) . $mark . '</span>' . $input . '</label>';
+        return '<label class="bpr-field" data-field="' . esc_attr($key) . '"><span class="bpr-field-label">' . esc_html($label) . $mark . '</span>' . $input . '</label>';
     }
 
     private static function payment_methods(array $checkout, string $lang): string {
-        $save = \Noksha\Orders\Prepaid::label($checkout, $lang);
+        $save = \Bepari\Orders\Prepaid::label($checkout, $lang);
         $settings = Options::settings();
         $html = '';
         $first = true;
@@ -1450,25 +1450,25 @@ final class Renderer {
             $brand = $method === 'manual_bkash' ? 'bkash' : ($method === 'manual_nagad' ? 'nagad' : '');
             if ($number !== '' && $brand !== '') {
                 $app = Catalog::line($lang, 'pay_' . $method);
-                $custom = ($gateway['instructions'] ?? '') !== '' ? '<p class="nk-wallet-note">' . esc_html((string) $gateway['instructions']) . '</p>' : '';
-                $wallet = '<div class="nk-wallet nk-wallet-' . $brand . '" data-wallet="' . esc_attr($method) . '" hidden>'
-                    . '<p class="nk-wallet-head"><span class="nk-pay-mark nk-mark-' . $brand . '" aria-hidden="true">' . esc_html($app) . '</span>' . esc_html(Catalog::line($lang, 'how_to_pay')) . '</p>'
-                    . '<ol class="nk-wallet-steps">'
+                $custom = ($gateway['instructions'] ?? '') !== '' ? '<p class="bpr-wallet-note">' . esc_html((string) $gateway['instructions']) . '</p>' : '';
+                $wallet = '<div class="bpr-wallet bpr-wallet-' . $brand . '" data-wallet="' . esc_attr($method) . '" hidden>'
+                    . '<p class="bpr-wallet-head"><span class="bpr-pay-mark bpr-mark-' . $brand . '" aria-hidden="true">' . esc_html($app) . '</span>' . esc_html(Catalog::line($lang, 'how_to_pay')) . '</p>'
+                    . '<ol class="bpr-wallet-steps">'
                     . '<li>' . esc_html(str_replace('{app}', $app, Catalog::line($lang, 'wallet_step1'))) . '</li>'
                     . '<li>' . esc_html(Catalog::line($lang, 'wallet_step2'))
-                    . '<span class="nk-wallet-numrow"><strong class="nk-wallet-number">' . esc_html($number) . '</strong>'
-                    . '<button type="button" class="nk-copy-btn" data-copy="' . esc_attr($number) . '">' . esc_html(Catalog::line($lang, 'copy')) . '</button></span></li>'
-                    . '<li>' . esc_html(Catalog::line($lang, 'wallet_step3')) . ' <strong class="nk-wallet-amount" data-wallet-amount></strong></li>'
+                    . '<span class="bpr-wallet-numrow"><strong class="bpr-wallet-number">' . esc_html($number) . '</strong>'
+                    . '<button type="button" class="bpr-copy-btn" data-copy="' . esc_attr($number) . '">' . esc_html(Catalog::line($lang, 'copy')) . '</button></span></li>'
+                    . '<li>' . esc_html(Catalog::line($lang, 'wallet_step3')) . ' <strong class="bpr-wallet-amount" data-wallet-amount></strong></li>'
                     . '<li>' . esc_html(Catalog::line($lang, 'wallet_step4')) . '</li>'
                     . '</ol>' . $custom . '</div>';
             }
             $mark = $brand !== ''
-                ? '<span class="nk-pay-mark nk-mark-' . $brand . '" aria-hidden="true">' . esc_html(Catalog::line($lang, 'pay_' . $method)) . '</span>'
-                : '<span class="nk-pay-mark nk-mark-' . ($method === 'sslcommerz' ? 'card' : 'cash') . '" aria-hidden="true">' . ($method === 'sslcommerz' ? '▭' : '৳') . '</span>';
-            $html .= '<label class="nk-pay"><input type="radio" name="payment_method" value="' . esc_attr($method) . '"' . $checked . '>'
+                ? '<span class="bpr-pay-mark bpr-mark-' . $brand . '" aria-hidden="true">' . esc_html(Catalog::line($lang, 'pay_' . $method)) . '</span>'
+                : '<span class="bpr-pay-mark bpr-mark-' . ($method === 'sslcommerz' ? 'card' : 'cash') . '" aria-hidden="true">' . ($method === 'sslcommerz' ? '▭' : '৳') . '</span>';
+            $html .= '<label class="bpr-pay"><input type="radio" name="payment_method" value="' . esc_attr($method) . '"' . $checked . '>'
                 . $mark
-                . '<span class="nk-pay-card"><strong>' . esc_html(Catalog::line($lang, 'pay_' . $method)) . '</strong>'
-                . ($save !== '' && in_array($method, \Noksha\Orders\Prepaid::METHODS, true) ? '<b class="nk-pay-save">' . esc_html($save) . '</b>' : '')
+                . '<span class="bpr-pay-card"><strong>' . esc_html(Catalog::line($lang, 'pay_' . $method)) . '</strong>'
+                . ($save !== '' && in_array($method, \Bepari\Orders\Prepaid::METHODS, true) ? '<b class="bpr-pay-save">' . esc_html($save) . '</b>' : '')
                 . '<em>' . esc_html($brand !== '' ? Catalog::line($lang, 'wallet_card_help') : $help) . '</em></span></label>'
                 . $wallet;
         }
@@ -1476,12 +1476,12 @@ final class Renderer {
     }
 
     private static function payment_notice(string $lang): string {
-        $flag = isset($_GET['nk_payment']) ? sanitize_key(wp_unslash($_GET['nk_payment'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $flag = isset($_GET['bpr_payment']) ? sanitize_key(wp_unslash($_GET['bpr_payment'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         if ($flag !== 'failed' && $flag !== 'cancelled') {
             return '';
         }
         $key = $flag === 'cancelled' ? 'payment_cancelled' : 'payment_failed';
-        return '<p class="nk-banner">' . esc_html(Catalog::line($lang, $key)) . '</p>';
+        return '<p class="bpr-banner">' . esc_html(Catalog::line($lang, $key)) . '</p>';
     }
 
     /** The confirmation alone, for a WordPress page the store chose for it. */
@@ -1492,17 +1492,17 @@ final class Renderer {
             return '';
         }
         $tokens = Tokens::merge(is_array($payload['tokens'] ?? null) ? $payload['tokens'] : null);
-        return '<div class="nk-landing nk-confirmation" lang="' . $lang . '" style="' . esc_attr(Tokens::declarations($tokens)) . '">'
-            . '<section class="nk-section nk-order nk-thanks-only">' . $done . '</section></div>';
+        return '<div class="bpr-landing bpr-confirmation" lang="' . $lang . '" style="' . esc_attr(Tokens::declarations($tokens)) . '">'
+            . '<section class="bpr-section bpr-order bpr-thanks-only">' . $done . '</section></div>';
     }
 
     private static function thanks(array $payload): string {
-        $number = isset($_GET['nk_order']) ? sanitize_text_field(wp_unslash($_GET['nk_order'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        $key = isset($_GET['nk_key']) ? sanitize_text_field(wp_unslash($_GET['nk_key'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $number = isset($_GET['bpr_order']) ? sanitize_text_field(wp_unslash($_GET['bpr_order'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $key = isset($_GET['bpr_key']) ? sanitize_text_field(wp_unslash($_GET['bpr_key'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         if ($number === '' || $key === '') {
             return '';
         }
-        $order = \Noksha\Orders\Repository::find_by_number($number);
+        $order = \Bepari\Orders\Repository::find_by_number($number);
         if (!$order || (int) $order['page_id'] !== (int) ($payload['id'] ?? 0)) {
             return '';
         }
@@ -1511,7 +1511,7 @@ final class Renderer {
             return '';
         }
         $lang = ($payload['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
-        $items = \Noksha\Orders\Repository::items((int) $order['id']);
+        $items = \Bepari\Orders\Repository::items((int) $order['id']);
         $lines = '';
         foreach ($items as $item) {
             $lines .= '<li>' . esc_html((string) ($item['qty'] ?? 1)) . ' × ' . esc_html((string) ($item['name'] ?? ''))
@@ -1519,7 +1519,7 @@ final class Renderer {
         }
         $wa = preg_replace('/\D+/', '', (string) (Options::settings()['whatsapp'] ?? '')) ?? '';
         $wa_btn = $wa !== ''
-            ? '<a class="nk-btn nk-btn-whatsapp" href="https://wa.me/' . esc_attr($wa) . '" target="_blank" rel="noopener">'
+            ? '<a class="bpr-btn bpr-btn-whatsapp" href="https://wa.me/' . esc_attr($wa) . '" target="_blank" rel="noopener">'
                 . esc_html(Catalog::line($lang, 'whatsapp_us')) . '</a>'
             : '';
         $awaiting = in_array((string) ($order['status'] ?? ''), ['awaiting_payment', 'pending'], true)
@@ -1532,7 +1532,7 @@ final class Renderer {
             (string) ($order['division_name'] ?? ''),
         ])));
         $method = (string) ($order['payment_method'] ?? '');
-        $facts = '<dl class="nk-thanks-facts">'
+        $facts = '<dl class="bpr-thanks-facts">'
             . '<div><dt>' . $say('thanks_deliver_to') . '</dt><dd><strong>' . esc_html((string) ($order['customer_name'] ?? '')) . '</strong>'
             . '<span>' . esc_html((string) ($order['phone'] ?? '')) . '</span>'
             . ($address !== '' ? '<span>' . esc_html($address) . '</span>' : '') . '</dd></div>'
@@ -1545,26 +1545,26 @@ final class Renderer {
             $title = $i === 4 && $cod ? 'thanks_next_4_cod' : 'thanks_next_' . $i;
             $sub = Catalog::line($lang, $title . '_sub');
             $sub = str_replace('{amount}', $total_text, $sub);
-            $steps .= '<li' . ($i === 1 ? ' class="is-done"' : '') . '><span class="nk-tl-dot" aria-hidden="true"></span><div><h4>' . $say($title) . '</h4>'
+            $steps .= '<li' . ($i === 1 ? ' class="is-done"' : '') . '><span class="bpr-tl-dot" aria-hidden="true"></span><div><h4>' . $say($title) . '</h4>'
                 . '<p>' . esc_html($sub) . '</p></div></li>';
         }
-        return '<div class="nk-thanks" data-nk-purchase="1">'
-            . '<div class="nk-thanks-head"><span class="nk-thanks-check" aria-hidden="true">✓</span>'
+        return '<div class="bpr-thanks" data-bpr-purchase="1">'
+            . '<div class="bpr-thanks-head"><span class="bpr-thanks-check" aria-hidden="true">✓</span>'
             . '<h3>' . $say('thank_you') . '</h3>'
             . '<p>' . $say('thank_you_text') . '</p></div>'
-            . '<p class="nk-thanks-order"><strong>' . $say('order_number') . '</strong> '
+            . '<p class="bpr-thanks-order"><strong>' . $say('order_number') . '</strong> '
             . '<span data-order-number>' . esc_html($number) . '</span> '
-            . '<button type="button" class="nk-btn-ghost" data-copy="' . esc_attr($number) . '">' . $say('copy') . '</button></p>'
+            . '<button type="button" class="bpr-btn-ghost" data-copy="' . esc_attr($number) . '">' . $say('copy') . '</button></p>'
             . $facts
-            . ($lines !== '' ? '<ul class="nk-thanks-items">' . $lines . '</ul>' : '')
-            . '<p class="nk-thanks-total"><strong>' . $say('total') . ':</strong> '
+            . ($lines !== '' ? '<ul class="bpr-thanks-items">' . $lines . '</ul>' : '')
+            . '<p class="bpr-thanks-total"><strong>' . $say('total') . ':</strong> '
             . '<span data-thanks-total>' . esc_html($total_text) . '</span></p>'
-            . ($awaiting ? '<p class="nk-banner">' . $say('wallet_help') . '</p>' : '')
-            . '<div class="nk-thanks-next"><h4 class="nk-thanks-next-title">' . $say('thanks_next_title') . '</h4><ol class="nk-timeline">' . $steps . '</ol></div>'
+            . ($awaiting ? '<p class="bpr-banner">' . $say('wallet_help') . '</p>' : '')
+            . '<div class="bpr-thanks-next"><h4 class="bpr-thanks-next-title">' . $say('thanks_next_title') . '</h4><ol class="bpr-timeline">' . $steps . '</ol></div>'
             . self::upsell_card($order, $lang)
             . self::more_pages($payload, $lang)
-            . '<p class="nk-thanks-call">' . $say('thank_you_call') . '</p>'
-            . '<p class="nk-thanks-track"><a href="' . esc_url(\Noksha\Front\TrackOrder::url($lang)) . '">' . $say('track_title') . '</a></p>'
+            . '<p class="bpr-thanks-call">' . $say('thank_you_call') . '</p>'
+            . '<p class="bpr-thanks-track"><a href="' . esc_url(\Bepari\Front\TrackOrder::url($lang)) . '">' . $say('track_title') . '</a></p>'
             . $wa_btn
             . '</div>';
     }
@@ -1573,11 +1573,11 @@ final class Renderer {
     private static function more_pages(array $payload, string $lang): string {
         $current = (int) ($payload['id'] ?? 0);
         $query = new \WP_Query([
-            'post_type' => \Noksha\Pages\PostType::TYPE,
+            'post_type' => \Bepari\Pages\PostType::TYPE,
             'post_status' => 'publish',
             'posts_per_page' => 3,
             'post__not_in' => $current > 0 ? [$current] : [],
-            'meta_key' => '_noksha_language', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+            'meta_key' => '_bepari_language', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
             'meta_value' => $lang, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
             'orderby' => 'date',
             'order' => 'DESC',
@@ -1585,11 +1585,11 @@ final class Renderer {
         ]);
         $cards = '';
         foreach ($query->posts as $post) {
-            $doc = \Noksha\Pages\Repository::document((int) $post->ID);
+            $doc = \Bepari\Pages\Repository::document((int) $post->ID);
             $image = (string) ($doc['offer']['imageUrl'] ?? '');
             $price = (float) ($doc['offer']['price'] ?? 0);
-            $cards .= '<a class="nk-more-card" href="' . esc_url(get_permalink($post)) . '">'
-                . ($image !== '' ? '<img src="' . esc_url($image) . '" alt="" width="120" height="120" loading="lazy" decoding="async">' : '<span class="nk-more-ph" aria-hidden="true"></span>')
+            $cards .= '<a class="bpr-more-card" href="' . esc_url(get_permalink($post)) . '">'
+                . ($image !== '' ? '<img src="' . esc_url($image) . '" alt="" width="120" height="120" loading="lazy" decoding="async">' : '<span class="bpr-more-ph" aria-hidden="true"></span>')
                 . '<strong>' . esc_html($post->post_title) . '</strong>'
                 . ($price > 0 ? '<span>' . esc_html(self::money($price, $lang)) . '</span>' : '')
                 . '</a>';
@@ -1597,7 +1597,7 @@ final class Renderer {
         if ($cards === '') {
             return '';
         }
-        return '<div class="nk-more"><h4 class="nk-thanks-next-title">' . esc_html(Catalog::line($lang, 'thanks_more_title')) . '</h4><div class="nk-more-grid">' . $cards . '</div></div>';
+        return '<div class="bpr-more"><h4 class="bpr-thanks-next-title">' . esc_html(Catalog::line($lang, 'thanks_more_title')) . '</h4><div class="bpr-more-grid">' . $cards . '</div></div>';
     }
 
     /**
@@ -1605,50 +1605,50 @@ final class Renderer {
      * The script sends the answer with the order's key; nothing changes on view.
      */
     private static function upsell_card(array $order, string $lang): string {
-        $offer = \Noksha\Orders\Upsell::offer_for($order);
+        $offer = \Bepari\Orders\Upsell::offer_for($order);
         if ($offer === null) {
             return '';
         }
         $say = static fn(string $key): string => esc_html(Catalog::line($lang, $key));
-        return '<div class="nk-upsell" data-upsell data-order="' . esc_attr((string) $order['order_number']) . '" data-key="' . esc_attr(self::order_key($order)) . '">'
-            . '<p class="nk-upsell-title">' . esc_html($offer['title'] !== '' ? $offer['title'] : Catalog::line($lang, 'upsell_title')) . '</p>'
-            . '<div class="nk-upsell-item">'
+        return '<div class="bpr-upsell" data-upsell data-order="' . esc_attr((string) $order['order_number']) . '" data-key="' . esc_attr(self::order_key($order)) . '">'
+            . '<p class="bpr-upsell-title">' . esc_html($offer['title'] !== '' ? $offer['title'] : Catalog::line($lang, 'upsell_title')) . '</p>'
+            . '<div class="bpr-upsell-item">'
             . ($offer['imageUrl'] !== '' ? '<img src="' . esc_url($offer['imageUrl']) . '" alt="" width="96" height="96" loading="lazy">' : '')
-            . '<div><strong class="nk-upsell-name">' . esc_html($offer['name']) . '</strong>'
-            . '<p class="nk-upsell-price"><strong>' . esc_html(self::money($offer['price'], $lang)) . '</strong>'
+            . '<div><strong class="bpr-upsell-name">' . esc_html($offer['name']) . '</strong>'
+            . '<p class="bpr-upsell-price"><strong>' . esc_html(self::money($offer['price'], $lang)) . '</strong>'
             . ($offer['compareAt'] > 0 ? ' <s>' . esc_html(self::money($offer['compareAt'], $lang)) . '</s>' : '') . '</p>'
-            . ($offer['text'] !== '' ? '<p class="nk-upsell-text">' . esc_html($offer['text']) . '</p>' : '')
+            . ($offer['text'] !== '' ? '<p class="bpr-upsell-text">' . esc_html($offer['text']) . '</p>' : '')
             . '</div></div>'
-            . '<p class="nk-upsell-note">' . $say('upsell_same_parcel') . '</p>'
-            . '<div class="nk-upsell-actions" data-upsell-actions>'
-            . '<button type="button" class="nk-btn" data-upsell-yes>' . $say('upsell_yes') . '</button>'
-            . '<button type="button" class="nk-btn-ghost" data-upsell-no>' . $say('upsell_no') . '</button>'
+            . '<p class="bpr-upsell-note">' . $say('upsell_same_parcel') . '</p>'
+            . '<div class="bpr-upsell-actions" data-upsell-actions>'
+            . '<button type="button" class="bpr-btn" data-upsell-yes>' . $say('upsell_yes') . '</button>'
+            . '<button type="button" class="bpr-btn-ghost" data-upsell-no>' . $say('upsell_no') . '</button>'
             . '</div>'
-            . '<p class="nk-upsell-msg" data-upsell-msg role="status" hidden></p>'
+            . '<p class="bpr-upsell-msg" data-upsell-msg role="status" hidden></p>'
             . '</div>';
     }
 
     private static function purchase_payload(array $payload): ?array {
-        $number = isset($_GET['nk_order']) ? sanitize_text_field(wp_unslash($_GET['nk_order'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        $key = isset($_GET['nk_key']) ? sanitize_text_field(wp_unslash($_GET['nk_key'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        if ($number === '' || $key === '' || !\Noksha\Analytics\Capi::browser_purchase()) {
+        $number = isset($_GET['bpr_order']) ? sanitize_text_field(wp_unslash($_GET['bpr_order'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $key = isset($_GET['bpr_key']) ? sanitize_text_field(wp_unslash($_GET['bpr_key'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        if ($number === '' || $key === '' || !\Bepari\Analytics\Capi::browser_purchase()) {
             return null;
         }
-        $order = \Noksha\Orders\Repository::find_by_number($number);
+        $order = \Bepari\Orders\Repository::find_by_number($number);
         if (!$order || (int) $order['page_id'] !== (int) ($payload['id'] ?? 0)) {
             return null;
         }
         if (!hash_equals(self::order_key($order), $key)) {
             return null;
         }
-        $contents = \Noksha\Analytics\ContentId::contents(\Noksha\Orders\Repository::items((int) $order['id']), (int) $order['page_id']);
+        $contents = \Bepari\Analytics\ContentId::contents(\Bepari\Orders\Repository::items((int) $order['id']), (int) $order['page_id']);
         return [
             'value' => (float) $order['total'],
             'currency' => 'BDT',
-            'event_id' => (string) ($order['event_id'] ?: ('nk_' . $order['order_number'])),
+            'event_id' => (string) ($order['event_id'] ?: ('bpr_' . $order['order_number'])),
             'order_number' => $order['order_number'],
             'content_name' => (string) ($payload['offer']['productName'] ?? ''),
-            'content_ids' => $contents !== [] ? array_values(array_unique(array_column($contents, 'id'))) : [\Noksha\Analytics\ContentId::for_ids((int) ($payload['id'] ?? 0))],
+            'content_ids' => $contents !== [] ? array_values(array_unique(array_column($contents, 'id'))) : [\Bepari\Analytics\ContentId::for_ids((int) ($payload['id'] ?? 0))],
             'contents' => $contents,
             'num_items' => (int) $order['qty'],
         ];
@@ -1685,10 +1685,10 @@ final class Renderer {
         if ($body === '' && !$preview) {
             return '';
         }
-        return '<section class="nk-section nk-table">'
+        return '<section class="bpr-section bpr-table">'
             . ($props['title'] !== '' ? self::editable('h2', 'title', $props['title'], '', $preview) : '')
-            . '<div class="nk-table-scroll" tabindex="0"><table><thead><tr>' . $head . '</tr></thead><tbody>' . $body . '</tbody></table></div>'
-            . ($props['note'] !== '' ? '<p class="nk-table-note">' . self::text((string) $props['note']) . '</p>' : '')
+            . '<div class="bpr-table-scroll" tabindex="0"><table><thead><tr>' . $head . '</tr></thead><tbody>' . $body . '</tbody></table></div>'
+            . ($props['note'] !== '' ? '<p class="bpr-table-note">' . self::text((string) $props['note']) . '</p>' : '')
             . '</section>';
     }
 
@@ -1706,36 +1706,36 @@ final class Renderer {
             foreach ((array) ($column['blocks'] ?? []) as $block) {
                 $inner .= self::column_block((array) $block);
             }
-            $cols .= '<div class="nk-col">' . $inner . '</div>';
+            $cols .= '<div class="bpr-col">' . $inner . '</div>';
         }
         $layout = str_replace('-', '_', (string) ($props['layout'] ?? '1-1'));
         $gap = (string) ($props['gap'] ?? 'normal');
         $card = (string) ($props['card'] ?? '');
-        return '<section class="nk-section nk-columns' . (!empty($props['mobileReverse']) ? ' nk-cols-reverse' : '') . (($props['align'] ?? '') === 'center' ? ' nk-cols-center' : '')
-            . ($gap === 'small' || $gap === 'large' ? ' nk-cols-gap-' . $gap : '')
-            . (in_array($card, ['line', 'soft', 'shadow'], true) ? ' nk-cols-card nk-cols-card-' . $card : '') . '">'
+        return '<section class="bpr-section bpr-columns' . (!empty($props['mobileReverse']) ? ' bpr-cols-reverse' : '') . (($props['align'] ?? '') === 'center' ? ' bpr-cols-center' : '')
+            . ($gap === 'small' || $gap === 'large' ? ' bpr-cols-gap-' . $gap : '')
+            . (in_array($card, ['line', 'soft', 'shadow'], true) ? ' bpr-cols-card bpr-cols-card-' . $card : '') . '">'
             . (($props['title'] ?? '') !== '' ? self::editable('h2', 'title', (string) $props['title'], '', $preview) : '')
-            . '<div class="nk-cols nk-cols-' . esc_attr($layout) . '">' . $cols . '</div>'
+            . '<div class="bpr-cols bpr-cols-' . esc_attr($layout) . '">' . $cols . '</div>'
             . '</section>';
     }
 
     private static function column_block(array $block): string {
         return match ((string) ($block['type'] ?? '')) {
-            'text' => '<div class="nk-col-text">' . Sanitizer::rich((string) ($block['body'] ?? '')) . '</div>',
+            'text' => '<div class="bpr-col-text">' . Sanitizer::rich((string) ($block['body'] ?? '')) . '</div>',
             'image' => self::column_image($block),
-            'badge' => ($block['text'] ?? '') !== '' ? '<span class="nk-col-badge nk-col-badge-' . esc_attr((string) ($block['tone'] ?? 'brand')) . '">' . esc_html((string) $block['text']) . '</span>' : '',
-            'spacer' => '<div class="nk-col-spacer nk-col-spacer-' . esc_attr((string) ($block['size'] ?? 'm')) . '" aria-hidden="true"></div>',
+            'badge' => ($block['text'] ?? '') !== '' ? '<span class="bpr-col-badge bpr-col-badge-' . esc_attr((string) ($block['tone'] ?? 'brand')) . '">' . esc_html((string) $block['text']) . '</span>' : '',
+            'spacer' => '<div class="bpr-col-spacer bpr-col-spacer-' . esc_attr((string) ($block['size'] ?? 'm')) . '" aria-hidden="true"></div>',
             'button' => ($block['label'] ?? '') !== ''
-                ? '<a class="nk-btn nk-col-btn" href="' . esc_url((string) ($block['link'] ?? '#nk-order')) . '">' . esc_html((string) $block['label']) . '</a>'
+                ? '<a class="bpr-btn bpr-col-btn" href="' . esc_url((string) ($block['link'] ?? '#bpr-order')) . '">' . esc_html((string) $block['label']) . '</a>'
                 : '',
-            'html' => '<div class="nk-col-html">' . Sanitizer::clean_html((string) ($block['html'] ?? '')) . '</div>',
+            'html' => '<div class="bpr-col-html">' . Sanitizer::clean_html((string) ($block['html'] ?? '')) . '</div>',
             'shortcode' => self::run_shortcode((string) ($block['code'] ?? '')),
-            'heading' => ($block['text'] ?? '') !== '' ? '<h3 class="nk-col-heading">' . esc_html((string) $block['text']) . '</h3>' : '',
+            'heading' => ($block['text'] ?? '') !== '' ? '<h3 class="bpr-col-heading">' . esc_html((string) $block['text']) . '</h3>' : '',
             'icon' => self::column_icon($block),
             'video' => (($embed = ($block['url'] ?? '') !== '' ? self::video_embed((string) $block['url']) : null) !== null)
-                ? '<div class="nk-col-video">' . self::video_frame($embed, 'Play video') . '</div>'
+                ? '<div class="bpr-col-video">' . self::video_frame($embed, 'Play video') . '</div>'
                 : '',
-            'divider' => '<hr class="nk-col-divider">',
+            'divider' => '<hr class="bpr-col-divider">',
             default => '',
         };
     }
@@ -1746,7 +1746,7 @@ final class Renderer {
         }
         $img = self::image((string) $block['url'], (string) ($block['alt'] ?? ''), false);
         $link = (string) ($block['link'] ?? '');
-        return '<div class="nk-col-image">' . ($link !== '' ? '<a href="' . esc_url($link) . '">' . $img . '</a>' : $img) . '</div>';
+        return '<div class="bpr-col-image">' . ($link !== '' ? '<a href="' . esc_url($link) . '">' . $img . '</a>' : $img) . '</div>';
     }
 
     /** Extra icons for the columns "icon and text" block; the trust-badge icons are reused. */
@@ -1765,7 +1765,7 @@ final class Renderer {
         if ($title === '' && $text === '') {
             return '';
         }
-        return '<div class="nk-col-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        return '<div class="bpr-col-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
             . (self::COLUMN_ICONS[$key] ?? self::COLUMN_ICONS['check']) . '</svg><div>'
             . ($title !== '' ? '<strong>' . esc_html($title) . '</strong>' : '')
             . ($text !== '' ? '<p>' . esc_html($text) . '</p>' : '')
@@ -1781,7 +1781,7 @@ final class Renderer {
         if ($code === '') {
             return '';
         }
-        return '<div class="nk-shortcode">' . do_shortcode($code) . '</div>';
+        return '<div class="bpr-shortcode">' . do_shortcode($code) . '</div>';
     }
 
     private static function rich_text(array $props, bool $preview): string {
@@ -1789,9 +1789,9 @@ final class Renderer {
         if ($body === '' && ($props['title'] ?? '') === '' && !$preview) {
             return '';
         }
-        return '<section class="nk-section nk-rich">'
+        return '<section class="bpr-section bpr-rich">'
             . (($props['title'] ?? '') !== '' ? self::editable('h2', 'title', (string) $props['title'], '', $preview) : '')
-            . '<div class="nk-rich-body">' . $body . '</div>'
+            . '<div class="bpr-rich-body">' . $body . '</div>'
             . '</section>';
     }
 
@@ -1804,7 +1804,7 @@ final class Renderer {
         if ($inner === null || in_array($inner['type'] ?? '', ['shared', 'order_form'], true)) {
             $lang = ($payload['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
             return $preview
-                ? '<section class="nk-section nk-shared-missing"><p class="nk-note">' . esc_html(Catalog::line($lang, 'shared_missing')) . '</p></section>'
+                ? '<section class="bpr-section bpr-shared-missing"><p class="bpr-note">' . esc_html(Catalog::line($lang, 'shared_missing')) . '</p></section>'
                 : '';
         }
         $inner['id'] = '';
@@ -1819,7 +1819,7 @@ final class Renderer {
     private static function bundles(array $props, array $payload, bool $preview): string {
         // Bundle cards set the quantity of one product; a several-products page has no such thing.
         if (Cart::is_multi(is_array($payload['offer'] ?? null) ? $payload['offer'] : [])) {
-            return $preview ? '<section class="nk-section nk-bundles"><p class="nk-note">' . esc_html(Catalog::line((string) ($payload['language'] ?? 'en'), 'choose_products')) . '</p></section>' : '';
+            return $preview ? '<section class="bpr-section bpr-bundles"><p class="bpr-note">' . esc_html(Catalog::line((string) ($payload['language'] ?? 'en'), 'choose_products')) . '</p></section>' : '';
         }
         $lang = ($payload['language'] ?? 'en') === 'bn' ? 'bn' : 'en';
         $offer = is_array($payload['offer'] ?? null) ? $payload['offer'] : [];
@@ -1827,7 +1827,7 @@ final class Renderer {
         $price = (float) ($offer['price'] ?? 0);
         if ($tiers === [] || $price <= 0) {
             return $preview
-                ? '<section class="nk-section nk-bundles"><p class="nk-note">' . esc_html(Catalog::line($lang, 'bundles_empty')) . '</p></section>'
+                ? '<section class="bpr-section bpr-bundles"><p class="bpr-note">' . esc_html(Catalog::line($lang, 'bundles_empty')) . '</p></section>'
                 : '';
         }
         $max = WcProduct::max_qty($offer);
@@ -1842,19 +1842,19 @@ final class Renderer {
             $pay = max(0.0, $full - $step['discount']);
             $popular = (int) ($props['popular'] ?? 0) === $qty;
             $disabled = $max !== null && $qty > $max;
-            $cards .= '<button type="button" class="nk-bundle' . ($popular ? ' is-popular' : '') . '" data-bundle-qty="' . esc_attr((string) $qty) . '" aria-pressed="' . ($qty === 1 ? 'true' : 'false') . '"' . ($disabled ? ' disabled' : '') . '>'
-                . ($popular ? '<span class="nk-bundle-badge">' . esc_html(Catalog::line($lang, 'bundle_popular')) . '</span>' : '')
-                . '<span class="nk-bundle-qty">' . esc_html($qty === 1 ? Catalog::line($lang, 'bundle_one') : sprintf(Catalog::line($lang, 'bundle_pieces'), $qty)) . '</span>'
-                . '<strong class="nk-bundle-pay" data-bundle-pay>' . esc_html(self::money($pay, $lang)) . '</strong>'
+            $cards .= '<button type="button" class="bpr-bundle' . ($popular ? ' is-popular' : '') . '" data-bundle-qty="' . esc_attr((string) $qty) . '" aria-pressed="' . ($qty === 1 ? 'true' : 'false') . '"' . ($disabled ? ' disabled' : '') . '>'
+                . ($popular ? '<span class="bpr-bundle-badge">' . esc_html(Catalog::line($lang, 'bundle_popular')) . '</span>' : '')
+                . '<span class="bpr-bundle-qty">' . esc_html($qty === 1 ? Catalog::line($lang, 'bundle_one') : sprintf(Catalog::line($lang, 'bundle_pieces'), $qty)) . '</span>'
+                . '<strong class="bpr-bundle-pay" data-bundle-pay>' . esc_html(self::money($pay, $lang)) . '</strong>'
                 . ($step['discount'] > 0
-                    ? '<s class="nk-bundle-full" data-bundle-full>' . esc_html(self::money($full, $lang)) . '</s>'
-                        . '<span class="nk-bundle-save" data-bundle-save>' . esc_html(sprintf(Catalog::line($lang, 'bundle_save'), self::money($step['discount'], $lang))) . '</span>'
+                    ? '<s class="bpr-bundle-full" data-bundle-full>' . esc_html(self::money($full, $lang)) . '</s>'
+                        . '<span class="bpr-bundle-save" data-bundle-save>' . esc_html(sprintf(Catalog::line($lang, 'bundle_save'), self::money($step['discount'], $lang))) . '</span>'
                     : '')
                 . '</button>';
         }
-        return '<section class="nk-section nk-bundles">'
+        return '<section class="bpr-section bpr-bundles">'
             . ($props['title'] !== '' ? self::editable('h2', 'title', $props['title'], '', $preview) : '')
-            . '<div class="nk-bundle-row" role="group" aria-label="' . esc_attr($props['title'] !== '' ? $props['title'] : Catalog::line($lang, 'tiers_title')) . '">' . $cards . '</div>'
+            . '<div class="bpr-bundle-row" role="group" aria-label="' . esc_attr($props['title'] !== '' ? $props['title'] : Catalog::line($lang, 'tiers_title')) . '">' . $cards . '</div>'
             . '</section>';
     }
 
@@ -1868,15 +1868,15 @@ final class Renderer {
             $label = sprintf(Catalog::line($lang, 'tier_label'), (int) $tier['qty'], self::money((float) $tier['discount'], $lang));
             if (Cart::is_multi($offer)) {
                 // Counted over all the pieces ticked, so there is no one quantity to set.
-                $buttons .= '<span class="nk-tier">' . esc_html($label) . '</span>';
+                $buttons .= '<span class="bpr-tier">' . esc_html($label) . '</span>';
                 continue;
             }
-            $buttons .= '<button type="button" class="nk-tier" data-tier-qty="' . esc_attr((string) $tier['qty']) . '" aria-pressed="false"'
+            $buttons .= '<button type="button" class="bpr-tier" data-tier-qty="' . esc_attr((string) $tier['qty']) . '" aria-pressed="false"'
                 . ((int) $tier['qty'] > $qty_max ? ' disabled' : '') . '>' . esc_html($label) . '</button>';
         }
-        return '<div class="nk-tiers" data-tiers role="group" aria-label="' . esc_attr(Catalog::line($lang, 'tiers_title')) . '"' . ($buttons === '' ? ' hidden' : '') . '>'
-            . '<p class="nk-tiers-title">' . esc_html(Catalog::line($lang, 'tiers_title')) . '</p>'
-            . '<div class="nk-tiers-row" data-tiers-row>' . $buttons . '</div></div>';
+        return '<div class="bpr-tiers" data-tiers role="group" aria-label="' . esc_attr(Catalog::line($lang, 'tiers_title')) . '"' . ($buttons === '' ? ' hidden' : '') . '>'
+            . '<p class="bpr-tiers-title">' . esc_html(Catalog::line($lang, 'tiers_title')) . '</p>'
+            . '<div class="bpr-tiers-row" data-tiers-row>' . $buttons . '</div></div>';
     }
 
     /**
@@ -1891,7 +1891,7 @@ final class Renderer {
         $stock = $wc['stock'] ?? null;
         $show = $stock !== null && empty($wc['backorders']) && (int) $stock > 0 && (int) $stock <= (int) ($offer['stockHintMax'] ?? 10);
         $text = $show ? sprintf(Catalog::line($lang, 'stock_left'), (int) $stock) : '';
-        return '<p class="nk-stock-hint" data-stock-hint role="status"' . ($show ? '' : ' hidden') . '>' . esc_html($text) . '</p>';
+        return '<p class="bpr-stock-hint" data-stock-hint role="status"' . ($show ? '' : ' hidden') . '>' . esc_html($text) . '</p>';
     }
 
     /**
@@ -1905,12 +1905,12 @@ final class Renderer {
         $html = '';
         foreach ($images as $index => $image) {
             $label = sprintf(Catalog::line($lang, 'gallery_image'), $index + 1);
-            $html .= '<button type="button" class="nk-thumb' . ($index === 0 ? ' is-active' : '') . '" data-nk-image="' . esc_url($image['full']) . '"'
+            $html .= '<button type="button" class="bpr-thumb' . ($index === 0 ? ' is-active' : '') . '" data-bpr-image="' . esc_url($image['full']) . '"'
                 . ' aria-label="' . esc_attr($label) . '"' . ($index === 0 ? ' aria-current="true"' : '') . '>'
                 . '<img src="' . esc_url($image['thumb']) . '" alt="' . esc_attr((string) $image['alt']) . '" width="64" height="64" loading="lazy" decoding="async">'
                 . '</button>';
         }
-        return '<div class="nk-thumbs">' . $html . '</div>';
+        return '<div class="bpr-thumbs">' . $html . '</div>';
     }
 
     /**
@@ -1925,8 +1925,8 @@ final class Renderer {
         }
         $filled = (int) round($average);
         $label = sprintf(Catalog::line($lang, 'rating_summary'), (string) $average, $count);
-        return '<p class="nk-rating" aria-label="' . esc_attr($label) . '">'
-            . '<span class="nk-stars" aria-hidden="true">' . esc_html(str_repeat('★', $filled) . str_repeat('☆', 5 - $filled)) . '</span> '
+        return '<p class="bpr-rating" aria-label="' . esc_attr($label) . '">'
+            . '<span class="bpr-stars" aria-hidden="true">' . esc_html(str_repeat('★', $filled) . str_repeat('☆', 5 - $filled)) . '</span> '
             . '<span aria-hidden="true">' . esc_html(number_format($average, 1)) . ' (' . $count . ')</span></p>';
     }
 

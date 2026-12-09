@@ -2,19 +2,19 @@
 /**
  * The money left at the SMS provider. When it runs out, every SMS stops without a word.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Notify;
+namespace Bepari\Notify;
 
-use Noksha\Options;
+use Bepari\Options;
 
 final class SmsBalance {
-    public const OPTION = 'noksha_sms_balance';
+    public const OPTION = 'bepari_sms_balance';
     private const EVERY = 6 * HOUR_IN_SECONDS;
 
     public static function register(): void {
-        add_action(\Noksha\Support\CronWatch::HOOK, [self::class, 'refresh_if_due']);
+        add_action(\Bepari\Support\CronWatch::HOOK, [self::class, 'refresh_if_due']);
     }
 
     public static function refresh_if_due(): void {

@@ -6,12 +6,12 @@
  * Checkout also refuses a stale price (see Checkout), so this only keeps the
  * page itself fresh.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Front;
+namespace Bepari\Front;
 
-use Noksha\Pages\PostType;
+use Bepari\Pages\PostType;
 
 final class CachePurge {
     public static function register_hooks(): void {
@@ -48,7 +48,7 @@ final class CachePurge {
         $ids = $wpdb->get_col($wpdb->prepare(
             "SELECT m.post_id FROM %i m
              INNER JOIN %i p ON p.ID = m.post_id
-             WHERE m.meta_key = '_noksha_offer' AND m.meta_value LIKE %s
+             WHERE m.meta_key = '_bepari_offer' AND m.meta_value LIKE %s
                AND p.post_type = %s AND p.post_status IN (" . implode(',', array_fill(0, count($statuses), '%s')) . ')',
             $wpdb->postmeta,
             $wpdb->posts,
@@ -60,7 +60,7 @@ final class CachePurge {
     }
 
     public static function purge(int $page_id): void {
-        if (!(bool) apply_filters('noksha_purge_page_cache', true, $page_id)) {
+        if (!(bool) apply_filters('bepari_purge_page_cache', true, $page_id)) {
             return;
         }
         clean_post_cache($page_id);
@@ -85,6 +85,6 @@ final class CachePurge {
          * @param int    $page_id Landing page id.
          * @param string $url     Its public URL.
          */
-        do_action('noksha_page_cache_purged', $page_id, $url);
+        do_action('bepari_page_cache_purged', $page_id, $url);
     }
 }

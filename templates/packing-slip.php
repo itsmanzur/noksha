@@ -2,29 +2,29 @@
 /**
  * Printable packing slip HTML (A4 full slip or 4-up A6 labels).
  *
- * @package Noksha
- * @var array|null  $noksha_order
- * @var array|null  $noksha_orders
- * @var string|null $noksha_layout
+ * @package Bepari
+ * @var array|null  $bepari_order
+ * @var array|null  $bepari_orders
+ * @var string|null $bepari_layout
  */
 
 if (!defined('ABSPATH')) {
     exit;
 }
 
-use Noksha\Options;
-use Noksha\Packing\Barcode;
+use Bepari\Options;
+use Bepari\Packing\Barcode;
 
 $orders = [];
-if (!empty($noksha_orders) && is_array($noksha_orders)) {
-    $orders = array_values($noksha_orders);
-} elseif (!empty($noksha_order) && is_array($noksha_order)) {
-    $orders = [$noksha_order];
+if (!empty($bepari_orders) && is_array($bepari_orders)) {
+    $orders = array_values($bepari_orders);
+} elseif (!empty($bepari_order) && is_array($bepari_order)) {
+    $orders = [$bepari_order];
 }
 
 $layout = 'a4';
-if (!empty($noksha_layout) && in_array($noksha_layout, ['a4', 'labels'], true)) {
-    $layout = $noksha_layout;
+if (!empty($bepari_layout) && in_array($bepari_layout, ['a4', 'labels'], true)) {
+    $layout = $bepari_layout;
 } elseif (isset($_GET['layout'])) {
     $candidate = sanitize_key((string) wp_unslash($_GET['layout']));
     if (in_array($candidate, ['a4', 'labels'], true)) {
@@ -38,7 +38,7 @@ if ($store_name === '') {
     $store_name = trim((string) get_bloginfo('name'));
 }
 if ($store_name === '') {
-    $store_name = 'Noksha';
+    $store_name = 'Bepari';
 }
 
 $money = static function ($amount): string {
@@ -155,8 +155,8 @@ $render_label = static function (array $order) use ($store_name, $money, $format
 <html lang="bn">
 <head>
   <meta charset="utf-8">
-  <title><?php echo esc_html($orders[0]['number'] ?? __('Packing slip', 'noksha')); ?></title>
-  <?php echo \Noksha\Pages\Renderer::asset_tags(['noksha-fonts'], []); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- tags printed by WordPress for Noksha's own registered file. ?>
+  <title><?php echo esc_html($orders[0]['number'] ?? __('Packing slip', 'bepari')); ?></title>
+  <?php echo \Bepari\Pages\Renderer::asset_tags(['bepari-fonts'], []); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- tags printed by WordPress for Bepari's own registered file. ?>
   <style>
     @page { margin: 10mm; }
     * { box-sizing: border-box; }

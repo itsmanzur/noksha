@@ -8,15 +8,15 @@
  * - error: buyers cannot order, so publishing waits.
  * - warn:  the page works, but something is probably not what the seller wants.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
-use Noksha\Catalog\WcProduct;
-use Noksha\Options;
-use Noksha\Orders\Cart;
-use Noksha\Payments\Manager;
+use Bepari\Catalog\WcProduct;
+use Bepari\Options;
+use Bepari\Orders\Cart;
+use Bepari\Payments\Manager;
 
 final class Checkup {
     /** Shorter texts ("500 ml") could easily be the seller's own. */
@@ -79,11 +79,11 @@ final class Checkup {
             }
         }
 
-        if (($doc['checkout']['advance']['mode'] ?? 'off') !== 'off' && \Noksha\Orders\Advance::wallets() === []) {
+        if (($doc['checkout']['advance']['mode'] ?? 'off') !== 'off' && \Bepari\Orders\Advance::wallets() === []) {
             $add('advance_no_wallet', 'warn', ['screen' => 'payments']);
         }
 
-        if (WcProduct::is_wc_offer($offer) && \Noksha\Shipping\WcRates::source($offer) !== 'noksha') {
+        if (WcProduct::is_wc_offer($offer) && \Bepari\Shipping\WcRates::source($offer) !== 'bepari') {
             // The store's own delivery zones decide; nothing to check here.
         } else {
             $areas = Cart::areas($offer, (string) $doc['language']);
@@ -148,6 +148,6 @@ final class Checkup {
                 }
             }
         }
-        return array_values(array_filter($found, static fn($text) => noksha_clip($text, self::SAMPLE_MIN - 1) !== $text));
+        return array_values(array_filter($found, static fn($text) => bepari_clip($text, self::SAMPLE_MIN - 1) !== $text));
     }
 }

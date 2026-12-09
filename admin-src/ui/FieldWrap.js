@@ -7,23 +7,23 @@ export function FieldWrap({ id, label, help, error, required, children }) {
 
 	return createElement(
 		'div',
-		{ className: 'nk-ui-field' + (error ? ' is-error' : '') },
+		{ className: 'bpr-ui-field' + (error ? ' is-error' : '') },
 		label
 			? createElement(
 					'label',
-					{ className: 'nk-ui-label', htmlFor: id },
+					{ className: 'bpr-ui-label', htmlFor: id },
 					label,
-					required ? createElement('span', { className: 'nk-ui-required', 'aria-hidden': true }, ' *') : null,
+					required ? createElement('span', { className: 'bpr-ui-required', 'aria-hidden': true }, ' *') : null,
 				)
 			: null,
 		// Always the same wrapper: if it came and went with the error or help text,
 		// React would rebuild the input and the cursor would jump out of it while typing.
-		createElement('div', { className: 'nk-ui-field-control' }, children(describedBy)),
+		createElement('div', { className: 'bpr-ui-field-control' }, children(describedBy)),
 		error
-			? createElement('p', { id: errId, className: 'nk-ui-field-error', role: 'alert' }, error)
+			? createElement('p', { id: errId, className: 'bpr-ui-field-error', role: 'alert' }, error)
 			: null,
 		help && !error
-			? createElement('p', { id: helpId, className: 'nk-ui-field-help' }, help)
+			? createElement('p', { id: helpId, className: 'bpr-ui-field-help' }, help)
 			: null,
 	);
 }

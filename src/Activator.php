@@ -2,10 +2,10 @@
 /**
  * Installs tables and flushes rewrite rules.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha;
+namespace Bepari;
 
 final class Activator {
     public const DB_VERSION = '19';
@@ -36,7 +36,7 @@ final class Activator {
         if (array_key_exists($suffix, self::$table_memo)) {
             return self::$table_memo[$suffix];
         }
-        $installed = (float) get_option('noksha_db_version', '0');
+        $installed = (float) get_option('bepari_db_version', '0');
         return self::$table_memo[$suffix] = ($installed >= $need);
     }
 
@@ -52,15 +52,15 @@ final class Activator {
     }
 
     /**
-     * False while this request still runs older Noksha code next to the new
+     * False while this request still runs older Bepari code next to the new
      * files: during an update, classes loaded before the files changed stay in
      * memory (an old Fraud\Blacklist without migrate_from_option(), say). The
      * upgrade then waits for the next request instead of failing.
      */
     public static function code_is_current(): bool {
         foreach ([
-            [\Noksha\Fraud\Blacklist::class, 'migrate_from_option'],
-            [\Noksha\Pages\Repository::class, 'fix_duplicate_slugs'],
+            [\Bepari\Fraud\Blacklist::class, 'migrate_from_option'],
+            [\Bepari\Pages\Repository::class, 'fix_duplicate_slugs'],
             [Caps::class, 'install'],
         ] as [$class, $method]) {
             if (!method_exists($class, $method)) {
@@ -82,9 +82,9 @@ final class Activator {
         self::migrate_event_column();
         self::migrate_order_columns();
         self::migrate_v8_wallet_collect();
-        \Noksha\Fraud\Blacklist::migrate_from_option();
+        \Bepari\Fraud\Blacklist::migrate_from_option();
         // v12: drafts could share a published page's slug and hide it (404).
-        \Noksha\Pages\Repository::fix_duplicate_slugs();
+        \Bepari\Pages\Repository::fix_duplicate_slugs();
         self::finish_install();
         $type = new Pages\PostType();
         $type->register();
@@ -92,18 +92,18 @@ final class Activator {
             $type->register_type();
         }
         flush_rewrite_rules(false);
-        update_option('noksha_db_version', self::DB_VERSION, true);
-        if (get_option('noksha_settings') === false) {
-            add_option('noksha_settings', Options::default_settings(), '', false);
+        update_option('bepari_db_version', self::DB_VERSION, true);
+        if (get_option('bepari_settings') === false) {
+            add_option('bepari_settings', Options::default_settings(), '', false);
         }
-        if (get_option('noksha_secrets') === false) {
-            add_option('noksha_secrets', Options::default_secrets(), '', false);
+        if (get_option('bepari_secrets') === false) {
+            add_option('bepari_secrets', Options::default_secrets(), '', false);
         }
-        if (get_option('noksha_tokens') === false) {
-            add_option('noksha_tokens', Brand\Tokens::preset('ink'), '', false);
+        if (get_option('bepari_tokens') === false) {
+            add_option('bepari_tokens', Brand\Tokens::preset('ink'), '', false);
         }
-        if (get_option('noksha_onboarding') === false) {
-            add_option('noksha_onboarding', [
+        if (get_option('bepari_onboarding') === false) {
+            add_option('bepari_onboarding', [
                 'dismissed' => false,
                 'payments' => false,
                 'test_order' => false,
@@ -114,14 +114,14 @@ final class Activator {
 
     public static function deactivate(): void {
         flush_rewrite_rules(false);
-        wp_clear_scheduled_hook(\Noksha\Leads\Reminders::HOOK);
-        wp_clear_scheduled_hook(\Noksha\Reviews\Reviews::HOOK);
-        wp_clear_scheduled_hook(\Noksha\Support\CronWatch::HOOK);
-        wp_clear_scheduled_hook(\Noksha\Support\Cleanup::HOOK);
+        wp_clear_scheduled_hook(\Bepari\Leads\Reminders::HOOK);
+        wp_clear_scheduled_hook(\Bepari\Reviews\Reviews::HOOK);
+        wp_clear_scheduled_hook(\Bepari\Support\CronWatch::HOOK);
+        wp_clear_scheduled_hook(\Bepari\Support\Cleanup::HOOK);
     }
 
     public static function maybe_upgrade(): void {
-        $installed = (string) get_option('noksha_db_version', '');
+        $installed = (string) get_option('bepari_db_version', '');
         if ($installed !== self::DB_VERSION && !self::code_is_current()) {
             return;
         }
@@ -130,11 +130,11 @@ final class Activator {
             if (!is_admin()) {
                 return;
             }
-            if (get_transient('noksha_schema_ok') === '1') {
+            if (get_transient('bepari_schema_ok') === '1') {
                 return;
             }
             if (self::schema_ready()) {
-                set_transient('noksha_schema_ok', '1', DAY_IN_SECONDS);
+                set_transient('bepari_schema_ok', '1', DAY_IN_SECONDS);
                 return;
             }
         }
@@ -148,23 +148,23 @@ final class Activator {
         // v17: orders from before already had their Purchase at the order.
         if ($installed !== '' && (int) $installed < 17) {
             global $wpdb;
-            $orders = \Noksha\Orders\Repository::table();
+            $orders = \Bepari\Orders\Repository::table();
             $wpdb->query("UPDATE {$orders} SET purchase_sent_at = created_at WHERE purchase_sent_at IS NULL"); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         }
-        \Noksha\Fraud\Blacklist::migrate_from_option();
+        \Bepari\Fraud\Blacklist::migrate_from_option();
         // v12: drafts could share a published page's slug and hide it (404).
-        \Noksha\Pages\Repository::fix_duplicate_slugs();
+        \Bepari\Pages\Repository::fix_duplicate_slugs();
         self::finish_install();
-        if (get_option('noksha_onboarding') === false) {
-            add_option('noksha_onboarding', [
+        if (get_option('bepari_onboarding') === false) {
+            add_option('bepari_onboarding', [
                 'dismissed' => false,
                 'payments' => false,
                 'test_order' => false,
                 'pixels' => false,
             ], '', false);
         }
-        update_option('noksha_db_version', self::DB_VERSION, true);
-        set_transient('noksha_schema_ok', '1', DAY_IN_SECONDS);
+        update_option('bepari_db_version', self::DB_VERSION, true);
+        set_transient('bepari_schema_ok', '1', DAY_IN_SECONDS);
     }
 
     /**
@@ -172,7 +172,7 @@ final class Activator {
      */
     private static function migrate_v8_wallet_collect(): void {
         global $wpdb;
-        $table = $wpdb->prefix . 'noksha_orders';
+        $table = $wpdb->prefix . 'bepari_orders';
         $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
         if ($found !== $table) {
             return;
@@ -195,13 +195,13 @@ final class Activator {
                 continue;
             }
             $wpdb->update($table, ['collect_amount' => 0, 'updated_at' => current_time('mysql')], ['id' => $id]);
-            \Noksha\Orders\Repository::add_note($id, 'collect amount reset to 0 (wallet already paid)');
+            \Bepari\Orders\Repository::add_note($id, 'collect amount reset to 0 (wallet already paid)');
         }
     }
 
     private static function schema_ready(): bool {
         global $wpdb;
-        $orders = $wpdb->prefix . 'noksha_orders';
+        $orders = $wpdb->prefix . 'bepari_orders';
         $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($orders)));
         if ($found !== $orders) {
             return false;
@@ -212,24 +212,24 @@ final class Activator {
             }
         }
         // Repository::items() selects these; without them every order shows no items.
-        $items = $wpdb->prefix . 'noksha_order_items';
+        $items = $wpdb->prefix . 'bepari_order_items';
         foreach (['product_id', 'variation_id'] as $column) {
             if (!$wpdb->get_var("SHOW COLUMNS FROM {$items} LIKE '{$column}'")) {
                 return false;
             }
         }
-        foreach (['noksha_leads', 'noksha_order_notes', 'noksha_blacklist'] as $suffix) {
+        foreach (['bepari_leads', 'bepari_order_notes', 'bepari_blacklist'] as $suffix) {
             $table = $wpdb->prefix . $suffix;
             if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) !== $table) {
                 return false;
             }
         }
         foreach (['reminded_at', 'reminder_skipped'] as $column) {
-            if (!$wpdb->get_var("SHOW COLUMNS FROM {$wpdb->prefix}noksha_leads LIKE '{$column}'")) {
+            if (!$wpdb->get_var("SHOW COLUMNS FROM {$wpdb->prefix}bepari_leads LIKE '{$column}'")) {
                 return false;
             }
         }
-        $events = $wpdb->prefix . 'noksha_events';
+        $events = $wpdb->prefix . 'bepari_events';
         $events_found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($events)));
         if ($events_found === $events && !$wpdb->get_var("SHOW COLUMNS FROM {$events} LIKE 'variant'")) {
             return false;
@@ -243,7 +243,7 @@ final class Activator {
 
     private static function migrate_order_columns(): void {
         global $wpdb;
-        $table = $wpdb->prefix . 'noksha_orders';
+        $table = $wpdb->prefix . 'bepari_orders';
         $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
         if ($found !== $table) {
             return;
@@ -287,7 +287,7 @@ final class Activator {
 
         // v14: the reminder SMS to leads, and the order a lead turned into.
         // v19: leads that get no SMS are marked apart from the ones that did.
-        $leads = $wpdb->prefix . 'noksha_leads';
+        $leads = $wpdb->prefix . 'bepari_leads';
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($leads))) === $leads) {
             foreach (['reminded_at' => 'datetime NULL', 'reminder_skipped' => 'tinyint(1) NOT NULL DEFAULT 0', 'order_id' => 'bigint(20) unsigned NOT NULL DEFAULT 0'] as $name => $definition) {
                 if (!$wpdb->get_var("SHOW COLUMNS FROM {$leads} LIKE '{$name}'")) {
@@ -296,7 +296,7 @@ final class Activator {
             }
         }
 
-        $items = $wpdb->prefix . 'noksha_order_items';
+        $items = $wpdb->prefix . 'bepari_order_items';
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($items))) === $items) {
             foreach (['product_id', 'variation_id'] as $name) {
                 if (!$wpdb->get_var("SHOW COLUMNS FROM {$items} LIKE '{$name}'")) {
@@ -305,7 +305,7 @@ final class Activator {
             }
         }
 
-        $events = $wpdb->prefix . 'noksha_events';
+        $events = $wpdb->prefix . 'bepari_events';
         $events_found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($events)));
         if ($events_found === $events) {
             $has_variant = $wpdb->get_var("SHOW COLUMNS FROM {$events} LIKE 'variant'");
@@ -320,7 +320,7 @@ final class Activator {
      */
     private static function migrate_event_column(): void {
         global $wpdb;
-        $table = $wpdb->prefix . 'noksha_events';
+        $table = $wpdb->prefix . 'bepari_events';
         $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
         if ($found !== $table) {
             return;
@@ -343,13 +343,13 @@ final class Activator {
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
         $charset = $wpdb->get_charset_collate();
-        $orders = $wpdb->prefix . 'noksha_orders';
-        $items = $wpdb->prefix . 'noksha_order_items';
-        $payments = $wpdb->prefix . 'noksha_payments';
-        $events = $wpdb->prefix . 'noksha_events';
-        $leads = $wpdb->prefix . 'noksha_leads';
-        $notes = $wpdb->prefix . 'noksha_order_notes';
-        $blacklist = $wpdb->prefix . 'noksha_blacklist';
+        $orders = $wpdb->prefix . 'bepari_orders';
+        $items = $wpdb->prefix . 'bepari_order_items';
+        $payments = $wpdb->prefix . 'bepari_payments';
+        $events = $wpdb->prefix . 'bepari_events';
+        $leads = $wpdb->prefix . 'bepari_leads';
+        $notes = $wpdb->prefix . 'bepari_order_notes';
+        $blacklist = $wpdb->prefix . 'bepari_blacklist';
 
         $sql = "CREATE TABLE {$orders} (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -495,7 +495,7 @@ final class Activator {
         }
 
         $missing = [];
-        foreach (['noksha_orders', 'noksha_order_items', 'noksha_payments', 'noksha_events', 'noksha_leads', 'noksha_order_notes', 'noksha_blacklist'] as $suffix) {
+        foreach (['bepari_orders', 'bepari_order_items', 'bepari_payments', 'bepari_events', 'bepari_leads', 'bepari_order_notes', 'bepari_blacklist'] as $suffix) {
             $name = $wpdb->prefix . $suffix;
             $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($name)));
             if ($found !== $name) {
@@ -503,7 +503,7 @@ final class Activator {
             }
         }
         if ($missing !== []) {
-            throw new \RuntimeException(esc_html('Noksha could not create ' . implode(', ', $missing) . '.'));
+            throw new \RuntimeException(esc_html('Bepari could not create ' . implode(', ', $missing) . '.'));
         }
     }
 }

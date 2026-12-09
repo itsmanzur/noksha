@@ -175,7 +175,7 @@ export function TemplateThumb({ id }) {
     y += block.h + GAP;
   });
   return (
-    <svg className="nk-template-thumb" viewBox={`0 0 ${W} ${H}`} role="img" aria-hidden="true" focusable="false">
+    <svg className="bpr-template-thumb" viewBox={`0 0 ${W} ${H}`} role="img" aria-hidden="true" focusable="false">
       <rect width={W} height={H} rx="5" fill={look.canvas} />
       {parts}
       <rect x={PAD} y={H - 11} width={INNER} height="6" rx="3" fill={look.brand} />

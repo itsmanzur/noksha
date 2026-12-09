@@ -2,10 +2,10 @@
 /**
  * Customer-facing copy. Page language picks the catalog, not the WordPress locale.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\I18n;
+namespace Bepari\I18n;
 
 final class Catalog {
     private const STRINGS = [

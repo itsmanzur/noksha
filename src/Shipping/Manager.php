@@ -2,13 +2,13 @@
 /**
  * Books parcels with the configured courier.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Shipping;
+namespace Bepari\Shipping;
 
-use Noksha\Options;
-use Noksha\Orders\Repository as Orders;
+use Bepari\Options;
+use Bepari\Orders\Repository as Orders;
 
 final class Manager {
     public function get(string $id): ?Courier {
@@ -34,29 +34,29 @@ final class Manager {
     public function book(int $order_id, string $courier_id, bool $force = false): array|\WP_Error {
         $order = Orders::find($order_id);
         if (!$order) {
-            return new \WP_Error('noksha_not_found', 'Order not found.', ['status' => 404]);
+            return new \WP_Error('bepari_not_found', 'Order not found.', ['status' => 404]);
         }
         $status = (string) ($order['status'] ?? '');
         if (in_array($status, ['cancelled', 'returned', 'delivered'], true)) {
-            return new \WP_Error('noksha_not_bookable', 'This order cannot be booked.', ['status' => 409]);
+            return new \WP_Error('bepari_not_bookable', 'This order cannot be booked.', ['status' => 409]);
         }
         if (!$force && !in_array($status, ['confirmed', 'paid'], true)) {
-            return new \WP_Error('noksha_confirm_first', 'Confirm the order first.', ['status' => 409]);
+            return new \WP_Error('bepari_confirm_first', 'Confirm the order first.', ['status' => 409]);
         }
         if (!$force && ($order['consignment_id'] ?? '') !== '') {
             return new \WP_Error(
-                'noksha_already_booked',
+                'bepari_already_booked',
                 sprintf('Already booked with %s.', (string) ($order['courier'] ?: 'courier')),
                 ['status' => 409]
             );
         }
         $courier = $this->get($courier_id);
         if (!$courier || !$courier->ready()) {
-            return new \WP_Error('noksha_courier_not_ready', 'Courier is not configured.', ['status' => 400]);
+            return new \WP_Error('bepari_courier_not_ready', 'Courier is not configured.', ['status' => 400]);
         }
         $result = $courier->book($order);
         if (empty($result['ok'])) {
-            \Noksha\Support\Failures::add('courier', (string) ($result['error'] ?? 'courier_failed'), [
+            \Bepari\Support\Failures::add('courier', (string) ($result['error'] ?? 'courier_failed'), [
                 'order_id' => $order_id,
                 'order' => (string) ($order['order_number'] ?? ''),
                 'context' => $courier_id,
@@ -66,15 +66,15 @@ final class Manager {
                 'Booking with %s failed (%s): %s',
                 $courier_id,
                 (string) ($result['error'] ?? 'courier_failed'),
-                noksha_clip((string) ($result['raw'] ?? ''), 300)
+                bepari_clip((string) ($result['raw'] ?? ''), 300)
             ));
-            return new \WP_Error('noksha_' . ($result['error'] ?? 'courier_failed'), 'Courier booking failed.', [
+            return new \WP_Error('bepari_' . ($result['error'] ?? 'courier_failed'), 'Courier booking failed.', [
                 'status' => 422,
                 'raw' => $result['raw'] ?? '',
             ]);
         }
-        \Noksha\Support\Failures::resolve('courier', $order_id);
-        // Status change fires noksha_order_status_changed → Sms::order_shipped once.
+        \Bepari\Support\Failures::resolve('courier', $order_id);
+        // Status change fires bepari_order_status_changed → Sms::order_shipped once.
         Orders::update($order_id, [
             'status' => 'shipped',
             'courier' => $courier_id,

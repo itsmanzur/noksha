@@ -2,10 +2,10 @@
 /**
  * Starter landing pages.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
 final class Templates {
     public static function ids(): array {

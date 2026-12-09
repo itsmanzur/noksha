@@ -7,16 +7,16 @@
  * sample text (another product, invented reviews) is never copied. The page is
  * a draft until the seller publishes it.
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Pages;
+namespace Bepari\Pages;
 
-use Noksha\Catalog\WcProduct;
-use Noksha\Catalog\WcSuggest;
-use Noksha\I18n\Catalog;
-use Noksha\Orders\Cart;
-use Noksha\Payments\Manager;
+use Bepari\Catalog\WcProduct;
+use Bepari\Catalog\WcSuggest;
+use Bepari\I18n\Catalog;
+use Bepari\Orders\Cart;
+use Bepari\Payments\Manager;
 
 final class QuickSetup {
     /** Colour looks the seller can pick from; each is a template's colours. */
@@ -38,13 +38,13 @@ final class QuickSetup {
         $name = sanitize_text_field((string) ($input['name'] ?? ''));
         $price = round((float) ($input['price'] ?? 0), 2);
         if ($from_store && $products === []) {
-            return self::error('noksha_quick_product', $word('Choose at least one product.', 'অন্তত একটি পণ্য বেছে নিন।'));
+            return self::error('bepari_quick_product', $word('Choose at least one product.', 'অন্তত একটি পণ্য বেছে নিন।'));
         }
         if (!$from_store && $name === '') {
-            return self::error('noksha_quick_name', $word('Write the product name.', 'পণ্যের নাম লিখুন।'));
+            return self::error('bepari_quick_name', $word('Write the product name.', 'পণ্যের নাম লিখুন।'));
         }
         if (!$from_store && $price <= 0) {
-            return self::error('noksha_quick_price', $word('Write the price.', 'দাম লিখুন।'));
+            return self::error('bepari_quick_price', $word('Write the price.', 'দাম লিখুন।'));
         }
 
         $several = count($products) > 1;

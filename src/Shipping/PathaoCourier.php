@@ -2,12 +2,12 @@
 /**
  * Pathao merchant order create (token + store required).
  *
- * @package Noksha
+ * @package Bepari
  */
 
-namespace Noksha\Shipping;
+namespace Bepari\Shipping;
 
-use Noksha\Options;
+use Bepari\Options;
 
 final class PathaoCourier implements Courier {
     public function id(): string {
@@ -39,7 +39,7 @@ final class PathaoCourier implements Courier {
             (string) ($order['district_name'] ?? ''),
         ])));
         $names = [];
-        foreach (\Noksha\Orders\Repository::items((int) ($order['id'] ?? 0)) as $item) {
+        foreach (\Bepari\Orders\Repository::items((int) ($order['id'] ?? 0)) as $item) {
             $names[] = (string) ($item['name'] ?? '');
         }
         $description = trim(implode(', ', array_filter($names)));
@@ -55,7 +55,7 @@ final class PathaoCourier implements Courier {
             'item_quantity' => max(1, (int) ($order['qty'] ?? 1)),
             'item_weight' => 0.5,
             'amount_to_collect' => (int) round((float) ($order['collect_amount'] ?? $order['total'] ?? 0)),
-            'item_description' => noksha_clip($description !== '' ? $description : (string) ($order['order_number'] ?? 'Noksha order'), 120),
+            'item_description' => bepari_clip($description !== '' ? $description : (string) ($order['order_number'] ?? 'Bepari order'), 120),
         ];
         // Send the real city and zone; without a match Pathao reads them from the address.
         [$city, $zone] = $this->location($order);
@@ -70,13 +70,13 @@ final class PathaoCourier implements Courier {
         $data = $result['data'];
         $consignment = is_array($data) ? (string) ($data['data']['consignment_id'] ?? $data['data']['order_id'] ?? '') : '';
         if ($consignment === '') {
-            return ['error' => 'courier_failed', 'raw' => noksha_clip((string) $result['raw'], 2000)];
+            return ['error' => 'courier_failed', 'raw' => bepari_clip((string) $result['raw'], 2000)];
         }
         return [
             'ok' => true,
             'consignment_id' => $consignment,
             'tracking_code' => $consignment,
-            'raw' => noksha_clip((string) $result['raw'], 5000),
+            'raw' => bepari_clip((string) $result['raw'], 5000),
         ];
     }
 
@@ -92,7 +92,7 @@ final class PathaoCourier implements Courier {
 
     /** @return array<int,string> Pathao id => name, cached for a day. */
     private function names(string $path, string $kind): array {
-        $key = 'noksha_pathao_' . substr(md5($this->base() . $path), 0, 16);
+        $key = 'bepari_pathao_' . substr(md5($this->base() . $path), 0, 16);
         $cached = get_transient($key);
         if (is_array($cached) && $cached !== []) {
             return $cached;
@@ -150,7 +150,7 @@ final class PathaoCourier implements Courier {
     /** Sandbox and live tokens, and different accounts, never share a cached token. */
     private function token_key(): string {
         $secrets = Options::secrets();
-        return 'noksha_pathao_token_' . substr(md5($this->base() . (string) ($secrets['pathao_client_id'] ?? '') . (string) ($secrets['pathao_username'] ?? '')), 0, 12);
+        return 'bepari_pathao_token_' . substr(md5($this->base() . (string) ($secrets['pathao_client_id'] ?? '') . (string) ($secrets['pathao_username'] ?? '')), 0, 12);
     }
 
     private function token(): string {
