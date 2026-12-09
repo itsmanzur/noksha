@@ -1550,7 +1550,7 @@ if (Bepari\Catalog\WcProduct::active()) {
     });
     check(str_contains(Bepari\Notify\Sms::message('placed', $bc_row), 'Confirm or cancel: ' . $bc_link . ' Thanks!'), '{confirm} puts the link where the seller wrote it');
     remove_filter('option_bepari_settings', $bc_text);
-    $bc_code = substr($bc_link, strpos($bc_link, 'bprc=') + 4);
+    $bc_code = substr($bc_link, strpos($bc_link, 'bprc=') + strlen('bprc='));
     check(Bepari\Front\BuyerConfirm::order_for(rawurldecode($bc_code))['id'] === $bc_row['id'], 'the link finds its order');
     check(Bepari\Front\BuyerConfirm::order_for($bc_row['order_number'] . '.0000000000') === null && Bepari\Front\BuyerConfirm::order_for($bc_row['order_number']) === null, 'a wrong or missing key finds nothing');
     $bc_html = Bepari\Front\BuyerConfirm::page($bc_row, $bc_code);

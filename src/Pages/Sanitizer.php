@@ -818,7 +818,7 @@ final class Sanitizer {
     public static function anchor($raw): string {
         $id = preg_replace('/[^A-Za-z0-9_-]/', '', is_scalar($raw) ? (string) $raw : '') ?? '';
         $id = substr(ltrim($id, '0123456789_-'), 0, 60);
-        return preg_match('/^nk[-_]/i', $id) ? '' : $id;
+        return preg_match('/^bpr[-_]/i', $id) ? '' : $id;
     }
 
     /** Up to ten extra CSS classes, space separated. */

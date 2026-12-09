@@ -36,7 +36,7 @@ test.describe('fast landing page', () => {
     await expect(page.locator('.bpr-landing')).toBeVisible();
     const scripts = await page.locator('script[src]').evaluateAll((nodes) => nodes.map((node) => node.src));
     expect(scripts.filter((src) => /jquery|woocommerce\/assets|wp-emoji/.test(src)), 'no theme or plugin scripts').toEqual([]);
-    expect(scripts.some((src) => src.includes('bepari/assets/landing.js'))).toBe(true);
+    expect(scripts.some((src) => /\/plugins\/[^/]+\/assets\/landing\.js/.test(src))).toBe(true);
     // The pixel calls still go out once its library is in.
     const pixels = await page.evaluate(() => ({ fbq: typeof window.fbq, gtag: typeof window.gtag }));
     if (pixels.fbq === 'function') {
@@ -337,7 +337,7 @@ test.describe('landing page for a WooCommerce product', () => {
     await page.locator('input[name="phone"]').fill('01999000111');
     await page.locator('.bpr-submit').click();
     await page.waitForURL(/bpr_order=/, { timeout: 30000 });
-    await expect(page.locator('body')).toContainText(/NK-/);
+    await expect(page.locator('body')).toContainText(/BP-/);
 
     expect(errors, 'no JavaScript errors on the page').toEqual([]);
   });
