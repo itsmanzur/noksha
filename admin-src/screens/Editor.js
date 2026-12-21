@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
-import { api, AsyncView, money } from '../api';
+import { api, AsyncView, money, prime } from '../api';
 import { useConfirm } from '../providers';
 import { copyPageLink } from '../share';
 import { Button, Modal, Tabs } from '../ui';
@@ -229,6 +229,8 @@ export function Editor({ t, id, go }) {
   const scrollRef = useRef(0);
   const selectedRef = useRef('');
   const requestRef = useRef(0);
+  // The page whose preview came with it when the editor opened; no need to ask for it again.
+  const seededRef = useRef(null);
   const pageRef = useRef(null);
   const actionsRef = useRef({});
   const autosaveRef = useRef(0);
@@ -258,9 +260,24 @@ export function Editor({ t, id, go }) {
   const dirty = page ? JSON.stringify(page) !== saved : false;
   pageRef.current = page;
 
+  // One request brings the page, the library, the settings, the scroll report and
+  // the first preview, instead of five.
   function load() {
     setStatus('loading');
-    api('pages/' + id).then((data) => {
+    api('pages/' + id + '/editor').then((bundle) => {
+      const data = bundle.page;
+      setLibrary(bundle.library || []);
+      if (bundle.settings) {
+        setSettings(bundle.settings);
+      }
+      if (bundle.reach) {
+        prime('reach?page_id=' + id + '&range=30', bundle.reach);
+      }
+      if (typeof bundle.html === 'string') {
+        seededRef.current = data;
+        setHtml(bundle.html);
+        setPreviewError(false);
+      }
       setPage(data);
       setSaved(JSON.stringify(data));
       setLiveStatus(data.status);
@@ -276,18 +293,17 @@ export function Editor({ t, id, go }) {
 
   // "My sections" and "My templates".
   const [library, setLibrary] = useState([]);
-  useEffect(() => {
-    api('library').then((data) => setLibrary(data.items || [])).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    api('settings').then(setSettings).catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (!page || editingRef.current) {
       return undefined;
     }
+    if (seededRef.current === page) {
+      seededRef.current = null;
+      setPreviewBusy(false);
+      return undefined;
+    }
+    seededRef.current = null;
     setPreviewBusy(true);
     const handle = window.setTimeout(() => {
       if (editingRef.current) {

@@ -93,6 +93,10 @@ final class Controller {
             ['methods' => 'PUT', 'callback' => [$this, 'put_page']] + $admin,
             ['methods' => 'DELETE', 'callback' => [$this, 'delete_page']] + $admin,
         ]);
+        // Everything the editor needs to open a page, in one request.
+        register_rest_route('bepari/v1', '/pages/(?P<id>\d+)/editor', [
+            ['methods' => 'GET', 'callback' => [$this, 'open_in_editor']] + $admin,
+        ]);
         register_rest_route('bepari/v1', '/pages/(?P<id>\d+)/export', [
             ['methods' => 'GET', 'callback' => [$this, 'export_page']] + $admin,
         ]);
@@ -609,6 +613,34 @@ final class Controller {
         return Pages::payload((int) $request['id']);
     }
 
+    /**
+     * The page with what the editor would otherwise fetch one by one: the library,
+     * the settings, how far visitors scroll, and the first preview. A preview that
+     * fails to render is left out; the editor then asks for it on its own.
+     */
+    public function open_in_editor(\WP_REST_Request $request) {
+        $id = (int) $request['id'];
+        $page = Pages::payload($id);
+        if (is_wp_error($page)) {
+            return $page;
+        }
+        $html = null;
+        try {
+            // The same document the editor would send back for its first preview.
+            $sent = json_decode((string) wp_json_encode($page), true);
+            $html = $this->preview_html(is_array($sent) ? $sent : []);
+        } catch (\Throwable $error) {
+            $html = null;
+        }
+        return [
+            'page' => $page,
+            'library' => \Bepari\Pages\Library::all(),
+            'settings' => Options::public_settings(),
+            'reach' => Tracker::reach_report($id, 30),
+            'html' => $html,
+        ];
+    }
+
     public function put_page(\WP_REST_Request $request) {
         $params = $request->get_json_params();
         return Pages::update((int) $request['id'], is_array($params) ? $params : []);
@@ -721,14 +753,18 @@ final class Controller {
 
     public function preview(\WP_REST_Request $request): array {
         $params = $request->get_json_params();
-        $params = is_array($params) ? $params : [];
+        return ['html' => $this->preview_html(is_array($params) ? $params : [])];
+    }
+
+    /** @param array<string,mixed> $params The page as the editor holds it. */
+    private function preview_html(array $params): string {
         $doc = Sanitizer::document($params);
         $doc['offer'] = \Bepari\Catalog\WcProduct::apply($doc['offer']);
         $doc['id'] = (int) ($params['id'] ?? 0);
         $doc['title'] = sanitize_text_field((string) ($params['title'] ?? ''));
         // The linked other-language page is read from the site, not from the request.
         $doc['translation'] = $doc['id'] > 0 ? \Bepari\Pages\Translation::of($doc['id']) : null;
-        return ['html' => Renderer::document($doc, true)];
+        return Renderer::document($doc, true);
     }
 
     public function list_orders(\WP_REST_Request $request): array {

@@ -46,6 +46,27 @@ $payload = Pages::payload($id);
 check(!is_wp_error($payload) && $payload['status'] === 'publish', 'publish page');
 check(count($payload['sections']) >= 5, 'template sections');
 
+// ---- Opening a page in the editor takes one request ----
+$open_admin = get_users(['role' => 'administrator', 'number' => 1])[0] ?? null;
+$open_before = get_current_user_id();
+if ($open_admin) {
+    wp_set_current_user($open_admin->ID);
+}
+$open_res = rest_do_request(new WP_REST_Request('GET', '/bepari/v1/pages/' . $id . '/editor'));
+$open_data = $open_res->get_data();
+check($open_res->get_status() === 200 && (int) ($open_data['page']['id'] ?? 0) === $id, 'the editor opens a page in one request');
+check(is_array($open_data['library'] ?? null) && is_array($open_data['settings'] ?? null) && is_array($open_data['reach'] ?? null), 'it brings the library, the settings and the scroll report');
+$open_preview = new WP_REST_Request('POST', '/bepari/v1/preview');
+$open_preview->set_header('content-type', 'application/json');
+$open_preview->set_body((string) wp_json_encode($open_data['page'] ?? []));
+// WordPress prints a stylesheet or script tag once per run, so only the first render here has them.
+$open_tags = static fn(string $html): string => (string) preg_replace(["/<link rel='stylesheet'[^>]*>\\s*/", '/<script[^>]*\\ssrc=[^>]*><\\/script>\\s*/'], '', $html);
+check(is_string($open_data['html'] ?? null) && str_contains($open_data['html'], 'bepari-landing-js') && $open_tags($open_data['html']) === $open_tags((string) (rest_do_request($open_preview)->get_data()['html'] ?? '')), 'and the same first preview the editor would ask for');
+check(rest_do_request(new WP_REST_Request('GET', '/bepari/v1/pages/999999999/editor'))->get_status() === 404, 'a missing page is not opened');
+wp_set_current_user(0);
+check(in_array(rest_do_request(new WP_REST_Request('GET', '/bepari/v1/pages/' . $id . '/editor'))->get_status(), [401, 403], true), 'a visitor cannot open it');
+wp_set_current_user($open_before);
+
 $checkout = new Checkout();
 $bad = $checkout->place([
     'nonce' => PublicNonce::create(),

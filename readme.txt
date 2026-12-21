@@ -151,6 +151,7 @@ Landing pages load only Bepari's own scripts. Add that plugin's shortcode with a
 
 = Unreleased =
 * Noksha is now called Bepari. The plugin folder and main file are bepari/bepari.php, its settings, tables and REST routes start with bepari, the shortcodes are [bepari_order_confirmation] and [bepari_track_order], and new order numbers start with BP- instead of NK-. Nothing is carried over from a Noksha install: Bepari starts as a new plugin.
+* Faster admin: the first screen no longer waits for the menu counts and the setup checklist, they come with the page; Home reuses them for 30 seconds instead of asking again; and the page editor opens with one request (new route GET bepari/v1/pages/{id}/editor) instead of five, its first preview included. On slow hosting each saved request is one less WordPress load.
 
 = 0.5.1 =
 * Reminder SMS: sent only when the same visit opened the page at least 5 seconds before the number came in, and at most 100 in 24 hours (filter bepari_reminder_daily_cap), so numbers posted by a script cannot use up your SMS balance. Only SMS actually sent count towards the 100, and a number that gets none (no visit, blocked, already reminded today) is no longer shown as reminded (database version 19).

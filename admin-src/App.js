@@ -22,7 +22,7 @@ import {
   Rocket,
   TriangleAlert,
 } from 'lucide-react';
-import { api, tokenStyle } from './api';
+import { api, remember, tokenStyle } from './api';
 
 const NARROW = '(max-width: 1439px)';
 
@@ -212,6 +212,16 @@ function CommandPalette({ open, onClose, t, go, locale }) {
   );
 }
 
+// What the page was sent with counts as a fresh answer, so the first screen does not ask again.
+if (window.bepariBoot) {
+  if (window.bepariBoot.counts) {
+    remember('shell', window.bepariBoot.counts);
+  }
+  if (window.bepariBoot.onboarding) {
+    remember('onboarding', window.bepariBoot.onboarding);
+  }
+}
+
 function ShellApp() {
   const boot = window.bepariBoot || {
     locale: 'en',
@@ -298,20 +308,17 @@ function ShellApp() {
   }, []);
 
   useEffect(() => {
-    api('shell')
-      .then((data) => setCounts({
-        needsCall: Number(data.needsCall) || 0,
-        leadsToday: Number(data.leadsToday) || 0,
-        failures: Number(data.failures) || 0,
-      }))
-      .catch(() => {});
+    // The counts came with the page; after that they are refreshed once a minute.
     const timer = window.setInterval(() => {
       api('shell')
-        .then((data) => setCounts({
-          needsCall: Number(data.needsCall) || 0,
-          leadsToday: Number(data.leadsToday) || 0,
-          failures: Number(data.failures) || 0,
-        }))
+        .then((data) => {
+          remember('shell', data);
+          setCounts({
+            needsCall: Number(data.needsCall) || 0,
+            leadsToday: Number(data.leadsToday) || 0,
+            failures: Number(data.failures) || 0,
+          });
+        })
         .catch((error) => setRestError(error.message || t('common.error')));
     }, 60000);
     return () => window.clearInterval(timer);
@@ -323,10 +330,14 @@ function ShellApp() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      api('onboarding').catch(() => ({ dismissed: true })),
-      api('pages').catch(() => ({ pages: [{}] })),
-    ]).then(([board, pagesData]) => {
+    const sent = window.bepariBoot && window.bepariBoot.onboarding && typeof window.bepariBoot.hasPages === 'boolean';
+    const ask = sent
+      ? Promise.resolve([window.bepariBoot.onboarding, { pages: window.bepariBoot.hasPages ? [{}] : [] }])
+      : Promise.all([
+        api('onboarding').catch(() => ({ dismissed: true })),
+        api('pages').catch(() => ({ pages: [{}] })),
+      ]);
+    ask.then(([board, pagesData]) => {
       if (cancelled) {
         return;
       }
@@ -548,11 +559,14 @@ function ShellApp() {
               onClick={() => {
                 setRestError('');
                 api('shell')
-                  .then((data) => setCounts({
-                    needsCall: Number(data.needsCall) || 0,
-                    leadsToday: Number(data.leadsToday) || 0,
-                    failures: Number(data.failures) || 0,
-                  }))
+                  .then((data) => {
+                    remember('shell', data);
+                    setCounts({
+                      needsCall: Number(data.needsCall) || 0,
+                      leadsToday: Number(data.leadsToday) || 0,
+                      failures: Number(data.failures) || 0,
+                    });
+                  })
                   .catch((error) => setRestError(error.message || t('common.error')));
               }}
             >

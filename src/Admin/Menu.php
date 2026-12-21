@@ -123,6 +123,14 @@ final class Menu {
                 'userInitial' => strtoupper(substr((string) ($user->display_name ?: $user->user_login), 0, 1)),
                 'storeName' => $store,
                 'counts' => Prefs::shell_counts(),
+                // Sent with the page so the first screen does not have to ask for them.
+                'onboarding' => Options::onboarding(),
+                'hasPages' => get_posts([
+                    'post_type' => \Bepari\Pages\PostType::TYPE,
+                    'post_status' => 'any',
+                    'numberposts' => 1,
+                    'fields' => 'ids',
+                ]) !== [],
                 'debug' => defined('WP_DEBUG') && WP_DEBUG,
                 'unfilteredHtml' => current_user_can('unfiltered_html'),
                 'version' => BEPARI_VERSION,

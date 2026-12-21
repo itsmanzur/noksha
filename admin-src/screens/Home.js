@@ -11,7 +11,7 @@ import {
   StatusPill,
   Table,
 } from '../ui';
-import { api } from '../api';
+import { api, cached } from '../api';
 import { formatMoney, formatNumber } from '../format';
 import '../styles/screens.css';
 
@@ -158,8 +158,8 @@ export function Home({ t, go, locale }) {
     const days = rangeDaysFromPicker(range);
     Promise.all([
       api(`analytics?range=${days}`),
-      api('onboarding').catch(() => null),
-      api('shell').catch(() => ({ needsCall: 0, leadsToday: 0 })),
+      cached('onboarding').catch(() => null),
+      cached('shell').catch(() => ({ needsCall: 0, leadsToday: 0 })),
     ])
       .then(([report, board, shellData]) => {
         setData(report);
