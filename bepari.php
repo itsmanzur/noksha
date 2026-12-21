@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Bepari
  * Description: Landing pages, COD orders, courier and SMS for Bangladeshi shops.
- * Version: 0.5.1
+ * Version: 0.6.0
  * Requires at least: 6.6
  * Requires PHP: 8.1
  * Author: Bepari
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BEPARI_VERSION', '0.5.1');
+define('BEPARI_VERSION', '0.6.0');
 define('BEPARI_FILE', __FILE__);
 define('BEPARI_DIR', plugin_dir_path(__FILE__));
 define('BEPARI_URL', plugin_dir_url(__FILE__));

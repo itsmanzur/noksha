@@ -3,7 +3,7 @@ Contributors: bepari
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.5.1
+Stable tag: 0.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -149,7 +149,7 @@ Landing pages load only Bepari's own scripts. Add that plugin's shortcode with a
 
 == Changelog ==
 
-= Unreleased =
+= 0.6.0 =
 * Noksha is now called Bepari. The plugin folder and main file are bepari/bepari.php, its settings, tables and REST routes start with bepari, the shortcodes are [bepari_order_confirmation] and [bepari_track_order], and new order numbers start with BP- instead of NK-. Nothing is carried over from a Noksha install: Bepari starts as a new plugin.
 * Faster admin: the first screen no longer waits for the menu counts and the setup checklist, they come with the page; Home reuses them for 30 seconds instead of asking again; and the page editor opens with one request (new route GET bepari/v1/pages/{id}/editor) instead of five, its first preview included. On slow hosting each saved request is one less WordPress load.
 
