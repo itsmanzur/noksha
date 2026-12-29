@@ -567,11 +567,115 @@
   opacity: 0.75;
 }
 
-/* Form controls: WordPress's own select frame is darker than the rest. */
-.bpr-app .bpr-ui-select {
-  min-height: 38px;
-  border-color: var(--bpr-border);
+/*
+ * Form controls. WordPress styles email, number, password, date and search boxes by
+ * their type, which outranks one class name: naming the element too settles it, so
+ * every box looks the same whatever it holds.
+ */
+input.bpr-ui-input,
+textarea.bpr-ui-textarea,
+select.bpr-ui-select,
+input.bpr-ads-cost-input,
+.bpr-ads-spend-form input {
+  box-sizing: border-box;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--bpr-border);
   border-radius: var(--bpr-radius-sm);
+  background-color: var(--bpr-surface);
+  box-shadow: none;
+  color: var(--bpr-text);
+  font-family: var(--bpr-font);
+  font-size: var(--bpr-text-sm);
+  line-height: 1.5;
+}
+
+textarea.bpr-ui-textarea {
+  min-height: 96px;
+}
+
+select.bpr-ui-select {
+  max-width: 100%;
+  padding-inline-end: 28px;
+}
+
+input.bpr-ads-cost-input,
+.bpr-ads-spend-form input {
+  min-height: 34px;
+  padding: 4px 8px;
+}
+
+input.bpr-ui-input:hover,
+textarea.bpr-ui-textarea:hover,
+select.bpr-ui-select:hover,
+input.bpr-ads-cost-input:hover {
+  border-color: color-mix(in srgb, var(--bpr-brand) 35%, var(--bpr-border));
+  color: var(--bpr-text);
+}
+
+input.bpr-ui-input:focus,
+textarea.bpr-ui-textarea:focus,
+select.bpr-ui-select:focus,
+input.bpr-ads-cost-input:focus {
+  border-color: var(--bpr-brand);
+  /* Seen only where the system replaces colours; the ring shows elsewhere. */
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bpr-brand) 22%, transparent);
+  color: var(--bpr-text);
+}
+
+input.bpr-ui-input:read-only,
+input.bpr-ui-input:disabled,
+textarea.bpr-ui-textarea:disabled,
+select.bpr-ui-select:disabled {
+  background-color: var(--bpr-surface-2);
+}
+
+input.bpr-ui-input:disabled,
+textarea.bpr-ui-textarea:disabled,
+select.bpr-ui-select:disabled {
+  border-color: var(--bpr-border);
+  box-shadow: none;
+  color: var(--bpr-text-muted);
+}
+
+/* Room between a label, its box, the help under it and the next field. */
+.bpr-app .bpr-ui-field {
+  gap: 6px;
+}
+
+.bpr-app .bpr-inline-edit {
+  gap: 14px;
+}
+
+/* An icon inside a button sits level with its words. */
+.bpr-app .bpr-ui-btn-label:not(.is-loading) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Copy sits beside its box, not under it. */
+.bpr-app .bpr-ui-copy-field:not(:has(.bpr-ui-field-help)) {
+  flex-direction: row;
+  align-items: flex-end;
+}
+
+.bpr-app .bpr-ui-copy-field > .bpr-ui-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.bpr-app .bpr-ui-copy-field:not(:has(.bpr-ui-field-help)) > .bpr-ui-copy-field-btn {
+  flex: none;
+  align-self: flex-end;
+  min-height: 40px;
+}
+
+.bpr-app .bpr-ui-copy-field + .bpr-ui-copy-field,
+.bpr-app .bpr-ui-copy-field + .bpr-ui-badge {
+  margin-top: 12px;
 }
 
 /* Revenue per day */

@@ -508,7 +508,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 					<p style={{ margin: 0, fontWeight: 600 }}>
 						{t('orders.total')}: {formatMoney(detail.total, locale)}
 					</p>
-					<label className="bpr-inline-edit">
+					<div className="bpr-inline-edit" style={{ marginTop: 14 }}>
 						<Input
 							label={t('orders.collect')}
 							type="number"
@@ -516,14 +516,12 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 							step="0.01"
 							value={collect}
 							onChange={(e) => setCollect(e.target.value)}
+							help={t('orders.collectCourier').replace('{amount}', formatMoney(Number(collect) || 0, locale))}
 						/>
-						<p className="bpr-muted" style={{ margin: 0 }}>
-							{t('orders.collectCourier').replace('{amount}', formatMoney(Number(collect) || 0, locale))}
-						</p>
 						<Button variant="secondary" size="sm" onClick={saveCollect} loading={busy}>
 							{t('orders.saveCollect')}
 						</Button>
-					</label>
+					</div>
 				</div>
 			</Card>
 
