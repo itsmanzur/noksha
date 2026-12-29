@@ -243,7 +243,10 @@
         variant: cfg.variant || ''
       }).catch(function () {});
     }
-    trackPixels('ViewContent', productPayload());
+    // The confirmation after an order is not another product view.
+    if (!landing.querySelector('[data-bpr-purchase]')) {
+      trackPixels('ViewContent', productPayload());
+    }
   }
 
   /* ---- How far visitors scroll: which sections were seen, sent once when they leave ---- */
@@ -1599,17 +1602,25 @@
   /* ---- Checkout start ---- */
 
   var started = false;
+  var checkoutTracked = false;
   var checkoutEventId = eventId();
 
   function startCheckout() {
-    if (started || cfg.preview) {
+    if (cfg.preview) {
+      return;
+    }
+    // With several products the ad platforms hear of it once one is picked: before that there is no value to send.
+    if (!checkoutTracked && (!cfg.multi || pickedLines().length)) {
+      checkoutTracked = true;
+      trackPixels('InitiateCheckout', productPayload({
+        event_id: checkoutEventId,
+        value: goodsTotal() + currentShipping()
+      }));
+    }
+    if (started) {
       return;
     }
     started = true;
-    trackPixels('InitiateCheckout', productPayload({
-      event_id: checkoutEventId,
-      value: Number(cfg.price || 0) + currentShipping()
-    }));
     post('events', {
       nonce: cfg.nonce,
       page_id: cfg.pageId,
@@ -2198,6 +2209,8 @@
       data.set('qty', qty.value);
     }
     var purchaseEventId = eventId();
+    // Meta's script sets its _fbp and _fbc cookies after this page's script has started, so read them again now.
+    attribution = readAttribution();
     var picked = cfg.multi ? pickedLines() : [];
     var pieces = cfg.multi ? pickPieces(picked) : Number(data.get('qty') || 1);
 
@@ -2242,7 +2255,8 @@
         window.location.href = result.redirect;
         return;
       }
-      if (result.purchase) {
+      // The confirmation page sends Purchase itself: leaving this page could lose the event.
+      if (result.purchase && !result.thanksUrl) {
         var pKey = 'bepari_purchase_' + (result.purchase.event_id || result.eventId || result.orderNumber || '');
         try {
           if (!window.sessionStorage.getItem(pKey)) {
