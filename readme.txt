@@ -3,7 +3,7 @@ Contributors: bepari
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.6.3
+Stable tag: 0.6.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -148,6 +148,12 @@ BulkSMSBD for SMS; Steadfast, Pathao and RedX for parcels. Each needs your own a
 Landing pages load only Bepari's own scripts. Add that plugin's shortcode with a Shortcode section, which keeps every script on that page, or turn off Settings > Advanced > "Fast landing pages".
 
 == Changelog ==
+
+= 0.6.4 =
+* A new look for the dashboard. Home opens with what is waiting: calls, today's leads and COD to collect.
+* Orders: buyer initials, call and WhatsApp buttons, coloured order states and wallets. The risk column is gone; an order that needs a check says so under its status, and the risk filter stays.
+* The revenue chart shows amounts per day; the number of orders appears when a day is pointed at.
+* Fix: the bars of "From visit to order" were drawn too short, headings were unreadable in dark mode, and pages were wider than a phone's screen.
 
 = 0.6.3 =
 * Settings > Tracking is new: numbered steps for the Pixel ID, the Conversions API token, a connection check and when a sale counts, each with short directions to where the value is found. A line at the top says whether tracking works.
