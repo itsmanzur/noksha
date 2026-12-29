@@ -51,6 +51,7 @@ function bepari_uninstall_site(int $blog_id = 0): void {
     foreach ([
         'bepari_settings',
         'bepari_secrets',
+        'bepari_meta_check',
         'bepari_tokens',
         'bepari_db_version',
         'bepari_onboarding',

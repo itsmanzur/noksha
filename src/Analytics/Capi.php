@@ -186,12 +186,11 @@ final class Capi {
             ]],
         ];
 
-        $test = preg_replace('/[^A-Za-z0-9]/', '', (string) ($settings['pixels']['meta_test'] ?? '')) ?? '';
+        $test = PixelInput::test_code((string) ($settings['pixels']['meta_test'] ?? ''));
         if ($test !== '') {
             $payload['test_event_code'] = $test;
         }
-        $url = 'https://graph.facebook.com/v23.0/' . rawurlencode($pixel) . '/events?access_token=' . rawurlencode($token);
-        $job = [$url, $payload, $order, $test !== ''];
+        $job = [self::url($pixel, $token), $payload, $order, $test !== ''];
 
         // With a test event code the buyer waits, so the result is in the order notes at once.
         $mode = $test !== '' ? 'wait' : \Bepari\Notify\Sms::mode();
@@ -280,8 +279,12 @@ final class Capi {
         return $code === '';
     }
 
+    public static function url(string $pixel, string $token): string {
+        return 'https://graph.facebook.com/v23.0/' . rawurlencode($pixel) . '/events?access_token=' . rawurlencode($token);
+    }
+
     /** Meta's own error, as a reason the failure log can explain. */
-    private static function failure_code(int $status, array $error): string {
+    public static function failure_code(int $status, array $error): string {
         $number = (int) ($error['code'] ?? 0);
         if ($number === 190) {
             return 'bad_token';

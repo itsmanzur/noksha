@@ -72,6 +72,11 @@ final class Controller {
             ['methods' => 'GET', 'callback' => [$this, 'get_brand']] + $admin,
             ['methods' => 'PUT', 'callback' => [$this, 'put_brand']] + $admin,
         ]);
+        register_rest_route('bepari/v1', '/tracking/meta-check', [
+            'methods' => 'POST',
+            'callback' => [$this, 'meta_check'],
+            'permission_callback' => [$this, 'can_settings'],
+        ]);
         register_rest_route('bepari/v1', '/sms/test', [
             'methods' => 'POST',
             'callback' => [$this, 'sms_test'],
@@ -449,6 +454,22 @@ final class Controller {
     public function put_settings(\WP_REST_Request $request): array {
         $params = $request->get_json_params();
         return Options::update_settings(is_array($params) ? $params : []);
+    }
+
+    /** Values typed but not saved yet can be checked too; what is left out comes from the settings. */
+    public function meta_check(\WP_REST_Request $request): array {
+        $params = $request->get_json_params();
+        $params = is_array($params) ? $params : [];
+        $saved = Options::settings()['pixels'];
+        $token = sanitize_text_field(trim((string) ($params['token'] ?? '')));
+        if ($token === '' || !empty(Options::locked_secrets()['meta_capi_token'])) {
+            $token = (string) Options::secrets()['meta_capi_token'];
+        }
+        return \Bepari\Analytics\MetaCheck::run(
+            \Bepari\Analytics\PixelInput::meta((string) ($params['pixel'] ?? $saved['meta'])),
+            $token,
+            \Bepari\Analytics\PixelInput::test_code((string) ($params['test_code'] ?? $saved['meta_test']))
+        );
     }
 
     public function sms_test(\WP_REST_Request $request): array {

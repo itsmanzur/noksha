@@ -16,6 +16,8 @@ import {
 } from '../ui';
 import { OldData } from './OldData';
 import { PrivacyTools } from './PrivacyTools';
+import { Tracking } from './Tracking';
+import { pixelProblem } from '../pixelInput';
 
 const SMS_EVENTS = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled', 'abandoned', 'review'];
 
@@ -56,6 +58,8 @@ export function Settings({ t, locale }) {
   const [uiSize, setUiSize] = useState(readUiSize);
   const [bnDigits, setBnDigits] = useState(() => window.localStorage.getItem('bepari_bn_digits') === '1');
   const [saving, setSaving] = useState(false);
+  // Goes up when a new Pixel ID or token was saved, so the Tracking tab checks it with Meta.
+  const [checkNow, setCheckNow] = useState(0);
   const [testPhone, setTestPhone] = useState('');
   const [testing, setTesting] = useState(false);
 
@@ -128,6 +132,16 @@ export function Settings({ t, locale }) {
     if (!settings || saving) {
       return;
     }
+    const before = JSON.parse(baseline).settings.pixels || {};
+    // The server would drop an ID it cannot read, and with it the tracking that works now.
+    const unreadable = ['meta', 'ga4', 'tiktok'].some((key) => (
+      (settings.pixels?.[key] || '') !== (before[key] || '') && pixelProblem(key, settings.pixels?.[key]) === 'bad'
+    ));
+    if (unreadable) {
+      setTab('tracking');
+      toastError(t('tracking.fixFirst'));
+      return;
+    }
     setSaving(true);
     const body = { ...settings };
     if (capiToken.trim() !== '') {
@@ -139,6 +153,9 @@ export function Settings({ t, locale }) {
     api('settings', { method: 'PUT', body })
       .then((data) => {
         setSettings(data);
+        if (data.pixels?.meta && data.has_meta_capi_token && (body.meta_capi_token || data.pixels.meta !== before.meta)) {
+          setCheckNow((n) => n + 1);
+        }
         setCapiToken('');
         setSmsKey('');
         window.localStorage.setItem('bepari_bn_digits', bnDigits ? '1' : '0');
@@ -243,56 +260,15 @@ export function Settings({ t, locale }) {
     );
   } else if (tab === 'tracking') {
     panel = (
-      <Card className="bpr-settings-card" title={t('settings.pixels')}>
-        <p className="bpr-muted">{t('settings.pixelsHelp')}</p>
-        <Input
-          label={t('settings.meta')}
-          value={settings.pixels?.meta || ''}
-          onChange={(e) => patch({ pixels: { ...settings.pixels, meta: e.target.value } })}
-        />
-        <Input
-          label={t('settings.ga4')}
-          value={settings.pixels?.ga4 || ''}
-          onChange={(e) => patch({ pixels: { ...settings.pixels, ga4: e.target.value } })}
-        />
-        <Input
-          label={t('settings.tiktok')}
-          value={settings.pixels?.tiktok || ''}
-          onChange={(e) => patch({ pixels: { ...settings.pixels, tiktok: e.target.value } })}
-        />
-        <Input
-          label={t('settings.metaTest')}
-          help={t('settings.metaTestHelp')}
-          value={settings.pixels?.meta_test || ''}
-          onChange={(e) => patch({ pixels: { ...settings.pixels, meta_test: e.target.value } })}
-        />
-        <SecretField
-          label={t('settings.metaCapi')}
-          help={t('settings.metaCapiHelp')}
-          saved={Boolean(settings.has_meta_capi_token)}
-          savedLabel={t('settings.metaCapiSet')}
-          placeholder={t('settings.metaCapiPlaceholder')}
-          lockedByConstant={Boolean(settings.locked_by_constant?.meta_capi_token)}
-          value={capiToken}
-          onChange={setCapiToken}
-        />
-        <RadioCards
-          name="bpr-purchase-when"
-          legend={t('settings.purchaseWhen')}
-          value={settings.pixels?.purchase_when || 'order'}
-          onChange={(value) => patch({ pixels: { ...settings.pixels, purchase_when: value } })}
-          options={['order', 'confirmed', 'delivered'].map((value) => ({
-            value,
-            label: t('settings.purchaseWhen.' + value),
-            description: t('settings.purchaseWhen.' + value + 'Help'),
-          }))}
-        />
-        <p className="bpr-muted">{t('settings.purchaseWhenHelp')}</p>
-        {(settings.pixels?.purchase_when || 'order') !== 'order'
-          && !((settings.pixels?.meta || '').trim() && (settings.has_meta_capi_token || capiToken.trim() || settings.locked_by_constant?.meta_capi_token)) ? (
-            <p className="bpr-note-warn" role="status">{t('settings.purchaseWhenNeedsToken')}</p>
-          ) : null}
-      </Card>
+      <Tracking
+        t={t}
+        locale={locale}
+        settings={settings}
+        patch={patch}
+        capiToken={capiToken}
+        setCapiToken={setCapiToken}
+        checkNow={checkNow}
+      />
     );
   } else if (tab === 'sms') {
     panel = (
