@@ -141,6 +141,10 @@ final class Repository {
         if ($new_status === 'delivered' && $old_status !== 'delivered') {
             $fields['delivered_at'] = current_time('mysql');
         }
+        // Paid before delivery: the courier must not ask for the same money again.
+        if ($new_status === 'paid' && $old_status !== 'paid' && !array_key_exists('collect_amount', $fields)) {
+            $fields['collect_amount'] = self::collect_once_paid($old);
+        }
         if ($new_status === 'no_answer') {
             $fields['call_attempts'] = (int) ($old['call_attempts'] ?? 0) + 1;
             $fields['last_call_at'] = current_time('mysql');
@@ -151,6 +155,34 @@ final class Repository {
             do_action('bepari_order_status_changed', $id, $old_status, $new_status);
         }
         return true;
+    }
+
+    /**
+     * What the buyer is asked to pay (or paid) through the order's own gateway. An offer
+     * taken after the order raises the total, but not this.
+     */
+    public static function prepaid_amount(array $order): float {
+        global $wpdb;
+        $amount = $wpdb->get_var($wpdb->prepare(
+            'SELECT amount FROM %i WHERE order_id = %d AND gateway = %s ORDER BY id LIMIT 1',
+            self::payments_table(),
+            (int) $order['id'],
+            (string) $order['payment_method']
+        ));
+        return $amount === null || (float) $amount <= 0 ? (float) $order['total'] : (float) $amount;
+    }
+
+    /**
+     * What the courier still collects once a bKash, Nagad or online payment has arrived.
+     * An amount the shop has already lowered by hand stays; cash on delivery is not touched.
+     */
+    public static function collect_once_paid(array $order): float {
+        $collect = round((float) $order['collect_amount'], 2);
+        $total = round((float) $order['total'], 2);
+        if (!in_array((string) $order['payment_method'], Prepaid::METHODS, true) || $collect < $total) {
+            return $collect;
+        }
+        return max(0.0, round($total - self::prepaid_amount($order), 2));
     }
 
     public static function on_status_changed(int $id, string $old, string $new): void {
@@ -275,7 +307,7 @@ final class Repository {
      */
     public static function recent_for_page(int $page_id, int $days, int $limit): array {
         global $wpdb;
-        $since = wp_date('Y-m-d H:i:s', current_time('timestamp') - max(1, $days) * DAY_IN_SECONDS);
+        $since = wp_date('Y-m-d H:i:s', time() - max(1, $days) * DAY_IN_SECONDS);
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT customer_name, district_name, created_at FROM %i WHERE page_id = %d AND created_at >= %s AND status NOT IN ('cancelled', 'fake', 'returned') ORDER BY created_at DESC LIMIT %d",
             self::table(),

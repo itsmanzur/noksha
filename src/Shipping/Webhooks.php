@@ -158,21 +158,28 @@ final class Webhooks {
         ];
     }
 
-    private static function map_status(string $raw): ?string {
-        $raw = strtolower(str_replace([' ', '-'], '_', $raw));
+    /**
+     * The order status a courier's word stands for, or null to leave the order as it is.
+     * "Delivered" and "returned" are final (stock, SMS, ad events), so only the couriers'
+     * own final words count; "out for delivery", "delivery failed" or "returning" do not.
+     */
+    public static function map_status(string $raw): ?string {
+        $raw = trim((string) preg_replace('/[^a-z0-9]+/', '_', strtolower($raw)), '_');
+        // Pathao sends "order.delivered", others "parcel delivered".
+        $raw = (string) preg_replace('/^(order|parcel|consignment)_(?=.)/', '', $raw);
         if ($raw === '') {
             return null;
         }
-        if (preg_match('/deliver|completed|success|handed_over/', $raw)) {
+        if (preg_match('/^((partial|partially|successfully)_)?(delivered|delivery_(completed?|success|successful))$|^(partial_delivery|completed|success)$/', $raw)) {
             return 'delivered';
         }
-        if (preg_match('/return|rto|failed_delivery|undeliver/', $raw)) {
+        if (preg_match('/^((paid|partial|partially)_)?(return|returned)(_(completed?|to_(merchant|sender|shop|seller)))?$|^rto(_(delivered|completed?))?$/', $raw)) {
             return 'returned';
         }
-        if (preg_match('/cancel/', $raw)) {
+        if (preg_match('/return|rto_|cancel|fail|undeliver|not_deliver|un_deliver|reject|refus/', $raw)) {
             return null;
         }
-        if (preg_match('/ship|transit|pickup|picked|hold|in_review|pending|booked|dispatched|out_for/', $raw)) {
+        if (preg_match('/deliver|handed_over|ship|transit|pickup|picked|hold|in_review|pending|booked|dispatched|out_for/', $raw)) {
             return 'shipped';
         }
         return null;

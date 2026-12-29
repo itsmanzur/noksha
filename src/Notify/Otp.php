@@ -34,7 +34,7 @@ final class Otp {
         if (Phone::error($phone)) {
             return 'ok';
         }
-        $since = wp_date('Y-m-d H:i:s', current_time('timestamp') - 7 * DAY_IN_SECONDS);
+        $since = wp_date('Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS);
         return Orders::phone_count($phone, $since) >= 2 ? 'review' : 'ok';
     }
 

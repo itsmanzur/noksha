@@ -152,9 +152,12 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 
 	function confirmTrx() {
 		setBusy(true);
+		// The field starts at the full total. Send it only when the shop changed it;
+		// otherwise the server works out what is left to collect after this payment.
+		const typed = collect !== '' && Number(collect) !== Number(detail.collectAmount);
 		api('orders/' + detail.id + '/confirm-trx', {
 			method: 'POST',
-			body: { collect_amount: Number(collect) },
+			body: typed ? { collect_amount: Number(collect) } : {},
 		})
 			.then((data) => afterMutation(data, t('orders.confirmed')))
 			.catch((err) => toastError(err.message))
