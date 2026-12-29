@@ -9,6 +9,7 @@ namespace Bepari\Admin;
 
 use Bepari\Options;
 use Bepari\Pages\PostType;
+use Bepari\Payments\Manager;
 
 final class GoLive {
     /**
@@ -46,25 +47,27 @@ final class GoLive {
         $name = trim((string) ($settings['store_name'] ?? '')) ?: trim((string) get_bloginfo('name'));
         $add('store_name', $name !== '' ? 'ok' : 'warn', 'settings');
 
-        // Payments: each one that is on must be able to take money.
+        // Payments: one that works is enough. A method that is on but was never set up
+        // is not offered to buyers, so it is no fault; one filled in wrongly is.
         $gateways = (array) ($settings['gateways'] ?? []);
-        $on = array_keys(array_filter($gateways, static fn ($g) => !empty($g['enabled'])));
-        $add('payments_on', $on !== [] ? 'ok' : 'fail', 'payments', ['count' => count($on)]);
+        $usable = (new Manager())->available(Manager::METHODS);
+        $add('payments_on', $usable !== [] ? 'ok' : 'fail', 'payments', ['count' => count($usable)]);
         foreach (['manual_bkash' => 'bkash', 'manual_nagad' => 'nagad'] as $key => $label) {
-            if (empty($gateways[$key]['enabled'])) {
+            $state = Manager::state($key);
+            if (!in_array($state, ['ready', 'wrong'], true)) {
                 continue;
             }
-            $number = (string) ($gateways[$key]['number'] ?? '');
-            $add('wallet_number_' . $label, preg_match('/^01\d{9}$/', $number) ? 'ok' : 'fail', 'payments');
-            if (!empty($gateways[$key]['auto_verify'])) {
+            $add('wallet_number_' . $label, $state === 'ready' ? 'ok' : 'fail', 'payments');
+            if ($state === 'ready' && !empty($gateways[$key]['auto_verify'])) {
                 $keys = $label === 'bkash'
                     ? ['bkash_app_key', 'bkash_app_secret', 'bkash_username', 'bkash_password']
                     : ['nagad_merchant_id', 'nagad_verify_url'];
                 $add('wallet_api_' . $label, count(array_filter($keys, $has)) === count($keys) ? 'ok' : 'fail', 'payments');
             }
         }
-        if (!empty($gateways['sslcommerz']['enabled'])) {
-            $add('sslcommerz', $has('sslcommerz_store_id') && $has('sslcommerz_store_passwd') ? 'ok' : 'fail', 'payments');
+        $ssl = Manager::state('sslcommerz');
+        if (in_array($ssl, ['ready', 'wrong'], true)) {
+            $add('sslcommerz', $ssl === 'ready' ? 'ok' : 'fail', 'payments');
         }
 
         // SMS: off is allowed, but buyers then hear nothing about their order.

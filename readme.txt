@@ -3,7 +3,7 @@ Contributors: bepari
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.6.6
+Stable tag: 0.6.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -148,6 +148,13 @@ BulkSMSBD for SMS; Steadfast, Pathao and RedX for parcels. Each needs your own a
 Landing pages load only Bepari's own scripts. Add that plugin's shortcode with a Shortcode section, which keeps every script on that page, or turn off Settings > Advanced > "Fast landing pages".
 
 == Changelog ==
+
+= 0.6.7 =
+* Fix: the top of the order panel was hidden under WordPress's bar.
+* Every scrolling part of Bepari's screens has the same slim scrollbar in the brand's colour.
+* Fix: "6 hours ago" on a new order: ages followed the browser's clock instead of the site's time zone.
+* Once one payment method is ready, Go live and Home no longer show an error for the others you have not set up. With none ready, there is one clear error.
+* Buyers are offered only the methods that are ready: a mistyped bKash or Nagad number is hidden from the order form and stays red until it is right.
 
 = 0.6.6 =
 * Fix: an order already paid by bKash, Nagad or SSLCommerz is no longer collected again by the courier; only what is still due is. The update also sets this right on paid orders that are not shipped yet, and leaves a note on each.

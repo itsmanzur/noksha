@@ -123,6 +123,8 @@ final class Menu {
                 'userInitial' => strtoupper(substr((string) ($user->display_name ?: $user->user_login), 0, 1)),
                 'storeName' => $store,
                 'counts' => Prefs::shell_counts(),
+                // Minutes ahead of UTC: saved times are in the site's time zone, not the browser's.
+                'utcOffset' => intdiv(wp_timezone()->getOffset(new \DateTimeImmutable('now')), 60),
                 // Sent with the page so the first screen does not have to ask for them.
                 'onboarding' => Options::onboarding(),
                 'hasPages' => get_posts([

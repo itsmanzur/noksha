@@ -18,8 +18,21 @@ export function formatMoney(amount, locale) {
 	return `৳${value}`;
 }
 
+/**
+ * A moment in milliseconds. A saved time such as "2026-12-29 14:01:00" names no time
+ * zone: it is the site's, which need not be the browser's.
+ */
+export function toMillis(date) {
+	const bare = typeof date === 'string' && date.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)$/);
+	const offset = typeof window !== 'undefined' ? window.bepariBoot?.utcOffset : undefined;
+	if (bare && typeof offset === 'number') {
+		return Date.parse(`${bare[1]}T${bare[2]}Z`) - offset * 60000;
+	}
+	return (date instanceof Date ? date : new Date(date)).getTime();
+}
+
 function relativeValue(date) {
-	const ms = (date instanceof Date ? date : new Date(date)).getTime();
+	const ms = toMillis(date);
 	if (Number.isNaN(ms)) {
 		return null;
 	}

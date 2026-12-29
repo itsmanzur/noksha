@@ -133,12 +133,7 @@ final class Options {
             'fields' => 'ids',
         ]) !== [];
         if (!$board['payments']) {
-            $gateways = self::settings()['gateways'];
-            if (!empty($gateways['cod']['enabled'])
-                || (!empty($gateways['manual_bkash']['enabled']) && ($gateways['manual_bkash']['number'] ?? '') !== '')
-                || (!empty($gateways['manual_nagad']['enabled']) && ($gateways['manual_nagad']['number'] ?? '') !== '')) {
-                $board['payments'] = true;
-            }
+            $board['payments'] = (new \Bepari\Payments\Manager())->available(\Bepari\Payments\Manager::METHODS) !== [];
         }
         if (!$board['pixels']) {
             $pixels = self::settings()['pixels'];
@@ -354,9 +349,7 @@ final class Options {
         }
 
         $onboarding = self::onboarding();
-        if (!empty($next['gateways']['cod']['enabled'])
-            || !empty($next['gateways']['manual_bkash']['enabled'])
-            || !empty($next['gateways']['manual_nagad']['enabled'])) {
+        if ((new \Bepari\Payments\Manager())->available(\Bepari\Payments\Manager::METHODS) !== []) {
             $onboarding['payments'] = true;
         }
         if (($next['pixels']['meta'] ?? '') !== '' || ($next['pixels']['ga4'] ?? '') !== '' || ($next['pixels']['tiktok'] ?? '') !== '') {

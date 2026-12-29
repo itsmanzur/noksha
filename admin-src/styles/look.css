@@ -903,31 +903,73 @@
   margin-top: 0;
 }
 
-.bpr-rail > nav::-webkit-scrollbar {
-  width: 6px;
+/*
+ * Every scrolling part of the screens (panels, lists, wide tables, long text) has the
+ * same slim bar in the brand's colour. The see-through border keeps it off the edge.
+ */
+:is(.bpr-app, .bpr-ui-drawer-root, .bpr-ui-modal-root) ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
 
-.bpr-rail > nav::-webkit-scrollbar-button {
+:is(.bpr-app, .bpr-ui-drawer-root, .bpr-ui-modal-root) ::-webkit-scrollbar-button {
   display: none;
 }
 
-.bpr-rail > nav::-webkit-scrollbar-track {
+:is(.bpr-app, .bpr-ui-drawer-root, .bpr-ui-modal-root) ::-webkit-scrollbar-track,
+:is(.bpr-app, .bpr-ui-drawer-root, .bpr-ui-modal-root) ::-webkit-scrollbar-corner {
   background: transparent;
 }
 
-.bpr-rail > nav::-webkit-scrollbar-thumb {
+:is(.bpr-app, .bpr-ui-drawer-root, .bpr-ui-modal-root) ::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
   border-radius: 999px;
+  background: color-mix(in srgb, var(--bpr-brand) 40%, var(--bpr-surface)) padding-box;
+}
+
+:is(.bpr-app, .bpr-ui-drawer-root, .bpr-ui-modal-root) ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--bpr-brand) 70%, var(--bpr-surface)) padding-box;
+}
+
+/* The menu's own bar is slimmer, and quiet until the menu is pointed at. */
+.bpr-app .bpr-rail > nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.bpr-app .bpr-rail > nav::-webkit-scrollbar-thumb {
+  border: 0;
   background: var(--bpr-border);
 }
 
-.bpr-rail:hover > nav::-webkit-scrollbar-thumb {
+.bpr-app .bpr-rail:hover > nav::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--bpr-brand) 45%, var(--bpr-surface));
 }
 
 /* Firefox has no such parts to style. */
 @supports not selector(::-webkit-scrollbar) {
-  .bpr-rail > nav {
+  :is(.bpr-app, .bpr-ui-drawer-root, .bpr-ui-modal-root) * {
     scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--bpr-brand) 40%, var(--bpr-surface)) transparent;
+  }
+
+  .bpr-app .bpr-rail > nav {
     scrollbar-color: var(--bpr-border) transparent;
+  }
+}
+
+/* Side panels open below WordPress's bar, not under it. */
+div.bpr-ui-drawer-root {
+  top: var(--wp-admin--admin-bar--height, 32px);
+}
+
+body.bepari-fullscreen div.bpr-ui-drawer-root {
+  top: 0;
+}
+
+/* On phones WordPress's bar scrolls away with the page: the panel covers it. */
+@media (max-width: 600px) {
+  div.bpr-ui-drawer-root {
+    top: 0;
+    z-index: 100000;
   }
 }

@@ -1424,20 +1424,9 @@ final class Renderer {
         $settings = Options::settings();
         $html = '';
         $first = true;
-        foreach ($checkout['payments'] as $method) {
-            $gateway = $settings['gateways'][$method] ?? null;
-            if (!is_array($gateway) || empty($gateway['enabled'])) {
-                continue;
-            }
-            if (in_array($method, ['manual_bkash', 'manual_nagad'], true) && ($gateway['number'] ?? '') === '') {
-                continue;
-            }
-            if ($method === 'sslcommerz') {
-                $secrets = Options::secrets();
-                if (($secrets['sslcommerz_store_id'] ?? '') === '' || ($secrets['sslcommerz_store_passwd'] ?? '') === '') {
-                    continue;
-                }
-            }
+        // The same rule as checkout: a method that is not set up is not offered.
+        foreach ((new \Bepari\Payments\Manager())->available($checkout['payments']) as $method) {
+            $gateway = $settings['gateways'][$method];
             $help = match ($method) {
                 'manual_bkash', 'manual_nagad' => ($gateway['instructions'] ?? '') !== '' ? $gateway['instructions'] : Catalog::line($lang, 'wallet_help'),
                 'sslcommerz' => Catalog::line($lang, 'ssl_help'),

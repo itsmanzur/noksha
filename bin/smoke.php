@@ -2277,7 +2277,7 @@ if (Bepari\Catalog\WcProduct::active()) {
     $gl_bad = $gl::report();
     $gl_s1 = $gl_state($gl_bad);
     check(!$gl_bad['ready'] && $gl_bad['sandbox'] && $gl_bad['checks'][0]['state'] === 'fail', 'go live: not ready while things are missing, the red ones first');
-    check($gl_s1['sandbox'] === 'fail' && $gl_s1['wallet_number_bkash'] === 'fail' && $gl_s1['wallet_api_bkash'] === 'fail' && !isset($gl_s1['wallet_number_nagad']) && $gl_s1['sslcommerz'] === 'fail', 'test mode, a bKash with no number or API keys, SSLCommerz with no keys; Nagad off is not checked');
+    check($gl_s1['sandbox'] === 'fail' && $gl_s1['payments_on'] === 'ok' && !isset($gl_s1['wallet_number_bkash']) && !isset($gl_s1['wallet_api_bkash']) && !isset($gl_s1['sslcommerz']), 'test mode is red; with cash on delivery ready, a bKash and an SSLCommerz never set up are no fault');
     check($gl_s1['sms_key'] === 'fail' && $gl_s1['courier_steadfast'] === 'fail' && $gl_s1['courier_pathao'] === 'fail' && !isset($gl_s1['courier_redx']) && $gl_s1['courier_webhook'] === 'warn', 'SMS with no key, couriers with no keys or store, and no webhook secret');
     check($gl_s1['meta_test'] === 'fail' && $gl_s1['purchase_later'] === 'fail' && $gl_s1['pixels'] === 'ok', 'a Meta test code left in, and later counting without the Conversions API');
     $gl_settings = [
@@ -2293,6 +2293,19 @@ if (Bepari\Catalog\WcProduct::active()) {
     $gl_settings = ['sms' => ['enabled' => false], 'gateways' => ['cod' => ['enabled' => false], 'manual_bkash' => ['enabled' => false], 'manual_nagad' => ['enabled' => false], 'sslcommerz' => ['enabled' => false]]];
     $gl_s3 = $gl_state($gl::report());
     check($gl_s3['sms_off'] === 'warn' && $gl_s3['payments_on'] === 'fail', 'SMS off is a warning; no way to pay stops orders');
+    $gl_pay = new Bepari\Payments\Manager();
+    $gl_all = Bepari\Payments\Manager::METHODS;
+    $gl_secrets = ['sslcommerz_store_id' => '', 'sslcommerz_store_passwd' => ''];
+    $gl_settings = ['gateways' => ['cod' => ['enabled' => false], 'manual_bkash' => ['enabled' => true, 'number' => ''], 'manual_nagad' => ['enabled' => true, 'number' => ''], 'sslcommerz' => ['enabled' => true]]];
+    $gl_s4 = $gl_state($gl::report());
+    check($gl_s4['payments_on'] === 'fail' && !isset($gl_s4['wallet_number_nagad']) && $gl_pay->available($gl_all) === [], 'methods that are on but not one set up: one red error, and none is offered');
+    $gl_settings['gateways']['manual_bkash']['number'] = '01711000000';
+    $gl_s5 = $gl_state($gl::report());
+    check($gl_s5['payments_on'] === 'ok' && $gl_s5['wallet_number_bkash'] === 'ok' && !isset($gl_s5['wallet_number_nagad']) && !isset($gl_s5['sslcommerz']) && $gl_pay->available($gl_all) === ['manual_bkash'], 'bKash set up: no error about Nagad or SSLCommerz, and buyers are offered bKash only');
+    $gl_settings['gateways']['manual_nagad']['number'] = '0171100';
+    $gl_secrets['sslcommerz_store_id'] = 'shop';
+    $gl_s6 = $gl_state($gl::report());
+    check($gl_s6['wallet_number_nagad'] === 'fail' && $gl_s6['sslcommerz'] === 'fail' && $gl_pay->available($gl_all) === ['manual_bkash'], 'a mistyped number and half the SSLCommerz keys stay red, and are not offered');
     remove_filter('option_bepari_settings', $gl_s);
     remove_filter('option_bepari_secrets', $gl_k);
     $gl_user = get_current_user_id();

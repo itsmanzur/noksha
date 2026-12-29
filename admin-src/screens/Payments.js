@@ -14,6 +14,7 @@ import {
   Toggle,
   ScreenIcon,
 } from '../ui';
+import { walletNumberOk } from '../walletNumber';
 import { api } from '../api';
 import { useToast } from '../providers';
 
@@ -101,9 +102,9 @@ export function Payments({ t, onSandbox, locale }) {
     if (id === 'sslcommerz') {
       return settings.ssl_ready && settings.sslcommerz_store_id ? 'ready' : 'needs';
     }
-    // Buyers see a wallet as soon as it has a number; automatic checking is extra.
+    // Buyers see a wallet as soon as it has a right number; automatic checking is extra.
     if (id === 'manual_bkash' || id === 'manual_nagad') {
-      return String(settings.gateways?.[id]?.number || '').trim() ? 'ready' : 'needs';
+      return walletNumberOk(settings.gateways?.[id]?.number) ? 'ready' : 'needs';
     }
     if (settings.shipping?.couriers?.[id]?.ready) return 'ready';
     return 'needs';
