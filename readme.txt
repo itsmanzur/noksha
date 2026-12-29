@@ -3,7 +3,7 @@ Contributors: bepari
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.6.4
+Stable tag: 0.6.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -148,6 +148,10 @@ BulkSMSBD for SMS; Steadfast, Pathao and RedX for parcels. Each needs your own a
 Landing pages load only Bepari's own scripts. Add that plugin's shortcode with a Shortcode section, which keeps every script on that page, or turn off Settings > Advanced > "Fast landing pages".
 
 == Changelog ==
+
+= 0.6.5 =
+* Bepari's menu has a slim scrollbar and no longer runs below the window; the shop's name and the collapse button stay in place while the list scrolls.
+* Fix: on long screens WordPress's own menu kept scrolling and left an empty gap under it.
 
 = 0.6.4 =
 * A new look for the dashboard. Home opens with what is waiting: calls, today's leads and COD to collect.

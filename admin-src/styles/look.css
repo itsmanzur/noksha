@@ -869,3 +869,65 @@
     gap: 6px;
   }
 }
+
+/*
+ * Menu scrolling: the shop's name and the collapse button stay put and only the
+ * list between them scrolls, under a slim bar that darkens when it is needed.
+ */
+.bpr-app .bpr-rail {
+  /* Its padding counts in the height, or its foot falls below the window. */
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.bpr-rail > nav {
+  flex: 1;
+  min-height: 0;
+  margin-inline-end: calc(var(--bpr-space-3) * -1);
+  padding-inline-end: calc(var(--bpr-space-3) - 6px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.bpr-app.is-collapsed .bpr-rail > nav {
+  margin-inline-end: calc(var(--bpr-space-2) * -1);
+  padding-inline-end: calc(var(--bpr-space-2) - 6px);
+}
+
+.bpr-rail > nav .bpr-nav-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.bpr-app .bpr-rail-foot {
+  margin-top: 0;
+}
+
+.bpr-rail > nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.bpr-rail > nav::-webkit-scrollbar-button {
+  display: none;
+}
+
+.bpr-rail > nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.bpr-rail > nav::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--bpr-border);
+}
+
+.bpr-rail:hover > nav::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--bpr-brand) 45%, var(--bpr-surface));
+}
+
+/* Firefox has no such parts to style. */
+@supports not selector(::-webkit-scrollbar) {
+  .bpr-rail > nav {
+    scrollbar-width: thin;
+    scrollbar-color: var(--bpr-border) transparent;
+  }
+}
