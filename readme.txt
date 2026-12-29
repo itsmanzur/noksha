@@ -3,7 +3,7 @@ Contributors: bepari
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.6.5
+Stable tag: 0.6.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -148,6 +148,12 @@ BulkSMSBD for SMS; Steadfast, Pathao and RedX for parcels. Each needs your own a
 Landing pages load only Bepari's own scripts. Add that plugin's shortcode with a Shortcode section, which keeps every script on that page, or turn off Settings > Advanced > "Fast landing pages".
 
 == Changelog ==
+
+= 0.6.6 =
+* Fix: an order already paid by bKash, Nagad or SSLCommerz is no longer collected again by the courier; only what is still due is. The update also sets this right on paid orders that are not shipped yet, and leaves a note on each.
+* Fix: only a courier's final "delivered" finishes an order. "Undelivered", "out for delivery", "delivery failed" and "returning" do not.
+* Fix: a made-up SSLCommerz cancel or fail address can no longer cancel an order.
+* Fix: reports, lead reminders and repeat-buyer checks were off by the site's time zone.
 
 = 0.6.5 =
 * Bepari's menu has a slim scrollbar and no longer runs below the window; the shop's name and the collapse button stay in place while the list scrolls.
