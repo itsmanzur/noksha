@@ -532,3 +532,279 @@
   background: var(--bpr-surface-2);
   border-radius: var(--bpr-radius-sm);
 }
+
+/* Settings > Tracking: numbered steps, each with its own "where do I find this" */
+.bpr-track {
+  display: grid;
+  gap: var(--bpr-space-4);
+  max-width: 920px;
+}
+
+.bpr-track h4,
+.bpr-track p {
+  margin: 0;
+}
+
+.bpr-track-verdict {
+  --tone: var(--bpr-text-muted);
+  display: flex;
+  gap: var(--bpr-space-3);
+  padding: var(--bpr-space-4);
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
+  border-radius: var(--bpr-radius);
+  background: color-mix(in srgb, var(--tone) 9%, var(--bpr-surface));
+}
+
+.bpr-track-verdict > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--tone);
+}
+
+.bpr-track-verdict strong {
+  font-size: var(--bpr-text-lg);
+}
+
+.bpr-track-verdict.is-ok { --tone: var(--bpr-success); }
+.bpr-track-verdict.is-warn { --tone: var(--bpr-accent); }
+.bpr-track-verdict.is-bad { --tone: var(--bpr-danger); }
+
+.bpr-track-step {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: var(--bpr-space-3);
+}
+
+.bpr-ui-card-body > .bpr-track-step + .bpr-track-step {
+  padding-top: var(--bpr-space-5);
+  border-top: 1px solid var(--bpr-border);
+}
+
+.bpr-track-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--bpr-brand-subtle);
+  color: var(--bpr-brand);
+  font-size: var(--bpr-text-sm);
+  font-weight: 700;
+}
+
+.bpr-track-step.is-done > .bpr-track-mark {
+  background: var(--bpr-brand);
+  color: var(--bpr-brand-fg);
+}
+
+.bpr-track-step.is-problem > .bpr-track-mark {
+  background: color-mix(in srgb, var(--bpr-danger) 14%, var(--bpr-surface));
+  color: var(--bpr-danger);
+}
+
+.bpr-track-main {
+  display: grid;
+  gap: var(--bpr-space-3);
+  min-width: 0;
+}
+
+.bpr-track .bpr-ui-input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.bpr-track-step.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bpr-track-main h4 svg {
+  margin-inline-start: 6px;
+  vertical-align: -3px;
+  color: var(--bpr-success);
+}
+
+.bpr-track-step.is-problem h4 svg {
+  color: var(--bpr-danger);
+}
+
+.bpr-track-main h4 {
+  font-size: var(--bpr-text-lg);
+  line-height: 28px;
+}
+
+.bpr-track-why {
+  color: var(--bpr-text-muted);
+  font-size: var(--bpr-text-sm);
+}
+
+.bpr-track-good {
+  color: var(--bpr-brand);
+  font-size: var(--bpr-text-sm);
+}
+
+.bpr-track-where {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bpr-brand);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bpr-track .is-open {
+  transform: rotate(180deg);
+}
+
+.bpr-track-guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  gap: var(--bpr-space-5);
+  padding: var(--bpr-space-4);
+  border-radius: var(--bpr-radius);
+  background: var(--bpr-surface-2);
+}
+
+.bpr-track-guide ol {
+  display: grid;
+  gap: var(--bpr-space-2);
+  margin: 0;
+  padding-inline-start: 1.4em;
+}
+
+[lang="bn"] .bpr-track-guide ol,
+.bpr-app[data-lang="bn"] .bpr-track-guide ol {
+  list-style-type: bengali;
+}
+
+.bpr-track-guide p {
+  margin-top: var(--bpr-space-3);
+  color: var(--bpr-text-muted);
+  font-size: var(--bpr-text-sm);
+}
+
+.bpr-track-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--bpr-space-3);
+  color: var(--bpr-brand);
+  font-weight: 600;
+}
+
+.bpr-track-sketch {
+  align-self: start;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--bpr-border);
+  border-radius: var(--bpr-radius);
+  background: var(--bpr-surface);
+  font-size: var(--bpr-text-xs);
+}
+
+.bpr-track-sketch-menu {
+  display: flex;
+  gap: var(--bpr-space-3);
+  padding: 0 var(--bpr-space-3);
+  border-bottom: 1px solid var(--bpr-border);
+  color: var(--bpr-text-muted);
+}
+
+.bpr-track-sketch-menu span {
+  padding: 8px 0;
+  white-space: nowrap;
+}
+
+.bpr-track-sketch-menu .is-on {
+  color: var(--bpr-text);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--bpr-accent);
+}
+
+.bpr-track-sketch-row {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 10px var(--bpr-space-3) 0;
+}
+
+.bpr-track-sketch-row .is-hot {
+  padding: 3px 8px;
+  border: 2px solid var(--bpr-accent);
+  border-radius: var(--bpr-radius-sm);
+  background: color-mix(in srgb, var(--bpr-accent) 14%, var(--bpr-surface));
+}
+
+.bpr-track-sketch figcaption {
+  padding: 10px var(--bpr-space-3);
+  color: var(--bpr-text-muted);
+}
+
+.bpr-track-result {
+  --tone: var(--bpr-danger);
+  display: grid;
+  gap: 2px;
+  padding: var(--bpr-space-3) var(--bpr-space-4);
+  border-radius: var(--bpr-radius);
+  background: color-mix(in srgb, var(--tone) 10%, var(--bpr-surface));
+}
+
+.bpr-track-result.is-ok { --tone: var(--bpr-success); }
+
+.bpr-track-result code {
+  background: transparent;
+  padding: 0;
+  font-size: var(--bpr-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.bpr-track-result small {
+  color: var(--bpr-text-muted);
+}
+
+.bpr-track-more {
+  border: 1px solid var(--bpr-border);
+  border-radius: var(--bpr-radius);
+  background: var(--bpr-surface);
+}
+
+.bpr-track-more > button {
+  display: flex;
+  align-items: center;
+  gap: var(--bpr-space-3);
+  width: 100%;
+  padding: var(--bpr-space-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.bpr-track-more > button span {
+  margin-inline-start: auto;
+  color: var(--bpr-text-muted);
+  font-size: var(--bpr-text-sm);
+}
+
+.bpr-track-more-body {
+  padding: 0 var(--bpr-space-4) var(--bpr-space-4);
+}
+
+.bpr-track button:focus-visible,
+.bpr-track a:focus-visible {
+  outline: 2px solid var(--bpr-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .bpr-track-guide {
+    grid-template-columns: 1fr;
+  }
+}

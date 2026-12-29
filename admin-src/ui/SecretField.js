@@ -1,16 +1,22 @@
-import { createElement, useState } from '@wordpress/element';
+import { createElement, useEffect, useId, useRef, useState } from '@wordpress/element';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { Input } from './Input';
 
+const DOTS = '••••••••';
+
+/**
+ * A key or password. The parent holds what is typed (value) and saves it; a saved
+ * one is never shown, only replaced. Save and Remove appear when they have a handler.
+ */
 export function SecretField({
 	label,
 	help,
-	value,
+	error,
+	value = '',
 	onChange,
 	onSave,
-	onReplace,
 	onRemove,
 	saved = false,
 	lockedByConstant = false,
@@ -19,80 +25,81 @@ export function SecretField({
 	replaceLabel = 'Replace',
 	removeLabel = 'Remove',
 	savedLabel = 'Saved',
+	lockedHelp = 'Defined in wp-config.php and cannot be changed here.',
+	showLabel = 'Show secret',
+	hideLabel = 'Hide secret',
 }) {
+	const id = `bpr-secret-${useId()}`;
 	const [visible, setVisible] = useState(false);
-	const [draft, setDraft] = useState('');
+	const [replacing, setReplacing] = useState(false);
+	const typed = useRef(false);
 
-	const masked = saved && !draft && !visible;
-	const displayValue = lockedByConstant ? '••••••••' : masked ? '••••••••' : draft || value || '';
+	// Emptied by the parent (saved or discarded), not by typing: back to the saved look.
+	useEffect(() => {
+		if (value === '' && !typed.current) {
+			setReplacing(false);
+			setVisible(false);
+		}
+		typed.current = false;
+	}, [value]);
+
+	useEffect(() => {
+		if (replacing) {
+			document.getElementById(id)?.focus();
+		}
+	}, [replacing, id]);
 
 	if (lockedByConstant) {
 		return createElement(
 			'div',
 			{ className: 'bpr-ui-secret-field is-locked' },
-			createElement(Input, {
-				label,
-				help: help || 'Defined in wp-config.php and cannot be changed here.',
-				value: displayValue,
-				readOnly: true,
-			}),
+			createElement(Input, { label, help: help || lockedHelp, value: DOTS, readOnly: true }),
 			createElement('span', { className: 'bpr-ui-secret-saved' }, savedLabel),
 		);
 	}
+
+	const masked = saved && !replacing && value === '';
 
 	return createElement(
 		'div',
 		{ className: 'bpr-ui-secret-field' },
 		createElement(Input, {
+			id,
 			label,
 			help,
-			type: visible ? 'text' : 'password',
-			value: displayValue,
+			error,
+			type: visible && !masked ? 'text' : 'password',
+			// Keeps the browser from filling in the WordPress login.
+			autoComplete: 'new-password',
+			spellCheck: false,
+			value: masked ? DOTS : value,
 			placeholder,
 			onChange: (e) => {
-				setDraft(e.target.value);
+				typed.current = true;
+				setReplacing(true);
 				onChange?.(e.target.value);
 			},
-			readOnly: saved && !draft,
+			readOnly: masked,
 		}),
 		createElement(
 			'div',
 			{ className: 'bpr-ui-secret-actions' },
-			createElement(IconButton, {
-				icon: visible ? EyeOff : Eye,
-				'aria-label': visible ? 'Hide secret' : 'Show secret',
-				onClick: () => setVisible((v) => !v),
-			}),
-			saved && !draft
+			masked
 				? createElement(
 						'div',
 						{ className: 'bpr-ui-secret-saved-row' },
 						createElement('span', { className: 'bpr-ui-secret-saved' }, savedLabel),
-						createElement(
-							Button,
-							{
-								variant: 'secondary',
-								size: 'sm',
-								onClick: () => {
-									onReplace?.();
-									setDraft('');
-									setVisible(true);
-								},
-							},
-							replaceLabel,
-						),
-						createElement(Button, { variant: 'ghost', size: 'sm', onClick: () => onRemove?.() }, removeLabel),
+						createElement(Button, { variant: 'secondary', size: 'sm', onClick: () => setReplacing(true) }, replaceLabel),
+						onRemove ? createElement(Button, { variant: 'ghost', size: 'sm', onClick: () => onRemove() }, removeLabel) : null,
 					)
-				: createElement(
-						Button,
-						{
-							variant: 'primary',
-							size: 'sm',
-							onClick: () => onSave?.(draft || value),
-							disabled: !draft && !value,
-						},
-						saveLabel,
-					),
+				: createElement(IconButton, {
+						icon: visible ? EyeOff : Eye,
+						'aria-label': visible ? hideLabel : showLabel,
+						onClick: () => setVisible((v) => !v),
+					}),
+			onSave && !masked
+				? createElement(Button, { variant: 'primary', size: 'sm', onClick: () => onSave(value), disabled: !value }, saveLabel)
+				: null,
 		),
 	);
 }

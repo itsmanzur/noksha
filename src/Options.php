@@ -9,6 +9,8 @@
 
 namespace Bepari;
 
+use Bepari\Analytics\PixelInput;
+
 final class Options {
     public const SETTINGS = 'bepari_settings';
     public const SECRETS = 'bepari_secrets';
@@ -256,10 +258,10 @@ final class Options {
             'fraud_history' => array_key_exists('fraud_history', $input) ? !empty($input['fraud_history']) : ($current['fraud_history'] ?? true) !== false,
             'remove_data' => array_key_exists('remove_data', $input) ? !empty($input['remove_data']) : !empty($current['remove_data']),
             'pixels' => [
-                'meta' => preg_replace('/\D+/', '', (string) ($pixels['meta'] ?? '')) ?? '',
-                'ga4' => self::ga4((string) ($pixels['ga4'] ?? '')),
-                'tiktok' => preg_replace('/[^A-Za-z0-9]/', '', (string) ($pixels['tiktok'] ?? '')) ?? '',
-                'meta_test' => substr(preg_replace('/[^A-Za-z0-9]/', '', (string) ($pixels['meta_test'] ?? '')) ?? '', 0, 20),
+                'meta' => PixelInput::meta((string) ($pixels['meta'] ?? '')),
+                'ga4' => PixelInput::ga4((string) ($pixels['ga4'] ?? '')),
+                'tiktok' => PixelInput::tiktok((string) ($pixels['tiktok'] ?? '')),
+                'meta_test' => PixelInput::test_code((string) ($pixels['meta_test'] ?? '')),
                 'purchase_when' => in_array((string) ($pixels['purchase_when'] ?? $current['pixels']['purchase_when'] ?? 'order'), \Bepari\Analytics\Capi::MOMENTS, true)
                     ? (string) ($pixels['purchase_when'] ?? $current['pixels']['purchase_when'] ?? 'order')
                     : 'order',
@@ -399,6 +401,7 @@ final class Options {
         $settings['has_ssl_password'] = $secrets['sslcommerz_store_passwd'] !== '';
         $settings['ssl_ready'] = $settings['has_ssl_password'] && $settings['sslcommerz_store_id'] !== '';
         $settings['has_meta_capi_token'] = ($secrets['meta_capi_token'] ?? '') !== '';
+        $settings['meta_check'] = \Bepari\Analytics\MetaCheck::last();
         $settings['has_sms_key'] = ($secrets['sms_api_key'] ?? '') !== '';
         $settings['sms_defaults'] = \Bepari\Notify\Sms::defaults();
         $settings['has_bkash_api'] = ($secrets['bkash_app_key'] ?? '') !== '' && ($secrets['bkash_app_secret'] ?? '') !== '';
@@ -443,11 +446,6 @@ final class Options {
                 ? !empty($input['auto_verify'])
                 : !empty($current['auto_verify']),
         ];
-    }
-
-    private static function ga4(string $value): string {
-        $value = strtoupper(trim($value));
-        return preg_match('/^G-[A-Z0-9]+$/', $value) ? $value : '';
     }
 
     private static function merge_settings(array $defaults, array $stored): array {
