@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
-import { Check, HelpCircle } from 'lucide-react';
+import { Check, HelpCircle, MessageCircle, Phone, ShieldAlert } from 'lucide-react';
 import { api } from '../api';
 import { formatMoney, formatRelative, formatNumber } from '../format';
 import { useToast } from '../providers';
 import {
+	Avatar,
 	Badge,
 	Button,
 	DateRangePicker,
@@ -12,6 +13,7 @@ import {
 	Select,
 	StatusPill,
 	Table,
+	ScreenIcon,
 } from '../ui';
 import { OrderDetail } from './OrderDetail';
 import '../styles/screens.css';
@@ -275,28 +277,32 @@ export function Orders({ t, go, orderId, locale }) {
 				key: 'customer',
 				label: t('orders.customer'),
 				render: (order) => (
-					<div onClick={(e) => e.stopPropagation()} role="presentation">
-						<div>{order.name || '—'}</div>
-						<div className="bpr-phone-actions" style={{ marginTop: 4 }}>
-							<a href={telUrl(order.phone)} className="bpr-ui-btn is-ghost is-sm">{order.phone}</a>
-							<a href={waMeUrl(order.phone)} target="_blank" rel="noopener noreferrer" className="bpr-ui-btn is-ghost is-sm" aria-label="WhatsApp">WA</a>
+					<div className="bpr-person">
+						<Avatar name={order.name} />
+						<div>
+							<strong>{order.name || '—'}</strong>
+							<small className="bpr-nowrap">{order.phone}</small>
 						</div>
+						<span className="bpr-person-actions" onClick={(e) => e.stopPropagation()} role="presentation">
+							<a href={telUrl(order.phone)} title={t('orders.phone')} aria-label={`${t('orders.phone')} ${order.phone}`}><Phone size={16} /></a>
+							<a href={waMeUrl(order.phone)} target="_blank" rel="noopener noreferrer" className="is-wa" title="WhatsApp" aria-label={`WhatsApp ${order.phone}`}><MessageCircle size={16} /></a>
+						</span>
 					</div>
 				),
 			},
 			{
 				key: 'total',
 				label: t('orders.total'),
-				render: (order) => <span className="bpr-nowrap">{formatMoney(order.total, locale)}</span>,
+				render: (order) => <strong className="bpr-nowrap">{formatMoney(order.total, locale)}</strong>,
 			},
 			{
 				key: 'payment',
 				label: t('orders.payment'),
 				render: (order) => (
 					<div>
-						<Badge>{t('pay.' + order.method)}</Badge>
+						<span className={'bpr-pay is-' + order.method}>{t('pay.' + order.method)}</span>
 						{order.trxId ? (
-							<span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
+							<span className="bpr-trx">
 								<span className="bpr-muted" style={{ fontSize: 'var(--bpr-text-sm)' }}>{order.trxId}</span>
 								{order.trxVerified ? (
 									<Check size={14} className="bpr-ui-text-success" aria-label={t('orders.trxVerified')} />
@@ -312,16 +318,12 @@ export function Orders({ t, go, orderId, locale }) {
 				key: 'status',
 				label: t('pages.status'),
 				render: (order) => (
-					<StatusPill status={order.status} label={t('status.' + order.status)} />
-				),
-			},
-			{
-				key: 'risk',
-				label: t('orders.risk'),
-				render: (order) => (
-					<Badge variant={order.risk === 'review' ? 'warning' : 'success'}>
-						{order.risk === 'review' ? t('orders.riskReview') : t('orders.riskOk')}
-					</Badge>
+					<div className="bpr-order-state">
+						<StatusPill status={order.status} label={t('status.' + order.status)} />
+						{order.risk === 'review' ? (
+							<Badge variant="warning"><ShieldAlert size={13} aria-hidden="true" /> {t('orders.riskReview')}</Badge>
+						) : null}
+					</div>
 				),
 			},
 			{
@@ -342,7 +344,7 @@ export function Orders({ t, go, orderId, locale }) {
 			{
 				key: 'createdAt',
 				label: t('orders.when'),
-				render: (order) => formatRelative(order.createdAt, locale),
+				render: (order) => <span className="bpr-nowrap bpr-muted">{formatRelative(order.createdAt, locale)}</span>,
 			},
 		],
 		[t, locale],
@@ -377,6 +379,7 @@ export function Orders({ t, go, orderId, locale }) {
 	return (
 		<div className="bpr-screen">
 			<header className="bpr-screen-header">
+				<ScreenIcon name="orders" />
 				<h1>{t('orders.title')}</h1>
 				<div className="bpr-screen-actions">
 					<Button variant="secondary" onClick={exportCsv}>
@@ -385,7 +388,7 @@ export function Orders({ t, go, orderId, locale }) {
 				</div>
 			</header>
 
-			<div className="bpr-ui-tabs">
+			<div className="bpr-ui-tabs bpr-status-tabs">
 				<div role="tablist" className="bpr-ui-tabs-list" aria-label={t('orders.title')}>
 					{STATUS_TABS.map((item) => {
 						const active = tab === item.id;
@@ -396,7 +399,7 @@ export function Orders({ t, go, orderId, locale }) {
 								type="button"
 								role="tab"
 								aria-selected={active}
-								className={'bpr-ui-tab' + (active ? ' is-active' : '')}
+								className={'bpr-ui-tab is-' + item.id + (active ? ' is-active' : '')}
 								onClick={() => setTab(item.id)}
 							>
 								{tabLabel(item.id)}

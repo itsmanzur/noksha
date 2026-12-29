@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from '@wordpress/element';
 import { CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
 import { api } from '../api';
-import { Button, Card, CopyField, EmptyState, Skeleton } from '../ui';
+import { Button, Card, CopyField, EmptyState, Skeleton, ScreenIcon } from '../ui';
 
 const ICONS = { ok: CheckCircle2, warn: AlertTriangle, fail: XCircle };
 
@@ -50,6 +50,7 @@ export function GoLive({ t, go }) {
   return (
     <div className="bpr-screen">
       <header className="bpr-screen-header">
+        <ScreenIcon name="go-live" />
         <div>
           <h1>{t('golive.title')}</h1>
           <p className="bpr-muted">{t('golive.help')}</p>

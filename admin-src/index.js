@@ -5,6 +5,7 @@ import './styles/shell.css';
 import './styles/screens.css';
 import './ui';
 import './style.css';
+import './styles/look.css';
 
 const root = document.getElementById('bepari-root');
 if (root) {

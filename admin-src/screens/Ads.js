@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from '@wordpress/element';
 import { useToast } from '../providers';
 import { api } from '../api';
 import { formatMoney, formatNumber } from '../format';
-import { Button, Card, CopyField, DateRangePicker, EmptyState, Skeleton, StatCard } from '../ui';
+import { Button, Card, CopyField, DateRangePicker, EmptyState, Skeleton, StatCard, ScreenIcon } from '../ui';
 import { AdCosts } from './AdCosts';
 
 const RANGES = [
@@ -178,6 +178,7 @@ export function Ads({ t, locale }) {
   return (
     <div className="bpr-screen bpr-ads-screen">
       <header className="bpr-screen-header">
+        <ScreenIcon name="ads" />
         <div>
           <h1>{t('ads.title')}</h1>
           <p className="bpr-muted">{t('ads.help')}</p>

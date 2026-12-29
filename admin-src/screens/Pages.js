@@ -12,6 +12,7 @@ import {
   Skeleton,
   StatusPill,
   Table,
+  ScreenIcon,
 } from '../ui';
 import { api } from '../api';
 import { formatNumber } from '../format';
@@ -236,6 +237,7 @@ export function Pages({ t, go, locale }) {
   return (
     <div className="bpr-screen">
       <header className="bpr-screen-header">
+        <ScreenIcon name="pages" />
         <h1>{t('pages.title')}</h1>
         <div className="bpr-screen-actions">
           <Button variant="ghost" onClick={() => importRef.current && importRef.current.click()} disabled={busy}>{t('transfer.import')}</Button>

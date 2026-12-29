@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from '@wordpress/element';
+import { Banknote } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -11,6 +12,7 @@ import {
   Skeleton,
   Textarea,
   Toggle,
+  ScreenIcon,
 } from '../ui';
 import { api } from '../api';
 import { useToast } from '../providers';
@@ -25,6 +27,15 @@ function generateSecret() {
     secret += chars[Math.floor(Math.random() * chars.length)];
   }
   return secret;
+}
+
+/** The wallet's or courier's initial in the colour buyers know it by; not its logo. */
+function ProviderMark({ id, label }) {
+  return (
+    <span className="bpr-provider-mark" aria-hidden="true">
+      {id === 'cod' ? <Banknote size={20} /> : String(label).trim().charAt(0)}
+    </span>
+  );
 }
 
 export function Payments({ t, onSandbox, locale }) {
@@ -138,10 +149,11 @@ export function Payments({ t, onSandbox, locale }) {
       ? Boolean(settings.couriers?.[id]?.enabled)
       : Boolean(settings.gateways?.[id]?.enabled);
     return (
-      <div key={id} className="bpr-provider-card">
+      <div key={id} className={'bpr-provider-card is-' + id + (enabled ? ' is-on' : '')}>
         <div className="bpr-provider-head">
+          <ProviderMark id={id} label={providerLabel(id)} />
           <strong>{providerLabel(id)}</strong>
-          <Badge>{statusLabel(providerStatus(id))}</Badge>
+          <Badge variant={{ ready: 'success', needs: 'warning' }[providerStatus(id)] || 'default'}>{statusLabel(providerStatus(id))}</Badge>
         </div>
         <p className="bpr-muted bpr-provider-about">{t('payments.about.' + id)}</p>
         <Toggle
@@ -356,6 +368,7 @@ export function Payments({ t, onSandbox, locale }) {
   return (
     <form className="bpr-screen" onSubmit={save}>
       <header className="bpr-screen-header">
+        <ScreenIcon name="payments" />
         <div>
           <h1>{t('payments.title')}</h1>
           <p className="bpr-muted">{t('payments.intro')}</p>

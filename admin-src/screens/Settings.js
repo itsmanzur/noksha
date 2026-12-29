@@ -13,6 +13,7 @@ import {
   Skeleton,
   Textarea,
   Toggle,
+  ScreenIcon,
 } from '../ui';
 import { OldData } from './OldData';
 import { PrivacyTools } from './PrivacyTools';
@@ -442,6 +443,7 @@ export function Settings({ t, locale }) {
   return (
     <form className="bpr-screen" onSubmit={save}>
       <header className="bpr-screen-header">
+        <ScreenIcon name="settings" />
         <h1>{t('settings.title')}</h1>
       </header>
       <div className="bpr-settings-layout">

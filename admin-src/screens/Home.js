@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
+import { Check, Coins, Percent, PhoneCall, Plus, ShoppingBag, Undo2, UserPlus, Wallet } from 'lucide-react';
 import { GoLiveBanner } from './GoLive';
 import {
-  Badge,
+  Avatar,
   Button,
   Card,
   DateRangePicker,
   EmptyState,
+  RevenueChart,
   Skeleton,
   StatCard,
   StatusPill,
   Table,
 } from '../ui';
 import { api, cached } from '../api';
-import { formatMoney, formatNumber } from '../format';
+import { formatMoney, formatNumber, formatRelative } from '../format';
 import '../styles/screens.css';
 
 // In the order a new seller does them. Couriers and ad pixels can wait.
@@ -49,99 +51,6 @@ function weightedReturnRate(byPage) {
   });
   return total > 0 ? weighted / total : 0;
 }
-
-function ComboChart({ series, avgOrderValue, t }) {
-  if (!series?.length) {
-    return <p className="bpr-muted">{t('home.emptyChart')}</p>;
-  }
-  const width = 640;
-  const height = 220;
-  const pad = { top: 16, right: 16, bottom: 32, left: 48 };
-  const innerW = width - pad.left - pad.right;
-  const innerH = height - pad.top - pad.bottom;
-  const points = series.map((day) => ({
-    ...day,
-    orders: day.orders != null
-      ? Number(day.orders)
-      : (avgOrderValue > 0 ? Math.round((Number(day.revenue) || 0) / avgOrderValue) : 0),
-    revenue: Number(day.revenue) || 0,
-  }));
-  const maxOrders = Math.max(1, ...points.map((p) => p.orders));
-  const maxRevenue = Math.max(1, ...points.map((p) => p.revenue));
-  const barW = innerW / Math.max(points.length, 1);
-  const linePts = points
-    .map((p, i) => {
-      const x = pad.left + i * barW + barW / 2;
-      const y = pad.top + innerH - (p.revenue / maxRevenue) * innerH;
-      return `${x},${y}`;
-    })
-    .join(' ');
-
-  const labelEvery = Math.max(1, Math.ceil(points.length / 7));
-
-  return (
-    <svg className="bpr-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t('home.chart')}>
-      <line
-        x1={pad.left}
-        y1={pad.top + innerH}
-        x2={pad.left + innerW}
-        y2={pad.top + innerH}
-        stroke="var(--bpr-border)"
-        strokeWidth="1"
-      />
-      {points.map((p, i) => {
-        const h = (p.orders / maxOrders) * innerH;
-        const x = pad.left + i * barW + barW * 0.15;
-        const y = pad.top + innerH - h;
-        return (
-          <rect
-            key={p.date}
-            x={x}
-            y={y}
-            width={barW * 0.7}
-            height={Math.max(2, h)}
-            rx="3"
-            fill="var(--bpr-brand-subtle)"
-            opacity="0.9"
-          />
-        );
-      })}
-      <polyline
-        fill="none"
-        stroke="var(--bpr-brand)"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        points={linePts}
-      />
-      {points.map((p, i) => {
-        const x = pad.left + i * barW + barW / 2;
-        const y = pad.top + innerH - (p.revenue / maxRevenue) * innerH;
-        return <circle key={`dot-${p.date}`} cx={x} cy={y} r="3.5" fill="var(--bpr-brand)" />;
-      })}
-      {points.map((p, i) => {
-        if (i % labelEvery !== 0 && i !== points.length - 1) {
-          return null;
-        }
-        const x = pad.left + i * barW + barW / 2;
-        const label = String(p.date || '').slice(5);
-        return (
-          <text
-            key={`label-${p.date}`}
-            x={x}
-            y={height - 8}
-            textAnchor="middle"
-            fill="var(--bpr-text-muted)"
-            fontSize="10"
-          >
-            {label}
-          </text>
-        );
-      })}
-    </svg>
-  );
-}
-
 
 export function Home({ t, go, locale }) {
   const [status, setStatus] = useState('loading');
@@ -198,13 +107,18 @@ export function Home({ t, go, locale }) {
 
   const returnRate = weightedReturnRate(data?.byPage);
   const codUnsettled = Number(data?.codOpen?.unsettled ?? data?.codReconcile?.unsettled) || 0;
-  const avgOrderValue = funnel && funnel.orders > 0 ? funnel.revenue / funnel.orders : 0;
 
-  const sparkRevenue = (data?.series || []).map((d) => Number(d.revenue) || 0);
+  const topRevenue = Math.max(1, ...(data?.topPages || []).map((page) => Number(page.revenue) || 0));
   const ordersLabel = usingToday ? t('home.todayOrders') : t('home.orders');
   const chartTitle = usingToday
     ? t('home.chartToday')
-    : t('home.chart').replace('{days}', String(rangeDays));
+    : t('home.chart').replace('{days}', formatNumber(rangeDays, locale));
+
+  const tasks = [
+    { id: 'calls', icon: PhoneCall, label: t('home.actionOrdersHelp'), value: formatNumber(shell.needsCall, locale), waiting: shell.needsCall > 0, route: 'orders' },
+    { id: 'leads', icon: UserPlus, label: t('home.actionLeadsHelp'), value: formatNumber(shell.leadsToday, locale), waiting: shell.leadsToday > 0, route: 'leads' },
+    { id: 'cod', icon: Wallet, label: t('home.actionCodHelp'), value: formatMoney(codUnsettled, locale), waiting: codUnsettled > 0, route: 'orders' },
+  ];
 
   function dismissChecklist() {
     api('onboarding', { method: 'PUT', body: { dismissed: true } })
@@ -252,18 +166,25 @@ export function Home({ t, go, locale }) {
 
   return (
     <div className="bpr-screen">
-      <header className="bpr-screen-header">
-        <div>
-          <h1>
-            {t(greetingKey())},{' '}
-            <span className="bpr-muted" style={{ fontWeight: 500 }}>
-              {userName}
-            </span>
-          </h1>
+      <header className="bpr-hero">
+        <div className="bpr-hero-top">
+          <div>
+            <h1>{t(greetingKey())}, {userName}</h1>
+            <p>{t('home.actionNeeded')}</p>
+          </div>
+          <Button className="bpr-hero-cta" onClick={() => go('quick')}>
+            <Plus size={18} aria-hidden="true" />
+            {t('quick.open')}
+          </Button>
         </div>
-        <div className="bpr-screen-actions">
-          <Button onClick={() => go('quick')}>{t('quick.open')}</Button>
-          <DateRangePicker value={range} onChange={setRange} presets={datePresets} />
+        <div className="bpr-hero-tasks">
+          {tasks.map(({ id, icon: Icon, label, value, waiting, route }) => (
+            <button key={id} type="button" className={waiting ? 'is-waiting' : ''} onClick={() => go(route)}>
+              <Icon size={20} aria-hidden="true" />
+              <span>{label}</span>
+              <strong>{value}</strong>
+            </button>
+          ))}
         </div>
       </header>
 
@@ -278,56 +199,60 @@ export function Home({ t, go, locale }) {
             </Button>
           }
         >
-          <p className="bpr-muted">{t('onboarding.fourSteps')}</p>
-          <p className="bpr-muted" style={{ marginTop: 0 }}>
-            {t('home.checklistProgress')
-              .replace('{done}', String(doneCount))
-              .replace('{total}', String(CHECKLIST_STEPS.length))}
-          </p>
-          <div className="bpr-progress" aria-hidden="true">
-            <span style={{ width: `${(doneCount / CHECKLIST_STEPS.length) * 100}%` }} />
+          <div className="bpr-start-progress">
+            <div className="bpr-progress" aria-hidden="true">
+              <span style={{ width: `${(doneCount / CHECKLIST_STEPS.length) * 100}%` }} />
+            </div>
+            <span className="bpr-muted">
+              {t('home.checklistProgress')
+                .replace('{done}', formatNumber(doneCount, locale))
+                .replace('{total}', formatNumber(CHECKLIST_STEPS.length, locale))}
+            </span>
           </div>
-          <ol className="bpr-checklist" style={{ listStyle: 'none', margin: '16px 0 0', padding: 0 }}>
+          <ol className="bpr-start">
             {checklistState.map((step) => (
-              <li key={step.key} className={['bpr-checklist-item', step.done ? 'is-done' : ''].filter(Boolean).join(' ')}>
-                <div style={{ flex: 1 }}>
-                  <strong>{t(step.titleKey)}</strong>
-                  {!step.done ? <p className="bpr-muted" style={{ margin: '4px 0 8px' }}>{t(step.helpKey)}</p> : null}
-                  {!step.done ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        if (step.mark) markStep(step.mark);
-                        go(step.route);
-                      }}
-                    >
-                      {t(step.actionKey)}
-                    </Button>
-                  ) : (
-                    <Badge>{t('home.stepDone')}</Badge>
-                  )}
-                </div>
+              <li key={step.key} className={step.done ? 'is-done' : ''}>
+                {step.done ? <Check size={18} aria-label={t('home.stepDone')} /> : null}
+                <strong>{t(step.titleKey)}</strong>
+                {!step.done ? <p className="bpr-muted">{t(step.helpKey)}</p> : null}
+                {!step.done ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      if (step.mark) markStep(step.mark);
+                      go(step.route);
+                    }}
+                  >
+                    {t(step.actionKey)}
+                  </Button>
+                ) : null}
               </li>
             ))}
           </ol>
         </Card>
       ) : null}
 
+      <div className="bpr-section-head">
+        <h2>{t('home.howItGoes')}</h2>
+        <DateRangePicker value={range} onChange={setRange} presets={datePresets} />
+      </div>
+
       <div className="bpr-kpi-row">
         <StatCard
+          icon={ShoppingBag}
           label={ordersLabel}
           value={formatNumber(kpi?.orders ?? 0, locale)}
           delta={deltas.orders}
-          sparkline={sparkRevenue}
         />
         <StatCard
+          icon={Coins}
           label={t('home.revenue')}
           value={formatMoney(kpi?.revenue ?? 0, locale)}
           delta={deltas.revenue}
-          sparkline={sparkRevenue}
         />
         <StatCard
+          icon={Percent}
           label={t('home.conversion')}
           value={
             kpi?.conversion == null
@@ -337,104 +262,75 @@ export function Home({ t, go, locale }) {
           delta={kpi?.conversion == null ? undefined : deltas.conversion}
         />
         <StatCard
-          label={t('home.needsCall')}
-          value={formatNumber(shell.needsCall, locale)}
-        />
-        <StatCard
+          icon={Undo2}
+          tone="warm"
           label={t('home.returnRate')}
           value={`${formatNumber(returnRate.toFixed(1), locale)}%`}
         />
-        <StatCard
-          label={t('home.codCollect')}
-          value={formatMoney(codUnsettled, locale)}
-        />
       </div>
 
-      {(shell.needsCall > 0 || shell.leadsToday > 0 || codUnsettled > 0) ? (
-        <Card title={t('home.actionNeeded')}>
-          <div className="bpr-action-needed">
-            {shell.needsCall > 0 ? (
-              <button type="button" onClick={() => go('orders')}>
-                <span className="bpr-muted">{t('home.actionOrdersHelp')}</span>
-                <strong>{formatNumber(shell.needsCall, locale)}</strong>
-              </button>
-            ) : null}
-            {shell.leadsToday > 0 ? (
-              <button type="button" onClick={() => go('leads')}>
-                <span className="bpr-muted">{t('home.actionLeadsHelp')}</span>
-                <strong>{formatNumber(shell.leadsToday, locale)}</strong>
-              </button>
-            ) : null}
-            {codUnsettled > 0 ? (
-              <button type="button" onClick={() => go('orders')}>
-                <span className="bpr-muted">{t('home.actionCodHelp')}</span>
-                <strong>{formatMoney(codUnsettled, locale)}</strong>
-              </button>
-            ) : null}
-          </div>
-        </Card>
-      ) : null}
-
-      <Card title={chartTitle}>
-        <p className="bpr-muted" style={{ marginTop: 0 }}>
-          {t('home.chartLegend')}
-        </p>
-        <ComboChart series={data?.series || []} avgOrderValue={avgOrderValue} t={t} />
-      </Card>
-
       <div className="bpr-split-2">
-        <Card title={t('home.recent')}>
-          {(data?.recentOrders || []).length === 0 ? (
-            <EmptyState title={t('home.emptyOrders')} />
+        <Card title={chartTitle}>
+          {(data?.series || []).length === 0 ? (
+            <p className="bpr-muted">{t('home.emptyChart')}</p>
           ) : (
-            <Table
-              columns={[
-                { key: 'number', label: '#' },
-                { key: 'name', label: t('field.name') },
-                { key: 'total', label: t('orders.total') },
-                { key: 'status', label: t('pages.status') },
-              ]}
-              rows={(data.recentOrders || []).map((order) => ({
-                id: order.id,
-                number: (
-                  <Button variant="ghost" size="sm" onClick={() => go('orders/' + order.id)}>
-                    {order.number}
-                  </Button>
-                ),
-                name: order.name,
-                total: formatMoney(order.total, locale),
-                status: (
-                  <StatusPill status={order.status} label={t('status.' + order.status)} />
-                ),
-              }))}
-              onSort={undefined}
-            />
+            <RevenueChart series={data.series} locale={locale} label={chartTitle} ordersLabel={t('home.orders')} />
           )}
         </Card>
         <Card title={t('home.topPages')}>
           {(data?.topPages || []).length === 0 ? (
             <EmptyState title={t('home.emptyPages')} />
           ) : (
-            <Table
-              columns={[
-                { key: 'title', label: t('pages.name') },
-                { key: 'orders', label: t('pages.orders') },
-                { key: 'revenue', label: t('home.revenue') },
-              ]}
-              rows={(data.topPages || []).map((page) => ({
-                id: page.id,
-                title: (
-                  <Button variant="ghost" size="sm" onClick={() => go('pages/' + page.id)}>
-                    {page.title}
-                  </Button>
-                ),
-                orders: formatNumber(page.orders, locale),
-                revenue: formatMoney(page.revenue, locale),
-              }))}
-            />
+            <ol className="bpr-rank">
+              {data.topPages.map((page) => (
+                <li key={page.id}>
+                  <button type="button" onClick={() => go('pages/' + page.id)}>
+                    <span className="bpr-rank-name">{page.title}</span>
+                    <strong>{formatMoney(page.revenue, locale)}</strong>
+                    <span className="bpr-rank-bar" aria-hidden="true">
+                      <i style={{ width: `${((Number(page.revenue) || 0) / topRevenue) * 100}%` }} />
+                    </span>
+                    <small>{formatNumber(page.orders, locale)} {t('pages.orders')}</small>
+                  </button>
+                </li>
+              ))}
+            </ol>
           )}
         </Card>
       </div>
+
+      <Card
+        title={t('home.recent')}
+        className="is-flush"
+        actions={<Button variant="ghost" size="sm" onClick={() => go('orders')}>{t('home.allOrders')}</Button>}
+      >
+        {(data?.recentOrders || []).length === 0 ? (
+          <EmptyState title={t('home.emptyOrders')} />
+        ) : (
+          <Table
+            columns={[
+              {
+                key: 'name',
+                label: t('field.name'),
+                render: (order) => (
+                  <div className="bpr-person">
+                    <Avatar name={order.name} />
+                    <div>
+                      <strong>{order.name || '—'}</strong>
+                      <small className="bpr-nowrap">{order.number}</small>
+                    </div>
+                  </div>
+                ),
+              },
+              { key: 'total', label: t('orders.total'), render: (order) => <strong className="bpr-nowrap">{formatMoney(order.total, locale)}</strong> },
+              { key: 'status', label: t('pages.status'), render: (order) => <StatusPill status={order.status} label={t('status.' + order.status)} /> },
+              { key: 'createdAt', label: t('orders.when'), render: (order) => <span className="bpr-muted">{formatRelative(order.createdAt, locale)}</span> },
+            ]}
+            rows={data.recentOrders}
+            onRowClick={(order) => go('orders/' + order.id)}
+          />
+        )}
+      </Card>
     </div>
   );
 }

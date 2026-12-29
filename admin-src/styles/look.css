@@ -1,0 +1,871 @@
+/*
+ * The dashboard's look: a warm green canvas, one deep-green band with a jamdani
+ * weave, marigold for what is waiting, and colour only where it says something.
+ * Loaded before style-admin.css, so rules start from .bpr-app to win over it.
+ */
+[data-theme="light"].bpr-app {
+  --bpr-bg: #f1f6f2;
+  --bpr-surface-2: #f6faf7;
+  --bpr-text: #12261e;
+  --bpr-text-muted: #5a6b63;
+  --bpr-border: #dde7e0;
+  --bpr-shadow-sm: 0 1px 2px rgba(11, 64, 47, 0.05), 0 2px 8px rgba(11, 64, 47, 0.04);
+  --bpr-shadow-md: 0 10px 28px rgba(11, 64, 47, 0.12);
+}
+
+.bpr-app {
+  --bpr-band: #0b4a37;
+  --bpr-marigold: #f7b32b;
+  --bpr-warm: #b45309;
+  --bpr-warm-subtle: #fdf0d9;
+  --bpr-display: "Anek Bangla", var(--bpr-font);
+  --bpr-weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' fill='none' stroke='white'%3E%3Cpath d='M28 4 52 28 28 52 4 28ZM28 14 42 28 28 42 14 28Z'/%3E%3Cpath d='M28 23 33 28 28 33 23 28Z' fill='white'/%3E%3Cpath d='M0 5 5 0M51 0 56 5M0 51 5 56M51 56 56 51M0 28H4M52 28H56M28 0V4M28 52V56'/%3E%3C/svg%3E");
+}
+
+.bpr-app[data-theme="dark"] {
+  --bpr-band: #0a3a2c;
+  --bpr-warm: #fbbf24;
+  --bpr-warm-subtle: #3a2a0c;
+}
+
+/* Menu */
+.bpr-app .bpr-nav-item.is-active {
+  background: var(--bpr-brand);
+  color: var(--bpr-brand-fg);
+}
+
+.bpr-app .bpr-nav-item {
+  border-radius: 10px;
+}
+
+.bpr-app .bpr-nav-item:not(.is-active) svg {
+  color: var(--bpr-brand);
+}
+
+.bpr-app .bpr-nav-badge {
+  background: var(--bpr-marigold);
+  color: #3b2503;
+}
+
+.bpr-app .bpr-mark {
+  border-radius: 10px;
+  background: var(--bpr-band) var(--bpr-weave) center / 40px;
+  background-blend-mode: soft-light;
+  color: #fff;
+}
+
+.bpr-app .bpr-mode-pill:not(.is-sandbox)::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bpr-success);
+}
+
+/* Screen titles */
+.bpr-app .bpr-main {
+  padding: var(--bpr-space-6);
+}
+
+.bpr-app.is-editing .bpr-main {
+  padding: 0;
+}
+
+.bpr-app .bpr-screen {
+  max-width: 1280px;
+  margin-inline: auto;
+}
+
+.bpr-app .bpr-screen-header h1,
+.bpr-app .bpr-hero h1 {
+  font-family: var(--bpr-display);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+
+.bpr-app .bpr-screen-header h1 {
+  font-size: calc(26px * var(--bpr-ui-scale, 1));
+}
+
+.bpr-app .bpr-screen-header p {
+  margin: 2px 0 0;
+}
+
+.bpr-screen-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--bpr-band) var(--bpr-weave) center / 44px;
+  background-blend-mode: soft-light;
+  color: #fff;
+}
+
+.bpr-screen-icon + * {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Home: what waits for the seller now */
+.bpr-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  gap: var(--bpr-space-5);
+  padding: var(--bpr-space-6);
+  border-radius: 18px;
+  background: var(--bpr-band);
+  color: #fff;
+}
+
+.bpr-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bpr-weave) right top / 56px;
+  opacity: 0.16;
+  -webkit-mask-image: linear-gradient(to left, #000, transparent 62%);
+  mask-image: linear-gradient(to left, #000, transparent 62%);
+}
+
+.bpr-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bpr-space-4);
+}
+
+.bpr-app .bpr-hero h1 {
+  margin: 0;
+  color: inherit;
+  font-size: calc(30px * var(--bpr-ui-scale, 1));
+}
+
+.bpr-app .bpr-hero p {
+  margin: 0;
+  color: #c9e2d7;
+  font-size: var(--bpr-text-lg);
+}
+
+.bpr-app .bpr-ui-btn.bpr-hero-cta {
+  min-height: 44px;
+  padding: 0 var(--bpr-space-5);
+  border-radius: 12px;
+  background: var(--bpr-marigold);
+  color: #2b1b02;
+  font-size: var(--bpr-text-md);
+}
+
+.bpr-hero-cta .bpr-ui-btn-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bpr-app .bpr-ui-btn.bpr-hero-cta:hover:not(:disabled) {
+  background: #ffc552;
+}
+
+.bpr-hero-tasks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--bpr-space-3);
+}
+
+.bpr-hero-tasks button {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 10px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: #1b5b47;
+  color: #dcece5;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--bpr-motion);
+}
+
+.bpr-hero-tasks button:hover {
+  background: #256b54;
+}
+
+.bpr-hero-tasks button:focus-visible {
+  outline: 2px solid var(--bpr-marigold);
+  outline-offset: 2px;
+}
+
+.bpr-hero-tasks strong {
+  grid-column: 2;
+  color: #fff;
+  font-family: var(--bpr-display);
+  font-size: calc(28px * var(--bpr-ui-scale, 1));
+  line-height: 1.25;
+}
+
+.bpr-hero-tasks .is-waiting svg,
+.bpr-hero-tasks .is-waiting strong {
+  color: var(--bpr-marigold);
+}
+
+.bpr-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bpr-space-3);
+}
+
+.bpr-app .bpr-section-head h2,
+.bpr-app .bpr-detail-stack > h2 {
+  margin: 0;
+  font-family: var(--bpr-display);
+  font-size: calc(21px * var(--bpr-ui-scale, 1));
+  font-weight: 700;
+}
+
+.bpr-app .bpr-section-head + .bpr-kpi-row {
+  margin-top: calc(var(--bpr-space-2) * -1);
+}
+
+/* First steps */
+.bpr-start-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--bpr-space-3);
+}
+
+.bpr-start {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--bpr-space-3);
+  margin: var(--bpr-space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bpr-start li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: var(--bpr-space-3) var(--bpr-space-4);
+  border-radius: 12px;
+  background: var(--bpr-warm-subtle);
+}
+
+.bpr-start li.is-done {
+  flex-direction: row;
+  background: var(--bpr-brand-subtle);
+}
+
+.bpr-start li > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--bpr-brand);
+}
+
+.bpr-start p {
+  margin: 0;
+  font-size: var(--bpr-text-sm);
+}
+
+/* Cards and numbers */
+.bpr-app .bpr-ui-card,
+.bpr-app .bpr-ui-stat-card,
+.bpr-app .bpr-provider-card,
+.bpr-app .bpr-ui-table-wrap {
+  border-radius: 14px;
+}
+
+.bpr-app .bpr-ui-card-title {
+  font-size: var(--bpr-text-lg);
+}
+
+.bpr-app .bpr-ui-stat-card {
+  box-shadow: var(--bpr-shadow-sm);
+}
+
+.bpr-app .bpr-ui-stat-top {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.bpr-app .bpr-ui-stat-label {
+  font-size: var(--bpr-text-sm);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.bpr-ui-stat-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--bpr-brand-subtle);
+  color: var(--bpr-brand);
+}
+
+.bpr-ui-stat-icon.is-warm {
+  background: var(--bpr-warm-subtle);
+  color: var(--bpr-warm);
+}
+
+.bpr-app .bpr-ui-stat-value {
+  display: inline-block;
+  margin-inline-end: 10px;
+  font-family: var(--bpr-display);
+  font-size: calc(30px * var(--bpr-ui-scale, 1));
+  letter-spacing: 0;
+}
+
+.bpr-app .bpr-ui-stat-delta {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  vertical-align: 5px;
+}
+
+.bpr-app .bpr-ui-stat-delta.is-up {
+  background: #dcf5e6;
+  color: #11683a;
+}
+
+.bpr-app .bpr-ui-stat-delta.is-down {
+  background: #fde7e7;
+  color: #a81e1e;
+}
+
+/* A table in a card needs no second frame. */
+.bpr-app .bpr-ui-card .bpr-ui-table-wrap {
+  border: 0;
+  border-radius: 0;
+}
+
+.bpr-app .bpr-ui-card.is-flush .bpr-ui-card-body {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0 0 14px 14px;
+}
+
+.bpr-app .bpr-ui-table thead th {
+  color: var(--bpr-text-muted);
+}
+
+.bpr-app .bpr-ui-table th:first-child,
+.bpr-app .bpr-ui-table td:first-child {
+  padding-inline-start: var(--bpr-space-4);
+}
+
+.bpr-app .bpr-ui-table tbody tr:hover td {
+  background: var(--bpr-surface-2);
+}
+
+.bpr-app .bpr-ui-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* People */
+.bpr-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bpr-person > div {
+  display: grid;
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.bpr-person small {
+  color: var(--bpr-text-muted);
+  font-size: var(--bpr-text-sm);
+}
+
+.bpr-person-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #dcefe6;
+  color: #0b5640;
+  font-weight: 700;
+}
+
+.bpr-person-mark.is-1 { background: #fdebc8; color: #7a4a05; }
+.bpr-person-mark.is-2 { background: #dfe9fb; color: #1f4694; }
+.bpr-person-mark.is-3 { background: #fbe0e2; color: #96283a; }
+.bpr-person-mark.is-4 { background: #e8e3f8; color: #4c3a92; }
+
+.bpr-person-actions {
+  display: flex;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.bpr-person-actions a {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--bpr-brand-subtle);
+  color: var(--bpr-brand);
+}
+
+.bpr-person-actions a:hover {
+  background: var(--bpr-brand);
+  color: var(--bpr-brand-fg);
+}
+
+.bpr-person-actions a:focus-visible {
+  outline: 2px solid var(--bpr-focus);
+  outline-offset: 2px;
+}
+
+.bpr-person strong {
+  white-space: nowrap;
+}
+
+.bpr-person-actions.is-inline {
+  align-items: center;
+  margin: 0;
+}
+
+/* Status, risk, payment */
+.bpr-order-state {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.bpr-app .bpr-ui-status-pill {
+  gap: 6px;
+  padding: 3px 10px;
+  color: color-mix(in srgb, var(--bpr-status-color) 48%, var(--bpr-text));
+  white-space: nowrap;
+}
+
+.bpr-app .bpr-ui-status-pill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bpr-status-color);
+}
+
+.bpr-app .bpr-ui-badge {
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.bpr-app .bpr-ui-badge.is-success {
+  border-color: transparent;
+  background: var(--bpr-brand-subtle);
+  color: var(--bpr-brand);
+}
+
+.bpr-app .bpr-ui-badge.is-warning {
+  border-color: transparent;
+  background: var(--bpr-warm-subtle);
+  color: var(--bpr-warm);
+}
+
+.bpr-pay {
+  --pay: #0f6b4f;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bpr-pay::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--pay);
+}
+
+.bpr-pay.is-manual_bkash { --pay: #e2136e; }
+.bpr-pay.is-manual_nagad { --pay: #f15a22; }
+.bpr-pay.is-sslcommerz { --pay: #2b6cb0; }
+
+.bpr-trx {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Order states: filled chips with the state's own dot */
+.bpr-app .bpr-status-tabs .bpr-ui-tabs-list {
+  margin: 0;
+  border: 0;
+}
+
+.bpr-app .bpr-status-tabs .bpr-ui-tab {
+  --dot: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--bpr-border);
+  border-radius: 999px;
+  background: var(--bpr-surface);
+  color: var(--bpr-text);
+}
+
+.bpr-app .bpr-status-tabs .bpr-ui-tab:not(.is-all)::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.bpr-status-tabs .is-pending { --dot: var(--bpr-status-pending) !important; }
+.bpr-status-tabs .is-confirmed { --dot: var(--bpr-status-confirmed) !important; }
+.bpr-status-tabs .is-awaiting_payment { --dot: var(--bpr-status-awaiting) !important; }
+.bpr-status-tabs .is-shipped { --dot: var(--bpr-status-shipped) !important; }
+.bpr-status-tabs .is-delivered { --dot: var(--bpr-status-delivered) !important; }
+.bpr-status-tabs .is-returned { --dot: var(--bpr-status-returned) !important; }
+.bpr-status-tabs .is-cancelled_fake { --dot: var(--bpr-status-cancelled) !important; }
+
+.bpr-app .bpr-status-tabs .bpr-ui-tab:hover {
+  border-color: var(--bpr-brand);
+}
+
+.bpr-app .bpr-status-tabs .bpr-ui-tab.is-active {
+  border-color: var(--bpr-brand);
+  background: var(--bpr-brand);
+  color: var(--bpr-brand-fg);
+}
+
+.bpr-app .bpr-status-tabs .bpr-ui-badge {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: 0.75;
+}
+
+/* Form controls: WordPress's own select frame is darker than the rest. */
+.bpr-app .bpr-ui-select {
+  min-height: 38px;
+  border-color: var(--bpr-border);
+  border-radius: var(--bpr-radius-sm);
+}
+
+/* Revenue per day */
+.bpr-rev {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 28px;
+  font-size: var(--bpr-text-xs);
+  color: var(--bpr-text-muted);
+}
+
+.bpr-rev-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 200px;
+  text-align: end;
+}
+
+.bpr-rev-axis span {
+  height: 0;
+  line-height: 0;
+}
+
+.bpr-rev-plot {
+  display: flex;
+  background: repeating-linear-gradient(to bottom, var(--bpr-border) 0 1px, transparent 1px calc(199px / 3)) top / 100% 200px no-repeat;
+}
+
+.bpr-rev-day {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+  text-align: center;
+}
+
+.bpr-rev-col {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 200px;
+}
+
+.bpr-rev-col i {
+  position: relative;
+  width: 24px;
+  max-width: calc(100% - 2px);
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--bpr-brand);
+  font-style: normal;
+}
+
+.bpr-rev-day.is-active .bpr-rev-col i {
+  background: var(--bpr-brand-hover);
+}
+
+.bpr-rev-day:focus-visible {
+  outline: 2px solid var(--bpr-focus);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+.bpr-rev-col b {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--bpr-text);
+  color: var(--bpr-surface);
+  font-size: var(--bpr-text-xs);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.bpr-rev-col b small {
+  margin-inline-start: 6px;
+  font-weight: 400;
+}
+
+.bpr-rev-day > span {
+  display: block;
+  margin-top: 6px;
+  white-space: nowrap;
+}
+
+/* Which page sells */
+.bpr-rank {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bpr-rank li {
+  margin: 0;
+}
+
+.bpr-rank button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.bpr-rank button:hover {
+  background: var(--bpr-surface-2);
+}
+
+.bpr-rank button:focus-visible {
+  outline: 2px solid var(--bpr-focus);
+}
+
+.bpr-rank-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bpr-rank-bar {
+  align-self: center;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bpr-brand-subtle);
+}
+
+.bpr-rank-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--bpr-brand);
+}
+
+.bpr-rank small {
+  color: var(--bpr-text-muted);
+  text-align: end;
+}
+
+/* Payments and couriers */
+.bpr-app .bpr-provider-card {
+  --mark: #0f6b4f;
+  align-content: start;
+  box-shadow: var(--bpr-shadow-sm);
+}
+
+.bpr-app .bpr-provider-card.is-on {
+  border-color: color-mix(in srgb, var(--bpr-brand) 45%, var(--bpr-border));
+}
+
+.bpr-app .bpr-provider-head strong {
+  flex: 1;
+  font-size: var(--bpr-text-lg);
+}
+
+.bpr-provider-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--mark);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.bpr-provider-card.is-manual_bkash { --mark: #e2136e !important; }
+.bpr-provider-card.is-manual_nagad { --mark: #d9480f !important; }
+.bpr-provider-card.is-sslcommerz { --mark: #2b6cb0 !important; }
+.bpr-provider-card.is-steadfast { --mark: #0f766e !important; }
+.bpr-provider-card.is-pathao { --mark: #c8102e !important; }
+.bpr-provider-card.is-redx { --mark: #b91c1c !important; }
+
+/* Notes and empty screens */
+.bpr-app .bpr-golive-banner,
+.bpr-app .bpr-golive-summary,
+.bpr-app .bpr-recovery {
+  margin: 0;
+  border-radius: 12px;
+}
+
+.bpr-app .bpr-funnel-bar {
+  height: 22px;
+  border-radius: 7px;
+}
+
+@container bpr-main (max-width: 1100px) {
+  .bpr-app .bpr-provider-grid:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container bpr-main (max-width: 860px) {
+  .bpr-start {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bpr-app .bpr-split-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container bpr-main (max-width: 560px) {
+  .bpr-hero-tasks,
+  .bpr-start,
+  .bpr-app .bpr-provider-grid:has(> :nth-child(4):last-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .bpr-app .bpr-main {
+    padding: var(--bpr-space-4);
+  }
+}
+
+/* An older rule lays out every div in the funnel as a row and squeezes the bar. */
+.bpr-app .bpr-funnel .bpr-funnel-bar {
+  display: block;
+  margin: 0;
+  padding: 0;
+}
+
+/* WordPress and the shop's brand colours paint these dark; the dashboard's own theme decides. */
+.bpr-app h1,
+.bpr-app h2,
+.bpr-app h3,
+.bpr-app h4 {
+  color: inherit;
+}
+
+.bpr-app .bpr-muted {
+  color: var(--bpr-text-muted);
+}
+
+.bpr-app[data-theme="dark"] .bpr-ui-select {
+  background-color: var(--bpr-surface);
+  color: var(--bpr-text);
+}
+
+.bpr-app[data-theme="dark"] .bpr-golive-banner,
+.bpr-app[data-theme="dark"] .bpr-golive-summary.is-blocked {
+  background: #3f1518;
+  color: #fecaca;
+}
+
+.bpr-app[data-theme="dark"] .bpr-golive-banner.is-warn {
+  background: #3a2a0c;
+  color: #fde68a;
+}
+
+/* Phones: the top bar was wider than the screen and pushed every page sideways. */
+@media (max-width: 600px) {
+  .bpr-app:not(.is-editing) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Room for WordPress's own bar, which scrolls away with the page here. */
+  .bepari-screen #wpbody {
+    padding-top: 46px !important;
+  }
+
+  .bpr-app .bpr-top {
+    top: 0;
+    gap: 6px;
+    padding: 0 10px;
+  }
+
+  .bpr-app .bpr-search-trigger {
+    flex: none;
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .bpr-app .bpr-search-trigger > span,
+  .bpr-app .bpr-top .bpr-avatar {
+    display: none;
+  }
+
+  .bpr-app .bpr-top-tools {
+    gap: 6px;
+  }
+}
