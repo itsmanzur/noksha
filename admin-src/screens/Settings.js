@@ -263,6 +263,7 @@ export function Settings({ t, locale }) {
         <Input
           label={t('settings.metaTest')}
           help={t('settings.metaTestHelp')}
+          autoComplete="off"
           value={settings.pixels?.meta_test || ''}
           onChange={(e) => patch({ pixels: { ...settings.pixels, meta_test: e.target.value } })}
         />
