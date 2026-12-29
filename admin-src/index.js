@@ -1,5 +1,6 @@
 import { createRoot, render } from '@wordpress/element';
 import { App } from './App';
+import { keepAdminMenuPinned } from './adminMenuPin';
 import './styles/tokens.css';
 import './styles/shell.css';
 import './styles/screens.css';
@@ -14,4 +15,5 @@ if (root) {
   } else {
     render(app, root);
   }
+  keepAdminMenuPinned(root);
 }
