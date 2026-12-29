@@ -22,9 +22,11 @@ export function SecretField({
 }) {
 	const [visible, setVisible] = useState(false);
 	const [draft, setDraft] = useState('');
+	const [replacing, setReplacing] = useState(false);
 
-	const masked = saved && !draft && !visible;
-	const displayValue = lockedByConstant ? '••••••••' : masked ? '••••••••' : draft || value || '';
+	// A saved secret stays locked until "Replace" opens an empty box for the new one.
+	const locked = saved && !draft && !replacing;
+	const displayValue = lockedByConstant ? '••••••••' : locked ? '••••••••' : draft || value || '';
 
 	if (lockedByConstant) {
 		return createElement(
@@ -53,7 +55,9 @@ export function SecretField({
 				setDraft(e.target.value);
 				onChange?.(e.target.value);
 			},
-			readOnly: saved && !draft,
+			readOnly: locked,
+			// Browsers otherwise fill in the site's own password here.
+			autoComplete: 'new-password',
 		}),
 		createElement(
 			'div',
@@ -63,7 +67,7 @@ export function SecretField({
 				'aria-label': visible ? 'Hide secret' : 'Show secret',
 				onClick: () => setVisible((v) => !v),
 			}),
-			saved && !draft
+			locked
 				? createElement(
 						'div',
 						{ className: 'bpr-ui-secret-saved-row' },
@@ -76,19 +80,19 @@ export function SecretField({
 								onClick: () => {
 									onReplace?.();
 									setDraft('');
-									setVisible(true);
+									setReplacing(true);
 								},
 							},
 							replaceLabel,
 						),
-						createElement(Button, { variant: 'ghost', size: 'sm', onClick: () => onRemove?.() }, removeLabel),
+						onRemove ? createElement(Button, { variant: 'ghost', size: 'sm', onClick: () => onRemove() }, removeLabel) : null,
 					)
-				: createElement(
+				: onSave && createElement(
 						Button,
 						{
 							variant: 'primary',
 							size: 'sm',
-							onClick: () => onSave?.(draft || value),
+							onClick: () => onSave(draft || value),
 							disabled: !draft && !value,
 						},
 						saveLabel,

@@ -3,7 +3,7 @@ Contributors: bepari
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.6.1
+Stable tag: 0.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -148,6 +148,10 @@ BulkSMSBD for SMS; Steadfast, Pathao and RedX for parcels. Each needs your own a
 Landing pages load only Bepari's own scripts. Add that plugin's shortcode with a Shortcode section, which keeps every script on that page, or turn off Settings > Advanced > "Fast landing pages".
 
 == Changelog ==
+
+= 0.6.2 =
+* Fix: "Replace" on a saved key or token (Conversions API, SMS, couriers, payments) opens an empty box for the new one; before, the box stayed locked. Buttons that did nothing are gone.
+* Browsers no longer fill the site's own login into the Meta test code and token boxes.
 
 = 0.6.1 =
 * Fix: the sale (Purchase) sent to Meta from the server now carries the buyer's Meta browser id (fbp) on a first visit too, so Meta can match it to the ad.
