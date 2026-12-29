@@ -3,7 +3,7 @@ Contributors: bepari
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.6.2
+Stable tag: 0.6.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,7 +44,7 @@ Bepari connects to the third-party services below only when the site owner turns
 
 = Meta Pixel and Meta Conversions API (Facebook) =
 
-Used to measure ad results. With a Pixel ID set, landing pages load the Pixel script from connect.facebook.net in the visitor's browser and send page view, checkout and purchase events. With a Conversions API token set, the server also sends the purchase event to graph.facebook.com when an order is placed (or, if the store chooses so in Settings > Tracking, once the order is confirmed or delivered): order value, currency, event ID, the buyer's phone, email, first and last name, district and division (all SHA-256 hashed), the buyer's IP address and browser user agent, and the _fbp/_fbc cookie values.
+Used to measure ad results. With a Pixel ID set, landing pages load the Pixel script from connect.facebook.net in the visitor's browser and send page view, checkout and purchase events. With a Conversions API token set, the server also sends the purchase event to graph.facebook.com when an order is placed (or, if the store chooses so in Settings > Tracking, once the order is confirmed or delivered): order value, currency, event ID, the buyer's phone, email, first and last name, district and division (all SHA-256 hashed), the buyer's IP address and browser user agent, and the _fbp/_fbc cookie values. In Settings > Tracking, the connection check sends one event named BepariConnectionTest with no buyer data.
 Terms: https://www.facebook.com/legal/terms
 Privacy policy: https://www.facebook.com/privacy/policy/
 
@@ -148,6 +148,12 @@ BulkSMSBD for SMS; Steadfast, Pathao and RedX for parcels. Each needs your own a
 Landing pages load only Bepari's own scripts. Add that plugin's shortcode with a Shortcode section, which keeps every script on that page, or turn off Settings > Advanced > "Fast landing pages".
 
 == Changelog ==
+
+= 0.6.3 =
+* Settings > Tracking is new: numbered steps for the Pixel ID, the Conversions API token, a connection check and when a sale counts, each with short directions to where the value is found. A line at the top says whether tracking works.
+* "Check with Meta" tells at once whether the Pixel ID and the token are accepted. It also runs after a new one is saved. It sends Meta one test event named BepariConnectionTest, not a sale.
+* The whole pixel code or a link can be pasted; only the ID is kept. An ID that cannot be read is not saved over a working one.
+* Only Meta's own test codes (TEST...) are used, so a user name filled in by the browser no longer turns on test mode.
 
 = 0.6.2 =
 * Fix: "Replace" on a saved key or token (Conversions API, SMS, couriers, payments) opens an empty box for the new one; before, the box stayed locked. Buttons that did nothing are gone.
