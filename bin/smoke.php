@@ -2626,8 +2626,12 @@ if (Bepari\Catalog\WcProduct::active()) {
     $pe = Bepari\Analytics\Capi::class;
     $pe_mode = 'order';
     $pe_sent = [];
-    add_filter('pre_http_request', $pe_catch = static function ($pre, $args, $url) use (&$pe_sent) {
+    $pe_refuse = false;
+    add_filter('pre_http_request', $pe_catch = static function ($pre, $args, $url) use (&$pe_sent, &$pe_refuse) {
         if (str_contains((string) $url, 'graph.facebook.com')) {
+            if ($pe_refuse) {
+                return ['headers' => [], 'body' => '{"error":{"message":"Invalid OAuth access token.","code":190}}', 'response' => ['code' => 400, 'message' => 'Bad Request'], 'cookies' => []];
+            }
             $pe_sent[] = json_decode((string) $args['body'], true)['data'][0] ?? [];
             return ['headers' => [], 'body' => '{"events_received":1}', 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => []];
         }
@@ -2684,6 +2688,18 @@ if (Bepari\Catalog\WcProduct::active()) {
     check(str_contains(implode(' ', array_column(Orders::notes((int) $pe_real['id']), 'note')), 'Purchase sent to Meta'), 'the order notes say so');
     $pe_real = $pe_step($pe_step($pe_real, 'shipped'), 'delivered');
     check(count($pe_mine($pe_real)) === 1, 'shipping and delivery send nothing more');
+
+    // Meta refuses: the failure log says why, and the next step tries again.
+    $pe_refuse = true;
+    add_filter('bepari_sms_mode', $pe_wait = static fn() => 'wait');
+    [, $pe_refused] = $pe_place();
+    $pe_refused = $pe_step($pe_refused, 'confirmed');
+    $pe_logged = static fn() => array_values(array_filter(Bepari\Support\Failures::all(), static fn($row) => $row['type'] === 'meta' && $row['order_id'] === (int) $pe_refused['id']));
+    check(array_column($pe_logged(), 'code') === ['bad_token'] && $pe_refused['purchase_sent_at'] === null, 'a refused Purchase is in the failure log and does not count as sent');
+    $pe_refuse = false;
+    $pe_refused = $pe_step($pe_refused, 'shipped');
+    check(count($pe_mine($pe_refused)) === 1 && $pe_logged() === [] && $pe_refused['purchase_sent_at'] !== null, 'the next status sends it and clears the entry');
+    remove_filter('bepari_sms_mode', $pe_wait);
 
     // Delivered: confirming is not enough.
     $pe_mode = 'delivered';

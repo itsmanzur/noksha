@@ -19,6 +19,12 @@ final class Capi {
         'delivered' => ['delivered'],
     ];
 
+    /** @var list<array{0:string,1:array,2:array,3:bool}> Events to send once the visitor has the page. */
+    private static array $waiting = [];
+
+    /** Whether Meta answered the last request at all. */
+    private static bool $answered = true;
+
     public static function moment(): string {
         $moment = (string) (Options::settings()['pixels']['purchase_when'] ?? 'order');
         return in_array($moment, self::MOMENTS, true) ? $moment : 'order';
@@ -46,6 +52,11 @@ final class Capi {
         } elseif (!in_array($status, self::REAL[$moment], true)) {
             return;
         }
+        if ($moment !== 'order' && !self::ready()) {
+            // The browser sends nothing for these moments, so the sale would be lost without a word.
+            \Bepari\Support\Failures::add('meta', 'not_configured', self::about($order));
+            return;
+        }
         // Marked first: one Purchase per order, whatever happens next.
         global $wpdb;
         $marked = $wpdb->query($wpdb->prepare(
@@ -60,10 +71,13 @@ final class Capi {
         if ($offer === []) {
             $offer = (array) (\Bepari\Pages\Repository::document((int) ($order['page_id'] ?? 0))['offer'] ?? []);
         }
-        $sent = self::purchase($order, $offer);
-        if ($moment !== 'order' && $sent) {
-            \Bepari\Orders\Repository::add_note((int) $order['id'], sprintf('Purchase sent to Meta (order %s).', $status));
-        }
+        self::purchase($order, $offer);
+    }
+
+    /** Whether the server can send to Meta: a Pixel ID and a Conversions API token are saved. */
+    private static function ready(): bool {
+        return preg_replace('/\D+/', '', (string) (Options::settings()['pixels']['meta'] ?? '')) !== ''
+            && (string) (Options::secrets()['meta_capi_token'] ?? '') !== '';
     }
 
     /** Status changes: a later moment sends Purchase from here. */
@@ -172,32 +186,115 @@ final class Capi {
             ]],
         ];
 
-        // With a test event code the call is synchronous and its result lands in the order notes.
         $test = preg_replace('/[^A-Za-z0-9]/', '', (string) ($settings['pixels']['meta_test'] ?? '')) ?? '';
         if ($test !== '') {
             $payload['test_event_code'] = $test;
         }
-
         $url = 'https://graph.facebook.com/v23.0/' . rawurlencode($pixel) . '/events?access_token=' . rawurlencode($token);
+        $job = [$url, $payload, $order, $test !== ''];
+
+        // With a test event code the buyer waits, so the result is in the order notes at once.
+        $mode = $test !== '' ? 'wait' : \Bepari\Notify\Sms::mode();
+        if ($mode === 'after') {
+            if (self::$waiting === []) {
+                add_action('shutdown', [self::class, 'flush'], 1001);
+            }
+            self::$waiting[] = $job;
+            return true;
+        }
+        return self::deliver($job, $mode === 'wait');
+    }
+
+    /** Close the connection to the visitor, then send what is waiting and read Meta's answers. */
+    public static function flush(): void {
+        if (self::$waiting === []) {
+            return;
+        }
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } elseif (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+        }
+        $waiting = self::$waiting;
+        self::$waiting = [];
+        $answers = true;
+        foreach ($waiting as $job) {
+            // Meta is not answering: do not hold a whole batch of orders for it.
+            self::deliver($job, $answers);
+            $answers = $answers && self::$answered;
+        }
+    }
+
+    /**
+     * Sends one event. A refusal goes to the failure log. Without waiting, only a
+     * fault before sending is seen.
+     *
+     * @param array{0:string,1:array,2:array,3:bool} $job
+     */
+    private static function deliver(array $job, bool $wait): bool {
+        [$url, $payload, $order, $test] = $job;
+        $id = (int) ($order['id'] ?? 0);
         $response = wp_remote_post($url, [
-            'timeout' => $test !== '' ? 10 : 8,
+            'timeout' => $test ? 10 : 8,
             'headers' => ['Content-Type' => 'application/json'],
             'body' => wp_json_encode($payload),
-            'blocking' => $test !== '',
+            'blocking' => $wait,
         ]);
-        if ($test !== '' && !empty($order['id'])) {
-            if (is_wp_error($response)) {
-                $note = 'Meta CAPI test: ' . $response->get_error_message();
-            } else {
-                $code = (int) wp_remote_retrieve_response_code($response);
-                $body = json_decode((string) wp_remote_retrieve_body($response), true);
-                $note = $code === 200
-                    ? 'Meta CAPI test: Purchase accepted (events received: ' . (int) ($body['events_received'] ?? 0) . ').'
-                    : 'Meta CAPI test failed (' . $code . '): ' . bepari_clip((string) ($body['error']['message'] ?? 'unknown error'), 200);
+        $code = '';
+        $detail = '';
+        $received = 0;
+        $status = 0;
+        self::$answered = !is_wp_error($response);
+        if (is_wp_error($response)) {
+            $code = 'request_failed';
+            $detail = $response->get_error_message();
+        } elseif ($wait) {
+            $status = (int) wp_remote_retrieve_response_code($response);
+            $body = json_decode((string) wp_remote_retrieve_body($response), true);
+            $body = is_array($body) ? $body : [];
+            $received = (int) ($body['events_received'] ?? 0);
+            if ($status !== 200) {
+                $error = is_array($body['error'] ?? null) ? $body['error'] : [];
+                $code = self::failure_code($status, $error);
+                $detail = (string) ($error['message'] ?? 'unknown error');
             }
-            \Bepari\Orders\Repository::add_note((int) $order['id'], $note);
         }
-        return true;
+        if ($code !== '') {
+            \Bepari\Support\Failures::add('meta', $code, self::about($order) + ['detail' => $detail]);
+            if ($id > 0 && self::moment() !== 'order') {
+                // Not counted: the order's next status change tries again. The event id is the same, so Meta counts it once.
+                global $wpdb;
+                $wpdb->query($wpdb->prepare('UPDATE %i SET purchase_sent_at = NULL WHERE id = %d', \Bepari\Orders\Repository::table(), $id));
+            }
+        } elseif ($wait) {
+            \Bepari\Support\Failures::resolve('meta', $id);
+        }
+        if ($id > 0 && $test) {
+            \Bepari\Orders\Repository::add_note($id, $code === ''
+                ? 'Meta CAPI test: Purchase accepted (events received: ' . $received . ').'
+                : 'Meta CAPI test failed' . ($status > 0 ? ' (' . $status . ')' : '') . ': ' . bepari_clip($detail, 200));
+        }
+        if ($id > 0 && $code === '' && self::moment() !== 'order') {
+            \Bepari\Orders\Repository::add_note($id, sprintf('Purchase sent to Meta (order %s).', (string) ($order['status'] ?? '')));
+        }
+        return $code === '';
+    }
+
+    /** Meta's own error, as a reason the failure log can explain. */
+    private static function failure_code(int $status, array $error): string {
+        $number = (int) ($error['code'] ?? 0);
+        if ($number === 190) {
+            return 'bad_token';
+        }
+        if (($number === 100 && (int) ($error['error_subcode'] ?? 0) === 33) || $number === 10 || $number === 200) {
+            return 'bad_pixel';
+        }
+        return $number > 0 ? (string) $number : 'http_' . $status;
+    }
+
+    /** @return array{order_id:int,order:string} */
+    private static function about(array $order): array {
+        return ['order_id' => (int) ($order['id'] ?? 0), 'order' => (string) ($order['order_number'] ?? '')];
     }
 
     /**

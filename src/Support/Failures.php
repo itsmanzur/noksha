@@ -1,6 +1,6 @@
 <?php
 /**
- * What did not go through: SMS, courier bookings, wallet and card payment checks.
+ * What did not go through: SMS, courier bookings, wallet and card payment checks, sales sent to Meta.
  * Kept in one short list so the shop sees it, instead of in order notes nobody reads.
  *
  * @package Bepari
@@ -12,7 +12,7 @@ use Bepari\Options;
 
 final class Failures {
     public const OPTION = 'bepari_failures';
-    public const TYPES = ['sms', 'courier', 'wallet', 'sslcommerz'];
+    public const TYPES = ['sms', 'courier', 'wallet', 'sslcommerz', 'meta'];
     private const KEEP = 30 * DAY_IN_SECONDS;
     /** Per type, so a run of unsent SMS does not push the others out. */
     private const MAX = 100;

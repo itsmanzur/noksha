@@ -4,12 +4,13 @@ import { formatMoney, formatNumber, formatRelative } from '../format';
 import { useConfirm, useToast } from '../providers';
 import { Badge, Button, Card, EmptyState, Skeleton, Tabs } from '../ui';
 
-const TYPES = ['sms', 'courier', 'wallet', 'sslcommerz'];
+const TYPES = ['sms', 'courier', 'wallet', 'sslcommerz', 'meta'];
 const REASONS = {
   sms: ['no_key', 'bad_phone', 'request_failed', 'not_checked', '1002', '1007', '1031', '1032'],
   courier: ['courier_failed', 'courier_auth_failed', 'courier_not_ready', 'courier_area_unmatched'],
   wallet: ['mismatch', 'not_confirmed'],
   sslcommerz: ['not_configured', 'unreachable', 'refused', 'not_validated', 'closed_order'],
+  meta: ['not_configured', 'request_failed', 'bad_token', 'bad_pixel'],
 };
 const COURIERS = { steadfast: 'Steadfast', pathao: 'Pathao', redx: 'RedX', manual_bkash: 'bKash', manual_nagad: 'Nagad' };
 
