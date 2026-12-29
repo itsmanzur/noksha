@@ -19,7 +19,7 @@ import { api } from '../api';
 import { useToast } from '../providers';
 
 const GATEWAYS = ['cod', 'manual_bkash', 'manual_nagad', 'sslcommerz'];
-const COURIERS = ['steadfast', 'pathao', 'redx'];
+const COURIERS = ['steadfast', 'pathao', 'redx', 'custom'];
 
 function generateSecret() {
   const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -106,6 +106,8 @@ export function Payments({ t, onSandbox, locale }) {
     if (id === 'manual_bkash' || id === 'manual_nagad') {
       return walletNumberOk(settings.gateways?.[id]?.number) ? 'ready' : 'needs';
     }
+    // The shop's own courier needs only a name.
+    if (id === 'custom') return String(settings.couriers?.custom?.name || '').trim() ? 'ready' : 'needs';
     if (settings.shipping?.couriers?.[id]?.ready) return 'ready';
     return 'needs';
   }
@@ -322,6 +324,30 @@ export function Payments({ t, onSandbox, locale }) {
             value={courierSecrets.pathao_password || ''}
             onChange={(v) => setCourierSecrets({ ...courierSecrets, pathao_password: v })}
             saved={false}
+          />
+        </div>
+      );
+    }
+    if (drawerId === 'custom') {
+      const own = settings.couriers?.custom || {};
+      return (
+        <div className="bpr-detail-stack">
+          <p className="bpr-muted" style={{ margin: 0 }}>{t('payments.customHelp')}</p>
+          <Input
+            label={t('payments.customName')}
+            placeholder={t('payments.customNameExample')}
+            maxLength={40}
+            value={own.name || ''}
+            // Naming it is choosing it: no second switch to remember.
+            onChange={(e) => patchCourier('custom', { name: e.target.value, enabled: e.target.value.trim() !== '' })}
+          />
+          <Input
+            label={t('payments.customTrack')}
+            help={t('payments.customTrackHelp')}
+            inputMode="url"
+            placeholder="https://example.com/track/{code}"
+            value={own.track_url || ''}
+            onChange={(e) => patchCourier('custom', { track_url: e.target.value })}
           />
         </div>
       );

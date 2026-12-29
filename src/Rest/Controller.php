@@ -1041,7 +1041,7 @@ final class Controller {
         $params = $this->params($request);
         $courier = sanitize_key((string) ($params['courier'] ?? ''));
         $force = !empty($params['force']);
-        return (new Shipping())->book((int) $request['id'], $courier, $force);
+        return (new Shipping())->book((int) $request['id'], $courier, $force, (string) ($params['tracking_code'] ?? ''));
     }
 
     public function print_order(\WP_REST_Request $request) {

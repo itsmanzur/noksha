@@ -330,9 +330,9 @@ export function Orders({ t, go, orderId, locale }) {
 				key: 'courier',
 				label: t('orders.courier'),
 				render: (order) => (
-					order.trackingCode ? (
+					order.trackingCode || order.courier ? (
 						<span>
-							{order.courier ? t('courier.' + order.courier) || order.courier : '—'}
+							{order.courierName || order.courier || '—'}
 							<br />
 							<small className="bpr-muted">{order.trackingCode}</small>
 						</span>

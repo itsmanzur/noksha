@@ -861,6 +861,7 @@ select.bpr-ui-select:disabled {
 .bpr-provider-card.is-steadfast { --mark: #0f766e !important; }
 .bpr-provider-card.is-pathao { --mark: #c8102e !important; }
 .bpr-provider-card.is-redx { --mark: #b91c1c !important; }
+.bpr-provider-card.is-custom { --mark: #475569 !important; }
 
 /* Notes and empty screens */
 .bpr-app .bpr-golive-banner,
@@ -1076,4 +1077,9 @@ body.bepari-fullscreen div.bpr-ui-drawer-root {
     top: 0;
     z-index: 100000;
   }
+}
+
+/* A name before a value in an order's top part is no heading. */
+.bpr-app .bpr-action-needed p strong {
+  font-size: inherit;
 }

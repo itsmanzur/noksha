@@ -16,7 +16,6 @@ final class Sms {
     /** Off until the store turns them on. */
     public const OFF_BY_DEFAULT = ['cancelled', 'abandoned', 'review'];
 
-    public const COURIERS = ['steadfast' => 'Steadfast', 'pathao' => 'Pathao', 'redx' => 'RedX'];
 
     /** BulkSMSBD's answers: 202 is accepted, the rest are refusals. */
     public const CODES = [202, 1001, 1002, 1003, 1005, 1006, 1007, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1021, 1031, 1032];
@@ -284,7 +283,7 @@ final class Sms {
             '{total}' => ($lang === 'bn' ? '৳' : 'Tk ') . $total,
             '{store}' => self::store_name(),
             '{track}' => $track,
-            '{courier}' => self::COURIERS[$courier] ?? $courier,
+            '{courier}' => \Bepari\Shipping\Manager::label($courier),
             '{link}' => $link,
             '{tracking}' => $tracking,
             '{confirm}' => self::confirm_text($order, $lang),
@@ -314,6 +313,7 @@ final class Sms {
             'steadfast' => preg_match('/^[A-Za-z0-9_-]{20,64}$/', $track) ? 'https://steadfast.com.bd/t/' . rawurlencode($track) : '',
             'pathao' => 'https://merchant.pathao.com/tracking?consignment_id=' . rawurlencode($track) . '&phone=' . rawurlencode(preg_replace('/\D+/', '', $phone) ?? ''),
             'redx' => 'https://redx.com.bd/track-global-parcel/?trackingId=' . rawurlencode($track),
+            \Bepari\Shipping\CustomCourier::ID => \Bepari\Shipping\CustomCourier::track_link($track),
             default => '',
         };
     }

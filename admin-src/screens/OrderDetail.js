@@ -40,6 +40,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 	const [detail, setDetail] = useState(null);
 	const [shipping, setShipping] = useState(null);
 	const [courier, setCourier] = useState('steadfast');
+	const [parcelCode, setParcelCode] = useState('');
 	const [collect, setCollect] = useState('');
 	const [noteDraft, setNoteDraft] = useState('');
 	const [customer, setCustomer] = useState({ name: '', phone: '', email: '' });
@@ -184,8 +185,8 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 
 	function shipOrder() {
 		setBusy(true);
-		api('orders/' + detail.id + '/ship', { method: 'POST', body: { courier } })
-			.then((data) => afterMutation(data, t('orders.shipped')))
+		api('orders/' + detail.id + '/ship', { method: 'POST', body: { courier, tracking_code: courier === 'custom' ? parcelCode.trim() : '' } })
+			.then((data) => afterMutation(data, t(courier === 'custom' ? 'orders.shippedOwn' : 'orders.shipped')))
 			.catch((err) => toastError(err.message))
 			.finally(() => setBusy(false));
 	}
@@ -387,7 +388,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 						</Button>
 					</>
 				) : null}
-				{detail.status === 'confirmed' && canShip ? (
+				{['confirmed', 'paid'].includes(detail.status) && canShip ? (
 					<div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end', gridColumn: '1 / -1' }}>
 						<Select
 							label={t('orders.courier')}
@@ -396,12 +397,20 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 						>
 							{(shipping?.available || []).map((id) => (
 								<option key={id} value={id}>
-									{t('courier.' + id)}
+									{(id === 'custom' && shipping?.couriers?.custom?.name) || t('courier.' + id)}
 								</option>
 							))}
 						</Select>
+						{courier === 'custom' ? (
+							<Input
+								label={t('orders.parcelCode')}
+								value={parcelCode}
+								maxLength={64}
+								onChange={(e) => setParcelCode(e.target.value)}
+							/>
+						) : null}
 						<Button loading={busy} onClick={shipOrder}>
-							{t('orders.bookCourier')}
+							{t(courier === 'custom' ? 'orders.handOver' : 'orders.bookCourier')}
 						</Button>
 					</div>
 				) : null}
@@ -420,11 +429,22 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 						)}
 					</p>
 				) : null}
-				{detail.status === 'shipped' && detail.trackingCode ? (
+				{detail.status === 'shipped' && (detail.trackingCode || detail.courier) ? (
 					<p className="bpr-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>
-						<strong>{t('orders.tracking')}:</strong> {detail.trackingCode}
-						{detail.courier ? ` · ${t('courier.' + detail.courier) || detail.courier}` : ''}
+						<strong>{t(detail.trackingCode ? 'orders.tracking' : 'orders.courier')}:</strong>{' '}
+						{[detail.trackingCode, detail.courierName || detail.courier].filter(Boolean).join(' · ')}
 					</p>
+				) : null}
+				{detail.status === 'shipped' && detail.courier === 'custom' ? (
+					<>
+						<p className="bpr-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>{t('orders.ownCourierHelp')}</p>
+						<Button loading={busy} onClick={() => updateStatus('delivered')}>
+							{t('orders.markDelivered')}
+						</Button>
+						<Button variant="secondary" loading={busy} onClick={() => updateStatus('returned')}>
+							{t('orders.markReturned')}
+						</Button>
+					</>
 				) : null}
 				{detail.method === 'cod' && !detail.codSettled ? (
 					<Button loading={busy} onClick={settleCod}>

@@ -83,26 +83,19 @@ final class GoLive {
             $add('sms_balance', ['ok' => 'ok', 'low' => 'warn', 'empty' => 'fail'][$balance['state']], 'log', ['balance' => (int) floor((float) $balance['balance'])]);
         }
 
-        // Couriers: each one that is on needs its login, and status updates need the webhook secret.
-        $couriers = (array) ($settings['couriers'] ?? []);
-        $courier_keys = [
-            'steadfast' => ['steadfast_api_key', 'steadfast_secret_key'],
-            'pathao' => ['pathao_client_id', 'pathao_client_secret', 'pathao_username', 'pathao_password'],
-            'redx' => ['redx_api_key'],
-        ];
-        $any_courier = false;
-        foreach ($courier_keys as $courier => $keys) {
-            if (empty($couriers[$courier]['enabled'])) {
-                continue;
-            }
-            $any_courier = true;
-            $ready = count(array_filter($keys, $has)) === count($keys);
-            if ($courier !== 'steadfast' && trim((string) ($couriers[$courier]['store_id'] ?? '')) === '') {
-                $ready = false;
-            }
-            $add('courier_' . $courier, $ready ? 'ok' : 'fail', 'payments');
+        // Couriers: one that works is enough, the shop's own included. The others that are
+        // on without their keys are not offered for booking, so they are a fault only
+        // while no courier works. Updates by themselves need the webhook secret.
+        $built_in = array_keys(\Bepari\Shipping\Manager::NAMES);
+        $couriers_on = array_filter(
+            [...$built_in, \Bepari\Shipping\CustomCourier::ID],
+            static fn (string $id): bool => !empty($settings['couriers'][$id]['enabled'])
+        );
+        $couriers_ready = (new \Bepari\Shipping\Manager())->available();
+        foreach ($couriers_ready ?: $couriers_on as $courier) {
+            $add('courier_' . $courier, $couriers_ready !== [] ? 'ok' : 'fail', 'payments', ['name' => \Bepari\Shipping\Manager::label($courier)]);
         }
-        if ($any_courier) {
+        if (array_intersect($couriers_ready ?: $couriers_on, $built_in) !== []) {
             $add('courier_webhook', $has('courier_webhook_secret') ? 'ok' : 'warn', 'payments');
         }
 

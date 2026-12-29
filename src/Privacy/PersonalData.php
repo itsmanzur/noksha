@@ -125,7 +125,7 @@ final class PersonalData {
                 'Total' => $order['total'] . ' ' . $order['currency'],
                 'Payment method' => $order['payment_method'],
                 'Payment transaction ID' => $order['trx_id'],
-                'Courier' => trim($order['courier'] . ' ' . $order['tracking_code']),
+                'Courier' => trim(\Bepari\Shipping\Manager::label((string) $order['courier']) . ' ' . $order['tracking_code']),
                 'Note from the buyer' => $order['customer_note'],
                 'IP address' => $attribution['cip'] ?? '',
                 'Browser' => $attribution['cua'] ?? '',

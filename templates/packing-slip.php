@@ -104,7 +104,7 @@ $render_a4 = static function (array $order) use ($store_name, $money, $format_ad
       </table>
       <div class="ship-meta">
         <?php if (!empty($order['courier'])) : ?>
-          <div><strong>Courier:</strong> <?php echo esc_html($order['courier']); ?></div>
+          <div><strong>Courier:</strong> <?php echo esc_html(($order['courierName'] ?? '') ?: $order['courier']); ?></div>
         <?php endif; ?>
         <?php if (!empty($order['trackingCode'])) : ?>
           <div><strong>Tracking:</strong> <?php echo esc_html($order['trackingCode']); ?></div>

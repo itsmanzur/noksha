@@ -84,6 +84,8 @@ final class Options {
                 'steadfast' => ['enabled' => false],
                 'pathao' => ['enabled' => false, 'store_id' => ''],
                 'redx' => ['enabled' => false, 'store_id' => ''],
+                // The shop's own courier, booked by hand.
+                'custom' => ['enabled' => false, 'name' => '', 'track_url' => ''],
             ],
         ];
     }
@@ -305,6 +307,7 @@ final class Options {
                     'enabled' => !empty($couriers['redx']['enabled']),
                     'store_id' => preg_replace('/\D+/', '', (string) ($couriers['redx']['store_id'] ?? '')) ?? '',
                 ],
+                'custom' => self::custom_courier($couriers['custom'] ?? null, $current['couriers']['custom'] ?? []),
             ],
         ];
 
@@ -358,6 +361,16 @@ final class Options {
         update_option('bepari_onboarding', $onboarding, false);
 
         return self::public_settings();
+    }
+
+    /** @param mixed $input @param mixed $current */
+    private static function custom_courier($input, $current): array {
+        $row = (is_array($input) ? $input : []) + (is_array($current) ? $current : []);
+        return [
+            'enabled' => !empty($row['enabled']),
+            'name' => bepari_clip(sanitize_text_field((string) ($row['name'] ?? '')), 40),
+            'track_url' => \Bepari\Shipping\CustomCourier::clean_url((string) ($row['track_url'] ?? '')),
+        ];
     }
 
     /** @param mixed $input @param mixed $current */

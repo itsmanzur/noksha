@@ -416,6 +416,7 @@ final class Repository {
             'advance' => (float) ($row['advance'] ?? 0),
             'advanceMethod' => (string) ($row['advance_method'] ?? ''),
             'courier' => (string) ($row['courier'] ?? ''),
+            'courierName' => \Bepari\Shipping\Manager::label((string) ($row['courier'] ?? '')),
             'trackingCode' => (string) ($row['tracking_code'] ?? ''),
             'callAttempts' => (int) ($row['call_attempts'] ?? 0),
             'lastCallAt' => (string) ($row['last_call_at'] ?? ''),
