@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from '@wordpress/element';
 import { api } from '../api';
 import { formatMoney, formatNumber, formatRelative } from '../format';
 import { useConfirm, useToast } from '../providers';
-import { Badge, Button, Card, EmptyState, Skeleton, Tabs } from '../ui';
+import { Badge, Button, Card, EmptyState, Skeleton, Tabs, ScreenIcon } from '../ui';
 
 const TYPES = ['sms', 'courier', 'wallet', 'sslcommerz', 'meta'];
 const REASONS = {
@@ -97,6 +97,7 @@ export function Log({ t, locale, go }) {
   return (
     <div className="bpr-screen">
       <header className="bpr-screen-header">
+        <ScreenIcon name="log" />
         <div>
           <h1>{t('log.title')}</h1>
           <p className="bpr-muted">{t('log.help')}</p>

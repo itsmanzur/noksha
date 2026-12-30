@@ -55,7 +55,7 @@ final class WalletVerifier {
             return ['ok' => false, 'message' => 'Wallet API is not configured.'];
         }
 
-        $amount = $advance > 0 ? $advance : (float) ($order['total'] ?? 0);
+        $amount = $advance > 0 ? $advance : Orders::prepaid_amount($order);
         $result = $method === 'manual_bkash'
             ? self::bkash_search($trx, $amount)
             : self::nagad_search($trx, $amount);
@@ -79,7 +79,7 @@ final class WalletVerifier {
         // An advance confirms the order; the courier still collects the rest.
         Orders::update($order_id, $advance > 0
             ? ['status' => 'confirmed', 'trx_verified' => 1]
-            : ['status' => 'paid', 'trx_verified' => 1, 'collect_amount' => 0], true, 'wallet');
+            : ['status' => 'paid', 'trx_verified' => 1], true, 'wallet');
         Orders::update_payment($order_id, [
             'status' => 'paid',
             'transaction_id' => $trx,

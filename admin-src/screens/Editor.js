@@ -5,6 +5,7 @@ import { copyPageLink } from '../share';
 import { Button, Modal, Tabs } from '../ui';
 import { EditorTopBar } from './EditorTopBar';
 import { readableUrl } from '../format';
+import { walletNumberOk } from '../walletNumber';
 import { EditorSectionList } from './EditorSectionList';
 import { Icon, IconButton, SECTION_ICONS } from './editorShared';
 
@@ -186,7 +187,7 @@ function gatewayIssue(method, settings) {
   if (!gateway || !gateway.enabled) {
     return 'off';
   }
-  if ((method === 'manual_bkash' || method === 'manual_nagad') && !gateway.number) {
+  if ((method === 'manual_bkash' || method === 'manual_nagad') && !walletNumberOk(gateway.number)) {
     return 'number';
   }
   if (method === 'sslcommerz' && !settings.ssl_ready) {
@@ -3414,7 +3415,7 @@ function AdvanceFields({ t, checkout, settings, onChange, onSetup }) {
   const set = (partial) => onChange({ ...checkout, advance: { ...advance, ...partial } });
   const gateways = (settings && settings.gateways) || {};
   // A wallet buyers can send to: turned on, with a number (as on the page).
-  const ready = ['manual_bkash', 'manual_nagad'].some((id) => gateways[id] && gateways[id].enabled && String(gateways[id].number || '').trim());
+  const ready = ['manual_bkash', 'manual_nagad'].some((id) => gateways[id] && gateways[id].enabled && walletNumberOk(gateways[id].number));
   return (
     <div className="bpr-group">
       <h3>{t('advance.title')}</h3>

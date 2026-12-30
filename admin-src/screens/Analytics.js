@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
+import { Coins, Eye, ShoppingBag, ShoppingCart } from 'lucide-react';
 import { api, money } from '../api';
 import { formatNumber, formatMoney } from '../format';
 import {
@@ -9,6 +10,8 @@ import {
   Skeleton,
   StatCard,
   Table,
+  RevenueChart,
+  ScreenIcon,
 } from '../ui';
 
 const RANGE_PRESETS = [
@@ -94,6 +97,7 @@ export function Analytics({ t, locale }) {
     return (
       <div className="bpr-screen">
         <header className="bpr-screen-header">
+          <ScreenIcon name="analytics" />
           <h1>{t('analytics.title')}</h1>
         </header>
         <EmptyState
@@ -108,6 +112,7 @@ export function Analytics({ t, locale }) {
   return (
     <div className="bpr-screen">
       <header className="bpr-screen-header">
+        <ScreenIcon name="analytics" />
         <h1>{t('analytics.title')}</h1>
         <div className="bpr-screen-actions">
           <DateRangePicker
@@ -129,10 +134,10 @@ export function Analytics({ t, locale }) {
       {funnel ? (
         <>
           <div className="bpr-kpi-row">
-            <StatCard label={t('analytics.visits')} value={formatNumber(funnel.visits, locale)} />
-            <StatCard label={t('analytics.checkouts')} value={formatNumber(funnel.checkouts, locale)} />
-            <StatCard label={t('analytics.orders')} value={formatNumber(funnel.orders, locale)} />
-            <StatCard label={t('analytics.revenue')} value={formatMoney(funnel.revenue, locale)} />
+            <StatCard icon={Eye} label={t('analytics.visits')} value={formatNumber(funnel.visits, locale)} />
+            <StatCard icon={ShoppingCart} label={t('analytics.checkouts')} value={formatNumber(funnel.checkouts, locale)} />
+            <StatCard icon={ShoppingBag} label={t('analytics.orders')} value={formatNumber(funnel.orders, locale)} />
+            <StatCard icon={Coins} label={t('analytics.revenue')} value={formatMoney(funnel.revenue, locale)} />
           </div>
 
           <Card title={t('analytics.funnel')}>
@@ -159,21 +164,13 @@ export function Analytics({ t, locale }) {
             </p>
           </Card>
 
-          <Card title={t('home.chart')}>
+          <Card title={t('home.chart').replace('{days}', formatNumber(series.length, locale))}>
             {status === 'loading' ? (
               <Skeleton height={220} />
             ) : series.length === 0 ? (
               <p className="bpr-muted">{t('home.emptyPages')}</p>
             ) : (
-              <div className="bpr-bars" style={{ height: 220, alignItems: 'flex-end' }}>
-                {series.map((day) => (
-                  <i
-                    key={day.date}
-                    title={`${day.date} ${money(day.revenue)}`}
-                    style={{ height: `${Math.max(2, (day.revenue / seriesMax) * 100)}%`, flex: 1 }}
-                  />
-                ))}
-              </div>
+              <RevenueChart series={series} locale={locale} label={t('home.chart').replace('{days}', String(series.length))} ordersLabel={t('home.orders')} />
             )}
           </Card>
 

@@ -55,6 +55,7 @@ function bepari_uninstall_site(int $blog_id = 0): void {
         'bepari_tokens',
         'bepari_db_version',
         'bepari_onboarding',
+        'bepari_courier_hooks',
         'bepari_blacklist',
         'bepari_activation_error',
         'bepari_ad_spend',

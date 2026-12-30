@@ -11,18 +11,29 @@ use Bepari\Options;
 use Bepari\Orders\Repository as Orders;
 
 final class Manager {
-    public function get(string $id): ?Courier {
+    public const NAMES = ['steadfast' => 'Steadfast', 'pathao' => 'Pathao', 'redx' => 'RedX'];
+
+    /** The courier's name for people: the shop's own one goes by the name it was given. */
+    public static function label(string $id): string {
+        if (CustomCourier::is_own($id)) {
+            return CustomCourier::name($id);
+        }
+        return self::NAMES[$id] ?? $id;
+    }
+
+    /** @param string $tracking A tracking code typed by the shop; only its own courier uses it. */
+    public function get(string $id, string $tracking = ''): ?Courier {
         return match ($id) {
             'steadfast' => new SteadfastCourier(),
             'pathao' => new PathaoCourier(),
             'redx' => new RedxCourier(),
-            default => null,
+            default => CustomCourier::is_own($id) ? new CustomCourier($id, $tracking) : null,
         };
     }
 
     public function available(): array {
         $ready = [];
-        foreach (['steadfast', 'pathao', 'redx'] as $id) {
+        foreach ([...array_keys(self::NAMES), ...array_column(CustomCourier::listed(), 'id')] as $id) {
             $courier = $this->get($id);
             if ($courier && $courier->ready()) {
                 $ready[] = $id;
@@ -31,7 +42,7 @@ final class Manager {
         return $ready;
     }
 
-    public function book(int $order_id, string $courier_id, bool $force = false): array|\WP_Error {
+    public function book(int $order_id, string $courier_id, bool $force = false, string $tracking = ''): array|\WP_Error {
         $order = Orders::find($order_id);
         if (!$order) {
             return new \WP_Error('bepari_not_found', 'Order not found.', ['status' => 404]);
@@ -46,11 +57,11 @@ final class Manager {
         if (!$force && ($order['consignment_id'] ?? '') !== '') {
             return new \WP_Error(
                 'bepari_already_booked',
-                sprintf('Already booked with %s.', (string) ($order['courier'] ?: 'courier')),
+                sprintf('Already booked with %s.', self::label((string) $order['courier']) ?: 'courier'),
                 ['status' => 409]
             );
         }
-        $courier = $this->get($courier_id);
+        $courier = $this->get($courier_id, $tracking);
         if (!$courier || !$courier->ready()) {
             return new \WP_Error('bepari_courier_not_ready', 'Courier is not configured.', ['status' => 400]);
         }
@@ -80,7 +91,8 @@ final class Manager {
             'courier' => $courier_id,
             'consignment_id' => $result['consignment_id'] ?? '',
             'tracking_code' => $result['tracking_code'] ?? '',
-            'courier_status' => 'booked',
+            // No news comes from the shop's own courier.
+            'courier_status' => CustomCourier::is_own($courier_id) ? '' : 'booked',
         ], true, 'courier');
         $fresh = Orders::find($order_id);
         return Orders::detail($fresh ?: $order);
@@ -89,8 +101,10 @@ final class Manager {
     public static function public_status(): array {
         $settings = Options::settings();
         $secrets = Options::secrets();
+        $available = (new self())->available();
         return [
-            'available' => (new self())->available(),
+            'available' => $available,
+            'names' => array_combine($available, array_map([self::class, 'label'], $available)),
             'couriers' => [
                 'steadfast' => [
                     'enabled' => !empty($settings['couriers']['steadfast']['enabled']),

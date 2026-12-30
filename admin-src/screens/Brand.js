@@ -7,6 +7,7 @@ import {
   Input,
   Select,
   Skeleton,
+  ScreenIcon,
 } from '../ui';
 
 const COLOR_KEYS = ['canvas', 'card', 'text', 'muted', 'border', 'brand', 'brandForeground', 'accent', 'success', 'warning', 'danger'];
@@ -135,6 +136,7 @@ export function Brand({ t, onPreview, locale }) {
   return (
     <form className="bpr-screen" onSubmit={save}>
       <header className="bpr-screen-header">
+        <ScreenIcon name="brand" />
         <div>
           <h1>{t('brand.title')}</h1>
           <p className="bpr-muted">{t('brand.intro')}</p>

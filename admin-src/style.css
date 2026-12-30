@@ -3340,8 +3340,6 @@ a.bpr-btn-ghost {
   gap: 8px;
   max-height: 340px;
   padding: 4px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--bpr-border) transparent;
 }
 .bpr-quick-product {
   align-content: start;

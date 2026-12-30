@@ -12,6 +12,8 @@ import {
   Table,
   Tabs,
   Textarea,
+  Avatar,
+  ScreenIcon,
 } from '../ui';
 
 const PER_PAGE = 20;
@@ -160,12 +162,12 @@ export function Leads({ t, locale }) {
             loading={leadsStatus === 'loading'}
             emptyTitle={t('leads.empty')}
             columns={[
-              { key: 'name', label: t('field.name'), render: (row) => row.name || '—' },
+              { key: 'name', label: t('field.name'), render: (row) => <div className="bpr-person"><Avatar name={row.name} /><strong>{row.name || '—'}</strong></div> },
               {
                 key: 'phone',
                 label: t('orders.phone'),
                 render: (row) => (
-                  <div className="bpr-phone-actions">
+                  <div className="bpr-person-actions is-inline">
                     <span>{row.phone}</span>
                     {telHref(row.phone) ? (
                       <a href={telHref(row.phone)} className="bpr-ui-link" aria-label={t('orders.phone')}>
@@ -282,6 +284,7 @@ export function Leads({ t, locale }) {
   return (
     <div className="bpr-screen">
       <header className="bpr-screen-header">
+        <ScreenIcon name="leads" />
         <div>
           <h1>{t('leads.title')}</h1>
           <p className="bpr-muted">{t('leads.help')}</p>

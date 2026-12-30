@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from '@wordpress/element';
+import { Banknote } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -11,24 +12,116 @@ import {
   Skeleton,
   Textarea,
   Toggle,
+  ScreenIcon,
 } from '../ui';
+import { walletNumberOk } from '../walletNumber';
+import { formatRelative } from '../format';
 import { api } from '../api';
 import { useToast } from '../providers';
 
 const GATEWAYS = ['cod', 'manual_bkash', 'manual_nagad', 'sslcommerz'];
-const COURIERS = ['steadfast', 'pathao', 'redx'];
+const COURIERS = ['steadfast', 'pathao', 'redx', 'custom'];
 
-function generateSecret() {
-  const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  let secret = '';
-  for (let i = 0; i < 32; i += 1) {
-    secret += chars[Math.floor(Math.random() * chars.length)];
+// Couriers shops here often use beside the connected ones: one tap instead of typing.
+const COMMON_OWN = ['Sundarban', 'AJR', 'SA Paribahan', 'Janani'];
+
+/** The shop's own couriers: a name each, and a tracking link where there is one. */
+function OwnCouriers({ t, setting, onChange }) {
+  const list = setting?.list || [];
+  // Kept with the setting: a name typed but not added is still saved.
+  const draft = setting?.draft || '';
+  const setDraft = (value) => onChange({ draft: value });
+  const has = (name) => list.some((row) => row.name.trim().toLowerCase() === name.trim().toLowerCase());
+  const save = (next, partial = {}) => onChange({ list: next, enabled: next.length > 0, ...partial });
+  const add = (name) => {
+    const clean = name.trim();
+    if (clean && !has(clean)) {
+      save(list.concat({ id: '', name: clean, track_url: '' }), name === draft ? { draft: '' } : {});
+    } else {
+      setDraft('');
+    }
+  };
+  const edit = (index, partial) => onChange({ list: list.map((row, i) => (i === index ? { ...row, ...partial } : row)) });
+  return (
+    <div className="bpr-detail-stack">
+      <p className="bpr-muted" style={{ margin: 0 }}>{t('payments.customHelp')}</p>
+      {list.map((row, index) => (
+        <div className="bpr-own-courier" key={row.id || 'new' + index}>
+          <div className="bpr-own-courier-head">
+            <Input label={t('payments.customName')} maxLength={40} value={row.name} onChange={(e) => edit(index, { name: e.target.value })} />
+            <Button type="button" variant="ghost" size="sm" onClick={() => save(list.filter((_, i) => i !== index))}>{t('payments.customRemove')}</Button>
+          </div>
+          <Input
+            label={t('payments.customTrack')}
+            inputMode="url"
+            placeholder="https://example.com/track/{code}"
+            value={row.track_url || ''}
+            onChange={(e) => edit(index, { track_url: e.target.value })}
+          />
+        </div>
+      ))}
+      {list.length ? <p className="bpr-muted" style={{ margin: 0 }}>{t('payments.customTrackHelp')}</p> : null}
+      <div className="bpr-own-courier-head">
+        <Input
+          label={t('payments.customAdd')}
+          placeholder={t('payments.customNameExample')}
+          maxLength={40}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              add(draft);
+            }
+          }}
+        />
+        <Button type="button" variant="secondary" onClick={() => add(draft)}>{t('payments.customAddButton')}</Button>
+      </div>
+      <div className="bpr-own-courier-common">
+        {COMMON_OWN.filter((name) => !has(name)).map((name) => (
+          <Button key={name} type="button" variant="secondary" size="sm" onClick={() => add(name)}>+ {name}</Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** What to paste into the courier's own panel, so "delivered" and "returned" come in by themselves. */
+function CourierUpdates({ t, id, hook, locale }) {
+  if (!hook) {
+    return null;
   }
-  return secret;
+  const ago = (time) => formatRelative(new Date(time * 1000), locale);
+  const refused = hook.refused > hook.ok;
+  return (
+    <section className="bpr-courier-updates">
+      <h3>{t('payments.updates')}</h3>
+      <p className="bpr-muted">{t('payments.updates.' + id)}</p>
+      <CopyField label={t('payments.updatesUrl')} value={hook.url} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} />
+      {hook.key ? <CopyField label={t('payments.updatesKey.' + id)} value={hook.key} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} /> : null}
+      <p className="bpr-courier-updates-state">
+        <Badge variant={refused ? 'warning' : hook.ok ? 'success' : 'default'}>
+          {refused
+            ? t('payments.updatesRefused').replace('{when}', ago(hook.refused))
+            : hook.ok
+              ? t('payments.updatesOk').replace('{when}', ago(hook.ok))
+              : t('payments.updatesNone')}
+        </Badge>
+      </p>
+    </section>
+  );
+}
+
+/** The wallet's or courier's initial in the colour buyers know it by; not its logo. */
+function ProviderMark({ id, label }) {
+  return (
+    <span className="bpr-provider-mark" aria-hidden="true">
+      {id === 'cod' ? <Banknote size={20} /> : String(label).trim().charAt(0)}
+    </span>
+  );
 }
 
 export function Payments({ t, onSandbox, locale }) {
-  void locale;
   const { success } = useToast();
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
@@ -90,10 +183,12 @@ export function Payments({ t, onSandbox, locale }) {
     if (id === 'sslcommerz') {
       return settings.ssl_ready && settings.sslcommerz_store_id ? 'ready' : 'needs';
     }
-    // Buyers see a wallet as soon as it has a number; automatic checking is extra.
+    // Buyers see a wallet as soon as it has a right number; automatic checking is extra.
     if (id === 'manual_bkash' || id === 'manual_nagad') {
-      return String(settings.gateways?.[id]?.number || '').trim() ? 'ready' : 'needs';
+      return walletNumberOk(settings.gateways?.[id]?.number) ? 'ready' : 'needs';
     }
+    // The shop's own couriers need only a name.
+    if (id === 'custom') return (settings.couriers?.custom?.list || []).some((row) => row.name.trim()) ? 'ready' : 'needs';
     if (settings.shipping?.couriers?.[id]?.ready) return 'ready';
     return 'needs';
   }
@@ -109,8 +204,16 @@ export function Payments({ t, onSandbox, locale }) {
     if (!settings) return;
     setSaving(true);
     setError('');
+    const own = settings.couriers?.custom || {};
+    const typed = String(own.draft || '').trim();
     const body = {
       ...settings,
+      couriers: {
+        ...settings.couriers,
+        custom: typed
+          ? { enabled: true, list: (own.list || []).concat({ id: '', name: typed, track_url: '' }) }
+          : { enabled: Boolean(own.enabled), list: own.list || [] },
+      },
       sslcommerz_store_passwd: password,
       sms_api_key: smsKey,
       ...courierSecrets,
@@ -138,12 +241,17 @@ export function Payments({ t, onSandbox, locale }) {
       ? Boolean(settings.couriers?.[id]?.enabled)
       : Boolean(settings.gateways?.[id]?.enabled);
     return (
-      <div key={id} className="bpr-provider-card">
+      <div key={id} className={'bpr-provider-card is-' + id + (enabled ? ' is-on' : '')}>
         <div className="bpr-provider-head">
+          <ProviderMark id={id} label={providerLabel(id)} />
           <strong>{providerLabel(id)}</strong>
-          <Badge>{statusLabel(providerStatus(id))}</Badge>
+          <Badge variant={{ ready: 'success', needs: 'warning' }[providerStatus(id)] || 'default'}>{statusLabel(providerStatus(id))}</Badge>
         </div>
-        <p className="bpr-muted bpr-provider-about">{t('payments.about.' + id)}</p>
+        <p className="bpr-muted bpr-provider-about">
+          {id === 'custom' && (settings.couriers?.custom?.list || []).length
+            ? settings.couriers.custom.list.map((row) => row.name).join(', ')
+            : t('payments.about.' + id)}
+        </p>
         <Toggle
           checked={enabled}
           onChange={(checked) => {
@@ -276,6 +384,7 @@ export function Payments({ t, onSandbox, locale }) {
             onChange={(v) => setCourierSecrets({ ...courierSecrets, steadfast_secret_key: v })}
             saved={false}
           />
+          <CourierUpdates t={t} id="steadfast" hook={settings.courierHooks?.steadfast} locale={locale} />
         </div>
       );
     }
@@ -310,8 +419,12 @@ export function Payments({ t, onSandbox, locale }) {
             onChange={(v) => setCourierSecrets({ ...courierSecrets, pathao_password: v })}
             saved={false}
           />
+          <CourierUpdates t={t} id="pathao" hook={settings.courierHooks?.pathao} locale={locale} />
         </div>
       );
+    }
+    if (drawerId === 'custom') {
+      return <OwnCouriers t={t} setting={settings.couriers?.custom} onChange={(partial) => patchCourier('custom', partial)} />;
     }
     if (drawerId === 'redx') {
       return (
@@ -327,11 +440,12 @@ export function Payments({ t, onSandbox, locale }) {
             onChange={(v) => setCourierSecrets({ ...courierSecrets, redx_api_key: v })}
             saved={settings.shipping?.couriers?.redx?.has_keys}
           />
+          <CourierUpdates t={t} id="redx" hook={settings.courierHooks?.redx} locale={locale} />
         </div>
       );
     }
     return null;
-  }, [settings, drawerId, password, courierSecrets, sslMissing, t]);
+  }, [settings, drawerId, password, courierSecrets, sslMissing, t, locale]);
 
   if (status === 'loading' && !settings) {
     return (
@@ -356,6 +470,7 @@ export function Payments({ t, onSandbox, locale }) {
   return (
     <form className="bpr-screen" onSubmit={save}>
       <header className="bpr-screen-header">
+        <ScreenIcon name="payments" />
         <div>
           <h1>{t('payments.title')}</h1>
           <p className="bpr-muted">{t('payments.intro')}</p>
@@ -393,23 +508,6 @@ export function Payments({ t, onSandbox, locale }) {
           label={t('payments.sandboxMode')}
         />
         <p className="bpr-muted">{t(settings.sandbox ? 'payments.sandboxHelp' : 'payments.liveWarning')}</p>
-      </Card>
-
-      <Card title={t('payments.webhooks')}>
-        <p className="bpr-muted">{t('payments.webhooksHelp')}</p>
-        <p className="bpr-muted">{t('payments.webhookHeader')}</p>
-        <SecretField
-          label={t('payments.webhookSecret')}
-          value={courierSecrets.courier_webhook_secret || ''}
-          onChange={(v) => setCourierSecrets({ ...courierSecrets, courier_webhook_secret: v })}
-          saved={settings.has_courier_webhook_secret}
-        />
-        <Button type="button" variant="ghost" onClick={() => setCourierSecrets({ ...courierSecrets, courier_webhook_secret: generateSecret() })}>
-          {t('payments.generateSecret')}
-        </Button>
-        {(settings.webhookUrls ? Object.entries(settings.webhookUrls) : []).map(([id, url]) => (
-          <CopyField key={id} label={t('courier.' + id)} value={url} />
-        ))}
       </Card>
 
       <Card title={t('payments.smsBlock')}>

@@ -160,11 +160,13 @@ final class TrackOrder {
         $code = (string) ($order['tracking_code'] ?? '');
         $courier = (string) ($order['courier'] ?? '');
         $courier_html = '';
-        if ($code !== '') {
+        $courier_name = \Bepari\Shipping\Manager::label($courier);
+        // The shop's own courier may give no code.
+        if ($code !== '' || \Bepari\Shipping\CustomCourier::is_own($courier)) {
             $link = Sms::track_link($courier, $code, (string) $order['phone']);
             $courier_html = '<dl class="bpr-t-dl">'
-                . '<div><dt>' . $say('track_courier') . '</dt><dd>' . esc_html(Sms::COURIERS[$courier] ?? $courier) . '</dd></div>'
-                . '<div><dt>' . $say('track_code') . '</dt><dd>' . esc_html($code) . '</dd></div>'
+                . '<div><dt>' . $say('track_courier') . '</dt><dd>' . esc_html($courier_name) . '</dd></div>'
+                . ($code !== '' ? '<div><dt>' . $say('track_code') . '</dt><dd>' . esc_html($code) . '</dd></div>' : '')
                 . '</dl>'
                 . ($link !== '' ? '<p><a href="' . esc_url($link) . '" target="_blank" rel="noopener">' . $say('track_courier_link') . '</a></p>' : '');
         }

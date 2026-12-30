@@ -166,7 +166,7 @@ final class Upsell {
      */
     public static function stats(int $page_id, int $days = 30): array {
         global $wpdb;
-        $since = wp_date('Y-m-d H:i:s', current_time('timestamp') - $days * DAY_IN_SECONDS);
+        $since = wp_date('Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS);
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT upsell, COUNT(*) AS n FROM %i WHERE page_id = %d AND created_at >= %s AND upsell <> '' GROUP BY upsell",
             Repository::table(),

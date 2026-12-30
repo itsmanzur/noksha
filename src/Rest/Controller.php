@@ -922,10 +922,10 @@ final class Controller {
         if (Orders::trx_exists($order['trx_id'], (int) $order['id'])) {
             return new \WP_Error('bepari_trx_duplicate', 'This TrxID is already used on another order.', ['status' => 409]);
         }
-        // Wallet already paid in full by default — courier must not collect the total again.
+        // Already paid by wallet: without an amount typed by the shop, the courier collects only what is left.
         $collect = $request->has_param('collect_amount')
             ? round((float) $request->get_param('collect_amount'), 2)
-            : 0.0;
+            : Orders::collect_once_paid($order);
         if ($collect < 0 || $collect > (float) $order['total']) {
             return new \WP_Error('bepari_invalid_collect', 'Collect amount must be between 0 and the order total.', ['status' => 400]);
         }
@@ -1041,7 +1041,7 @@ final class Controller {
         $params = $this->params($request);
         $courier = sanitize_key((string) ($params['courier'] ?? ''));
         $force = !empty($params['force']);
-        return (new Shipping())->book((int) $request['id'], $courier, $force);
+        return (new Shipping())->book((int) $request['id'], $courier, $force, (string) ($params['tracking_code'] ?? ''));
     }
 
     public function print_order(\WP_REST_Request $request) {

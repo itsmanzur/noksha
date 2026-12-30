@@ -8,7 +8,7 @@
 namespace Bepari;
 
 final class Activator {
-    public const DB_VERSION = '19';
+    public const DB_VERSION = '20';
 
     /** @var array<string, int> Table suffix → minimum DB version that created it. */
     private const TABLE_SINCE = [
@@ -81,7 +81,7 @@ final class Activator {
         self::$installing = true;
         self::migrate_event_column();
         self::migrate_order_columns();
-        self::migrate_v8_wallet_collect();
+        self::migrate_paid_collect();
         \Bepari\Fraud\Blacklist::migrate_from_option();
         // v12: drafts could share a published page's slug and hide it (404).
         \Bepari\Pages\Repository::fix_duplicate_slugs();
@@ -144,7 +144,7 @@ final class Activator {
         self::$installing = true;
         self::migrate_event_column();
         self::migrate_order_columns();
-        self::migrate_v8_wallet_collect();
+        self::migrate_paid_collect();
         // v17: orders from before already had their Purchase at the order.
         if ($installed !== '' && (int) $installed < 17) {
             global $wpdb;
@@ -168,9 +168,10 @@ final class Activator {
     }
 
     /**
-     * Wallet orders already verified must not collect full COD at courier.
+     * Orders already paid by wallet or online must not collect the full total at the courier.
+     * Only a full total is reset: a smaller amount is what is really left to collect.
      */
-    private static function migrate_v8_wallet_collect(): void {
+    private static function migrate_paid_collect(): void {
         global $wpdb;
         $table = $wpdb->prefix . 'bepari_orders';
         $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
@@ -179,11 +180,11 @@ final class Activator {
         }
         $rows = $wpdb->get_results(
             "SELECT id FROM {$table}
-             WHERE payment_method IN ('manual_bkash','manual_nagad')
+             WHERE payment_method IN ('manual_bkash','manual_nagad','sslcommerz')
                AND trx_verified = 1
                AND status IN ('paid','confirmed')
                AND (consignment_id = '' OR consignment_id IS NULL)
-               AND collect_amount > 0",
+               AND collect_amount > 0 AND collect_amount >= total",
             ARRAY_A
         );
         if (!is_array($rows) || $rows === []) {
@@ -195,7 +196,7 @@ final class Activator {
                 continue;
             }
             $wpdb->update($table, ['collect_amount' => 0, 'updated_at' => current_time('mysql')], ['id' => $id]);
-            \Bepari\Orders\Repository::add_note($id, 'collect amount reset to 0 (wallet already paid)');
+            \Bepari\Orders\Repository::add_note($id, 'collect amount reset to 0 (already paid)');
         }
     }
 
@@ -279,10 +280,12 @@ final class Activator {
             $exists = $wpdb->get_var("SHOW COLUMNS FROM {$table} LIKE '{$name}'");
             if (!$exists) {
                 $wpdb->query("ALTER TABLE {$table} ADD COLUMN {$name} {$definition}");
+                if ($name === 'collect_amount') {
+                    // Only when the column is new: later, 0 means there is nothing left to collect.
+                    $wpdb->query("UPDATE {$table} SET collect_amount = total");
+                }
             }
         }
-        // An order whose advance covered everything keeps collecting nothing.
-        $wpdb->query("UPDATE {$table} SET collect_amount = total WHERE collect_amount = 0 AND total > 0 AND advance = 0");
         $wpdb->query("UPDATE {$table} SET cod_settled = 0 WHERE cod_settled IS NULL");
 
         // v14: the reminder SMS to leads, and the order a lead turned into.

@@ -3,7 +3,7 @@ Contributors: bepari
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.6.3
+Stable tag: 0.6.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -148,6 +148,42 @@ BulkSMSBD for SMS; Steadfast, Pathao and RedX for parcels. Each needs your own a
 Landing pages load only Bepari's own scripts. Add that plugin's shortcode with a Shortcode section, which keeps every script on that page, or turn off Settings > Advanced > "Fast landing pages".
 
 == Changelog ==
+
+= 0.6.10 =
+* Your own couriers can be several (Sundarban, AJR and so on); choose one for each order.
+* Fix: parcel updates from Steadfast, Pathao and RedX now get in. Each courier proves itself in its own way, with its own key. The address and key to paste are under Payments & couriers > Set up, with the time of the last update.
+* Any shipped order can be marked delivered or returned by hand.
+
+= 0.6.9 =
+* New: your own courier. Add its name (and a tracking link) in Payments & couriers, then ship orders with it and mark them delivered or returned yourself. No API key needed.
+* Once one courier is ready, Go live and Home no longer show an error for the others. RedX without a store ID is no longer offered for booking.
+* An order already paid can be shipped from its own screen too.
+
+= 0.6.8 =
+* Email, number, password, date and search boxes look like every other box, with more room around labels and help text. Copy buttons sit beside their box.
+
+= 0.6.7 =
+* Fix: the top of the order panel was hidden under WordPress's bar.
+* Every scrolling part of Bepari's screens has the same slim scrollbar in the brand's colour.
+* Fix: "6 hours ago" on a new order: ages followed the browser's clock instead of the site's time zone.
+* Once one payment method is ready, Go live and Home no longer show an error for the others you have not set up. With none ready, there is one clear error.
+* Buyers are offered only the methods that are ready: a mistyped bKash or Nagad number is hidden from the order form and stays red until it is right.
+
+= 0.6.6 =
+* Fix: an order already paid by bKash, Nagad or SSLCommerz is no longer collected again by the courier; only what is still due is. The update also sets this right on paid orders that are not shipped yet, and leaves a note on each.
+* Fix: only a courier's final "delivered" finishes an order. "Undelivered", "out for delivery", "delivery failed" and "returning" do not.
+* Fix: a made-up SSLCommerz cancel or fail address can no longer cancel an order.
+* Fix: reports, lead reminders and repeat-buyer checks were off by the site's time zone.
+
+= 0.6.5 =
+* Bepari's menu has a slim scrollbar and no longer runs below the window; the shop's name and the collapse button stay in place while the list scrolls.
+* Fix: on long screens WordPress's own menu kept scrolling and left an empty gap under it.
+
+= 0.6.4 =
+* A new look for the dashboard. Home opens with what is waiting: calls, today's leads and COD to collect.
+* Orders: buyer initials, call and WhatsApp buttons, coloured order states and wallets. The risk column is gone; an order that needs a check says so under its status, and the risk filter stays.
+* The revenue chart shows amounts per day; the number of orders appears when a day is pointed at.
+* Fix: the bars of "From visit to order" were drawn too short, headings were unreadable in dark mode, and pages were wider than a phone's screen.
 
 = 0.6.3 =
 * Settings > Tracking is new: numbered steps for the Pixel ID, the Conversions API token, a connection check and when a sale counts, each with short directions to where the value is found. A line at the top says whether tracking works.

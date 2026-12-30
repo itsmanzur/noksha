@@ -26,7 +26,7 @@ final class SslCommerzGateway implements Gateway {
         $base = !empty($settings['sandbox'])
             ? 'https://sandbox.sslcommerz.com'
             : 'https://securepay.sslcommerz.com';
-        $return = rest_url('bepari/v1/sslcommerz/return');
+        $return = add_query_arg('bpr_sig', self::signature($order), rest_url('bepari/v1/sslcommerz/return'));
         $body = [
             'store_id' => $secrets['sslcommerz_store_id'],
             'store_passwd' => $secrets['sslcommerz_store_passwd'],
@@ -83,7 +83,14 @@ final class SslCommerzGateway implements Gateway {
             return home_url('/');
         }
         $page = get_permalink((int) $order['page_id']) ?: home_url('/');
+        // Only the addresses given to SSLCommerz carry this. Without it anyone who knows an order
+        // number could cancel the order. A payment needs no signature: SSLCommerz itself confirms it.
+        $ours = hash_equals(self::signature($order), (string) $request->get_param('bpr_sig'));
+        $paid = $order['status'] === 'paid' || (int) ($order['trx_verified'] ?? 0) === 1;
         if ($result === 'cancel') {
+            if (!$ours || $paid) {
+                return $page;
+            }
             if ($order['status'] === 'pending') {
                 Repository::update((int) $order['id'], ['status' => 'cancelled'], true, 'sslcommerz');
                 Repository::update_payment((int) $order['id'], ['status' => 'cancelled']);
@@ -92,8 +99,11 @@ final class SslCommerzGateway implements Gateway {
         }
         $val_id = sanitize_text_field((string) $request->get_param('val_id'));
         if ($result === 'fail' || $val_id === '' || !$this->verify($val_id, $order)) {
+            if (!$ours || $paid) {
+                return $page;
+            }
             // A declined card is the buyer's matter; a "success" that does not check out is the shop's.
-            if ($result === 'success' && $order['status'] !== 'paid') {
+            if ($result === 'success') {
                 self::log_failure($order, 'not_validated');
             }
             Repository::update_payment((int) $order['id'], ['status' => 'failed']);
@@ -156,17 +166,18 @@ final class SslCommerzGateway implements Gateway {
             return false;
         }
         $amount = (float) ($decoded['currency_amount'] ?? $decoded['amount'] ?? 0);
-        return abs($amount - (float) $order['total']) < 0.5;
+        return abs($amount - Repository::prepaid_amount($order)) < 0.5;
     }
 
     private function mark_paid(array $order, string $val_id): void {
-        if ($order['status'] === 'paid') {
+        // SSLCommerz can report one payment several times, also after the order has moved on.
+        if ($order['status'] === 'paid' || ((int) ($order['trx_verified'] ?? 0) === 1 && (string) $order['trx_id'] === $val_id)) {
             return;
         }
         $id = (int) $order['id'];
         if (!Repository::can_transition((string) $order['status'], 'paid')) {
             // Money arrived for a closed order (e.g. customer cancelled first). Record it and flag for refund.
-            Repository::update($id, ['trx_id' => $val_id, 'trx_verified' => 1], false, 'sslcommerz');
+            Repository::update($id, ['trx_id' => $val_id, 'trx_verified' => 1, 'collect_amount' => Repository::collect_once_paid($order)], false, 'sslcommerz');
             Repository::update_payment($id, ['status' => 'paid', 'transaction_id' => $val_id]);
             Repository::add_note($id, sprintf(
                 'ALERT: SSLCommerz payment %s received for a %s order. Refund the customer or reinstate the order manually.',
@@ -207,6 +218,13 @@ final class SslCommerzGateway implements Gateway {
         if ($number === '') {
             return null;
         }
-        return Repository::find_by_number($number);
+        $order = Repository::find_by_number($number);
+        // A cash or wallet order never goes through SSLCommerz.
+        return $order && $order['payment_method'] === 'sslcommerz' ? $order : null;
+    }
+
+    /** Proof that a return address was made here, for this order. */
+    private static function signature(array $order): string {
+        return substr(hash_hmac('sha256', 'sslcommerz|' . $order['order_number'] . '|' . $order['id'], wp_salt('auth')), 0, 20);
     }
 }

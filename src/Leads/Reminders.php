@@ -71,7 +71,8 @@ final class Reminders {
         }
         global $wpdb;
         $table = Repository::table();
-        $now = current_time('timestamp');
+        // wp_date() moves to the site's time zone itself, so it starts from plain UTC time.
+        $now = time();
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT * FROM {$table} WHERE converted = 0 AND reminded_at IS NULL AND reminder_skipped = 0 AND created_at <= %s AND created_at >= %s ORDER BY id LIMIT %d",
             wp_date('Y-m-d H:i:s', $now - self::delay() * MINUTE_IN_SECONDS),
@@ -178,7 +179,7 @@ final class Reminders {
         global $wpdb;
         $leads = Repository::table();
         $orders = \Bepari\Orders\Repository::table();
-        $since = wp_date('Y-m-d H:i:s', current_time('timestamp') - $days * DAY_IN_SECONDS);
+        $since = wp_date('Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS);
         $row = $wpdb->get_row($wpdb->prepare(
             "SELECT COUNT(DISTINCT o.id) AS orders, COALESCE(SUM(o.total), 0) AS revenue
              FROM {$leads} l INNER JOIN {$orders} o ON o.id = l.order_id

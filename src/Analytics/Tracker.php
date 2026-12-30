@@ -86,7 +86,7 @@ final class Tracker {
     public static function reach_report(int $page_id, int $days): array {
         global $wpdb;
         $days = in_array($days, [1, 7, 14, 30], true) ? $days : 7;
-        $start = wp_date('Y-m-d 00:00:00', current_time('timestamp') - ($days - 1) * DAY_IN_SECONDS);
+        $start = wp_date('Y-m-d 00:00:00', time() - ($days - 1) * DAY_IN_SECONDS);
         $table = self::table();
         $visits = (int) $wpdb->get_var($wpdb->prepare(
             "SELECT COUNT(DISTINCT session_id) FROM %i WHERE page_id = %d AND event_name = 'page_view' AND created_at >= %s AND session_id <> ''",
@@ -143,7 +143,8 @@ final class Tracker {
 
     public static function report(int $days): array {
         $days = in_array($days, [1, 7, 14, 30], true) ? $days : 7;
-        $now = current_time('timestamp');
+        // wp_date() moves to the site's time zone itself, so it starts from plain UTC time.
+        $now = time();
         $start = wp_date('Y-m-d 00:00:00', $now - ($days - 1) * DAY_IN_SECONDS);
         $today = wp_date('Y-m-d 00:00:00', $now);
         $prev_start = wp_date('Y-m-d 00:00:00', $now - (2 * $days - 1) * DAY_IN_SECONDS);

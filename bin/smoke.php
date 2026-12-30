@@ -180,6 +180,197 @@ check(str_contains($html, 'Smoke mustard') || str_contains($html, 'Pure mustard 
 check(str_contains($html, 'data-geo="division"'), 'checkout renders address fields');
 
 // ---- WooCommerce products on a landing page ----
+// ---- Money, courier words, return addresses and the clock ----
+(static function () use ($id): void {
+    global $wpdb;
+    $zone = [get_option('timezone_string'), get_option('gmt_offset')];
+    $heard = get_option('bepari_courier_hooks');
+    update_option('timezone_string', 'Asia/Dhaka');
+    $settings = static function ($value) {
+        $value['gateways']['manual_bkash'] = ['enabled' => true, 'number' => '01711000000', 'auto_verify' => true];
+        $value['sms']['enabled'] = true;
+        $value['sms']['events']['abandoned']['enabled'] = true;
+        $value['sms']['reminder_delay'] = 60;
+        return $value;
+    };
+    $secrets = static fn ($value) => ['sslcommerz_store_id' => 's', 'sslcommerz_store_passwd' => 'p', 'bkash_app_key' => 'k', 'bkash_app_secret' => 'k',
+        'bkash_username' => 'k', 'bkash_password' => 'k', 'sms_api_key' => 'k', 'courier_webhook_secret' => 'hook'] + (array) $value;
+    $answer = [];
+    $asked = [];
+    $http = static function ($pre, $args, $url) use (&$answer, &$asked) {
+        $asked[] = ['url' => $url, 'body' => $args['body'] ?? null];
+        return ['response' => ['code' => 200, 'message' => 'OK'], 'headers' => [], 'cookies' => [], 'body' => wp_json_encode($answer + ['id_token' => 't', 'response_code' => 202])];
+    };
+    add_filter('option_bepari_settings', $settings);
+    add_filter('option_bepari_secrets', $secrets);
+    add_filter('pre_http_request', $http, 10, 3);
+
+    $made = [];
+    $make = static function (string $method, string $status, array $more = []) use (&$made, $id): array {
+        $number = Orders::next_number();
+        $row = Orders::insert($more + ['page_id' => $id, 'order_number' => $number, 'status' => $status, 'customer_name' => 'Money check', 'phone' => '01799' . wp_rand(100000, 999999),
+            'payment_method' => $method, 'currency' => 'BDT', 'subtotal' => 1000, 'total' => 1000, 'collect_amount' => 1000, 'qty' => 1, 'risk' => 'ok', 'language' => 'en'],
+            ['name' => 'Mustard', 'qty' => 1, 'price' => 1000]);
+        Orders::add_payment(['order_id' => $row, 'gateway' => $method, 'amount' => 1000, 'status' => 'pending']);
+        $made[] = $row;
+        return Orders::find($row);
+    };
+    $collect = static fn (array $order): float => (float) Orders::find((int) $order['id'])['collect_amount'];
+    $status = static fn (array $order): string => (string) Orders::find((int) $order['id'])['status'];
+    $offer = static fn (array $order) => Orders::update((int) $order['id'], ['total' => 1200, 'collect_amount' => 1200]);
+    $gateway = new Bepari\Payments\SslCommerzGateway();
+    $valid = static fn (array $order): array => ['status' => 'VALID', 'tran_id' => $order['order_number'], 'currency_type' => 'BDT', 'currency_amount' => '1000.00'];
+    $request = static function (array $params): WP_REST_Request {
+        $request = new WP_REST_Request('POST', '/bepari/v1/x');
+        foreach ($params as $key => $value) {
+            $request->set_param($key, $value);
+        }
+        return $request;
+    };
+
+    $ssl = $make('sslcommerz', 'pending');
+    $answer = $valid($ssl);
+    check($gateway->handle_ipn($request(['tran_id' => $ssl['order_number'], 'val_id' => 'V1'])) === 200 && $status($ssl) === 'paid' && $collect($ssl) === 0.0, 'paid online: the courier collects nothing');
+    Orders::update((int) $ssl['id'], ['status' => 'confirmed']);
+    $offer($ssl);
+    Orders::update((int) $ssl['id'], ['collect_amount' => 200]);
+    $gateway->handle_ipn($request(['tran_id' => $ssl['order_number'], 'val_id' => 'V1']));
+    check($status($ssl) === 'confirmed' && $collect($ssl) === 200.0, 'the same payment reported again changes nothing');
+
+    $wallet = $make('manual_bkash', 'awaiting_payment', ['trx_id' => 'SMOKE' . wp_rand(10000, 99999)]);
+    $offer($wallet);
+    $answer = ['transactionStatus' => 'Completed', 'amount' => '1000'];
+    $verified = Bepari\Payments\WalletVerifier::verify_order((int) $wallet['id']);
+    check(!empty($verified['verified']) && $status($wallet) === 'paid' && $collect($wallet) === 200.0, 'bKash checked after a later offer: only the offer is left to collect');
+
+    $before = get_current_user_id();
+    $admin = get_users(['role' => 'administrator', 'number' => 1])[0] ?? null;
+    wp_set_current_user($admin ? $admin->ID : 0);
+    foreach ([[[], [], 0.0, 'nothing'], [['collect_amount' => 300], [], 300.0, 'the amount the shop saved'], [[], ['collect_amount' => 150], 150.0, 'the amount the shop typed']] as [$saved, $typed, $left, $what]) {
+        $hand = $make('manual_bkash', 'awaiting_payment', $saved + ['trx_id' => 'SMOKE' . wp_rand(100000, 999999)]);
+        $call = new WP_REST_Request('POST', '/bepari/v1/orders/' . $hand['id'] . '/confirm-trx');
+        $call->set_header('content-type', 'application/json');
+        $call->set_body((string) wp_json_encode((object) $typed));
+        $done = rest_do_request($call);
+        check($done->get_status() === 200 && $status($hand) === 'paid' && $collect($hand) === $left, '"payment received" leaves the courier ' . $what);
+    }
+    wp_set_current_user($before);
+    $cod = $make('cod', 'confirmed');
+    Orders::update((int) $cod['id'], ['status' => 'paid']);
+    check($collect($cod) === 1000.0, 'cash on delivery keeps its amount');
+
+    // Turning the plugin off and on.
+    Orders::update((int) $wallet['id'], ['collect_amount' => 0]);
+    $old = $make('sslcommerz', 'paid', ['trx_verified' => 1]);
+    Bepari\Activator::activate();
+    check($collect($wallet) === 0.0 && $collect($ssl) === 200.0 && $collect($cod) === 1000.0, 'activating again keeps what is left to collect');
+    check($collect($old) === 0.0, 'an order paid online before the fix is put right');
+
+    // Return addresses.
+    $answer = [];
+    $cash = $make('cod', 'pending');
+    $gateway->handle_return($request(['tran_id' => $cash['order_number'], 'result' => 'cancel']));
+    check($status($cash) === 'pending', 'a made-up cancel address does not touch a cash order');
+    $card = $make('sslcommerz', 'pending');
+    $gateway->handle_return($request(['tran_id' => $card['order_number'], 'result' => 'cancel']));
+    $gateway->handle_return($request(['tran_id' => $card['order_number'], 'result' => 'cancel', 'bpr_sig' => 'guess']));
+    $gateway->handle_return($request(['tran_id' => $ssl['order_number'], 'result' => 'fail']));
+    check($status($card) === 'pending' && Orders::payment((int) $ssl['id'])['status'] === 'paid', 'nor an online one, nor a payment already made');
+    $asked = [];
+    $answer = ['status' => 'SUCCESS', 'GatewayPageURL' => 'https://example.com/pay'];
+    $gateway->start($card + ['product_name' => 'Mustard'], []);
+    parse_str((string) wp_parse_url((string) ($asked[0]['body']['cancel_url'] ?? ''), PHP_URL_QUERY), $query);
+    $gateway->handle_return($request(['tran_id' => $card['order_number']] + $query));
+    check($status($card) === 'cancelled', 'the buyer\'s own cancel button still works');
+
+    // Courier words.
+    $parcel = $make('cod', 'shipped', ['courier' => 'pathao', 'consignment_id' => 'SMOKE' . wp_rand(100000, 999999)]);
+    $hook = static function (string $word) use ($parcel, $request, $status): string {
+        $call = $request(['consignment_id' => $parcel['consignment_id'], 'order_status' => $word]);
+        $call->set_header('x-bepari-webhook-secret', 'hook');
+        Bepari\Shipping\Webhooks::handle('pathao', $call);
+        return $status($parcel);
+    };
+    check($hook('Delivery Failed') === 'shipped' && $hook('out_for_delivery') === 'shipped' && $hook('Delivered') === 'delivered', 'only a real delivery finishes the order');
+
+    // Each courier's own way in, in its own words.
+    $hooks = Bepari\Shipping\Webhooks::setup();
+    $knock = static function (string $courier, array $body, array $headers = [], string $token = ''): WP_REST_Response {
+        $call = new WP_REST_Request('POST', '/bepari/v1/webhooks/' . $courier);
+        $call->set_header('content-type', 'application/json');
+        $call->set_body((string) wp_json_encode($body));
+        foreach ($headers as $name => $value) {
+            $call->set_header($name, $value);
+        }
+        if ($token !== '') {
+            $call->set_query_params(['token' => $token]);
+        }
+        return rest_do_request($call);
+    };
+    parse_str((string) wp_parse_url($hooks['redx']['url'], PHP_URL_QUERY), $redx_query);
+    $sf = $make('cod', 'shipped', ['courier' => 'steadfast', 'consignment_id' => 'SF' . wp_rand(100000, 999999), 'courier_status' => 'in_review']);
+    $sf_body = ['notification_type' => 'delivery_status', 'consignment_id' => $sf['consignment_id'], 'invoice' => $sf['order_number'], 'status' => 'Delivered', 'cod_amount' => 100];
+    check($knock('steadfast', $sf_body)->get_status() === 403 && $knock('steadfast', $sf_body, ['authorization' => 'Bearer wrong'])->get_status() === 403
+        && $knock('steadfast', $sf_body, ['authorization' => 'Bearer ' . $hooks['pathao']['key']])->get_status() === 403 && $status($sf) === 'shipped', 'a made-up courier update, or one with another courier\'s key, changes nothing');
+    $sf_ok = ['authorization' => 'Bearer ' . $hooks['steadfast']['key']];
+    $knock('steadfast', ['notification_type' => 'tracking_update', 'consignment_id' => $sf['consignment_id'], 'tracking_message' => 'Delivered to the hub'], $sf_ok);
+    check($status($sf) === 'shipped' && Orders::find((int) $sf['id'])['courier_status'] === 'in_review', 'a Steadfast tracking message is no delivery');
+    check($knock('steadfast', $sf_body, $sf_ok)->get_status() === 200 && $status($sf) === 'delivered', 'Steadfast delivers with its Bearer token');
+    $pt = $make('cod', 'shipped', ['courier' => 'pathao', 'consignment_id' => 'PT' . wp_rand(100000, 999999)]);
+    $pt_ok = ['x-pathao-signature' => $hooks['pathao']['key']];
+    $pt_hello = $knock('pathao', ['event' => 'webhook_integration'], $pt_ok);
+    check($pt_hello->get_status() === 202 && ($pt_hello->get_headers()['X-Pathao-Merchant-Webhook-Integration-Secret'] ?? '') !== '', 'Pathao\'s own test of the address is answered as it asks');
+    check($knock('pathao', ['event' => 'order.returned', 'consignment_id' => $pt['consignment_id'], 'merchant_order_id' => $pt['order_number']], $pt_ok)->get_status() === 202 && $status($pt) === 'returned', 'Pathao returns with its signature');
+    $rx = $make('cod', 'shipped', ['courier' => 'redx', 'consignment_id' => 'RX' . wp_rand(100000, 999999)]);
+    $rx_body = ['tracking_number' => $rx['consignment_id'], 'timestamp' => 'now', 'status' => 'delivered', 'message_en' => 'Parcel delivered', 'invoice_number' => $rx['order_number']];
+    check($knock('redx', $rx_body)->get_status() === 403 && $knock('redx', $rx_body, [], (string) $redx_query['token'])->get_status() === 200 && $status($rx) === 'delivered', 'RedX delivers with the key in its address');
+    $own = $make('cod', 'shipped', ['courier' => 'own_smoke1', 'tracking_code' => $rx['consignment_id'] . 'X']);
+    $knock('redx', ['tracking_number' => $own['tracking_code'], 'invoice_number' => $own['order_number'], 'status' => 'delivered'], [], (string) $redx_query['token']);
+    check($status($own) === 'shipped', 'one courier\'s news never touches an order sent with another');
+    check(Bepari\Shipping\Webhooks::seen('redx')['ok'] > 0 && Bepari\Shipping\Webhooks::seen('redx')['refused'] > 0, 'the settings screen can say when each was heard from');
+
+    // The clock: a lead waits its hour, and "today" is today, also in Dhaka.
+    $leads = Bepari\Leads\Repository::table();
+    $phones = [];
+    $lead = static function (int $minutes) use ($wpdb, $leads, $id, &$phones): string {
+        $phone = '01798' . wp_rand(100000, 999999);
+        $session = 'smoke' . wp_generate_password(10, false, false);
+        $wpdb->insert(Bepari\Analytics\Tracker::table(), ['page_id' => $id, 'session_id' => $session, 'event_name' => 'page_view', 'created_at' => wp_date('Y-m-d H:i:s', time() - ($minutes + 2) * MINUTE_IN_SECONDS)]);
+        $when = wp_date('Y-m-d H:i:s', time() - $minutes * MINUTE_IN_SECONDS);
+        $wpdb->insert($leads, ['page_id' => $id, 'phone' => $phone, 'name' => 'Clock', 'session_id' => $session, 'created_at' => $when, 'updated_at' => $when]);
+        return $phones[] = $phone;
+    };
+    $early = $lead(5);
+    $due = $lead(70);
+    Bepari\Leads\Reminders::run();
+    $asked_at = static fn (string $phone) => $wpdb->get_var($wpdb->prepare('SELECT reminded_at FROM %i WHERE phone = %s', $leads, $phone));
+    check($asked_at($early) === null && $asked_at($due) !== null, 'the reminder waits its hour, whatever the time zone');
+    $today = Bepari\Analytics\Tracker::report(1)['today'];
+    check((int) $today['orders'] > 0, 'an order placed now counts for today');
+    // Six hours before midnight in Dhaka the old sum was already in tomorrow; a zone far ahead shows it at any hour.
+    $hour = (int) gmdate('G');
+    update_option('timezone_string', '');
+    update_option('gmt_offset', $hour >= 12 ? 23 - $hour : 13);
+    $late = $make('cod', 'pending');
+    check((int) Bepari\Analytics\Tracker::report(1)['today']['orders'] > 0, 'also late in the evening');
+
+    foreach ($made as $row) {
+        foreach ([Orders::table() => 'id', Orders::items_table() => 'order_id', Orders::payments_table() => 'order_id', Orders::notes_table() => 'order_id'] as $table => $column) {
+            $wpdb->delete($table, [$column => $row]);
+        }
+    }
+    foreach ($phones as $phone) {
+        $wpdb->delete($leads, ['phone' => $phone]);
+    }
+    Bepari\Support\Failures::clear();
+    remove_filter('option_bepari_settings', $settings);
+    remove_filter('option_bepari_secrets', $secrets);
+    remove_filter('pre_http_request', $http, 10);
+    update_option('timezone_string', $zone[0]);
+    $heard === false ? delete_option('bepari_courier_hooks') : update_option('bepari_courier_hooks', $heard, false);
+    update_option('gmt_offset', $zone[1]);
+})();
+
 if (Bepari\Catalog\WcProduct::active()) {
     $simple = new WC_Product_Simple();
     $simple->set_name('Smoke WC simple');
@@ -1143,7 +1334,7 @@ if (Bepari\Catalog\WcProduct::active()) {
     Pages::forget_cached($wc_page);
 
     // ---- Sales by product ----
-    $by_product = Bepari\Analytics\Tracker::by_product(wp_date('Y-m-d 00:00:00', current_time('timestamp') - DAY_IN_SECONDS), 1000);
+    $by_product = Bepari\Analytics\Tracker::by_product(wp_date('Y-m-d 00:00:00', time() - DAY_IN_SECONDS), 1000);
     $rows_by_key = array_column($by_product, null, 'key');
     $main_row = $rows_by_key['p' . $simple_id] ?? null;
     check(is_array($main_row) && $main_row['orders'] >= 3 && $main_row['units'] >= $main_row['orders'] && $main_row['revenue'] > 0, 'sales by product: the store product has orders, pieces and sales');
@@ -1272,7 +1463,7 @@ if (Bepari\Catalog\WcProduct::active()) {
         check($wc_order && (float) $wc_order->get_shipping_total() === 55.0 && $wc_order->get_shipping_method() === 'Dhaka city', 'the WooCommerce order names the delivery area');
         check((int) wc_get_product($mp_b)->get_stock_quantity() === 2, 'stock goes down for each product');
         check(count($mp_order['purchase']['content_ids']) === 2 && $mp_order['purchase']['num_items'] === 3, 'the purchase event lists both products');
-        $mp_sales = array_column(Bepari\Analytics\Tracker::by_product(wp_date('Y-m-d 00:00:00', current_time('timestamp') - DAY_IN_SECONDS), 1000), null, 'key');
+        $mp_sales = array_column(Bepari\Analytics\Tracker::by_product(wp_date('Y-m-d 00:00:00', time() - DAY_IN_SECONDS), 1000), null, 'key');
         check(($mp_sales['p' . $mp_b]['units'] ?? 0) === 1 && ($mp_sales['p' . $mp_b]['addonUnits'] ?? -1) === 0, 'sales by product: a ticked product is not counted as an add-on');
     }
     $mp_mix = $mp_try('01712340110', ['items' => [['id' => $mp_sizes['XL'], 'qty' => 1]]]);
@@ -1656,7 +1847,7 @@ if (Bepari\Catalog\WcProduct::active()) {
     Pages::update($rm_page, ['status' => 'publish', 'offer' => $rm_offer, 'checkout' => $rm_checkout]);
     global $wpdb;
     $rm_visit = static function (int $page, string $session) use ($wpdb): void {
-        $wpdb->insert(Bepari\Analytics\Tracker::table(), ['page_id' => $page, 'session_id' => $session, 'event_name' => 'page_view', 'created_at' => wp_date('Y-m-d H:i:s', current_time('timestamp') - 55 * MINUTE_IN_SECONDS)]);
+        $wpdb->insert(Bepari\Analytics\Tracker::table(), ['page_id' => $page, 'session_id' => $session, 'event_name' => 'page_view', 'created_at' => wp_date('Y-m-d H:i:s', time() - 55 * MINUTE_IN_SECONDS)]);
     };
     $rm_lead = static function (string $phone, int $minutes_ago, bool $visited = true) use ($rm_page, $wpdb, $rm_visit): int {
         if ($visited) {
@@ -1664,7 +1855,7 @@ if (Bepari\Catalog\WcProduct::active()) {
         }
         Bepari\Leads\Repository::capture($rm_page, $phone, 'smokelead' . $phone, 'Lead ' . substr($phone, -2));
         $id = (int) $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . Bepari\Leads\Repository::table() . ' WHERE page_id = %d AND phone = %s', $rm_page, $phone));
-        $when = wp_date('Y-m-d H:i:s', current_time('timestamp') - $minutes_ago * MINUTE_IN_SECONDS);
+        $when = wp_date('Y-m-d H:i:s', time() - $minutes_ago * MINUTE_IN_SECONDS);
         $wpdb->update(Bepari\Leads\Repository::table(), ['created_at' => $when, 'updated_at' => $when], ['id' => $id]);
         return $id;
     };
@@ -1679,7 +1870,7 @@ if (Bepari\Catalog\WcProduct::active()) {
     // The same phone also left its number on another page.
     $rm_visit($id, 'smokeleadother' . $rm_n);
     Bepari\Leads\Repository::capture($id, '01712' . $rm_n . '001', 'smokeleadother' . $rm_n, 'Lead 01');
-    $wpdb->query($wpdb->prepare('UPDATE ' . Bepari\Leads\Repository::table() . ' SET created_at = %s WHERE page_id = %d AND phone = %s', wp_date('Y-m-d H:i:s', current_time('timestamp') - 50 * MINUTE_IN_SECONDS), $id, '01712' . $rm_n . '001'));
+    $wpdb->query($wpdb->prepare('UPDATE ' . Bepari\Leads\Repository::table() . ' SET created_at = %s WHERE page_id = %d AND phone = %s', wp_date('Y-m-d H:i:s', time() - 50 * MINUTE_IN_SECONDS), $id, '01712' . $rm_n . '001'));
     $rm_row = static fn(int $id) => $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Bepari\Leads\Repository::table() . ' WHERE id = %d', $id), ARRAY_A);
 
     // Other leads on the site may be due too; only this test's numbers are looked at.
@@ -1699,7 +1890,7 @@ if (Bepari\Catalog\WcProduct::active()) {
     check(count($rm_ours($rm_sent)) === 1, 'a lead is never reminded twice');
 
     // The daily cap counts SMS sent, not numbers set aside.
-    $rm_today = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Bepari\Leads\Repository::table() . ' WHERE reminded_at >= %s', wp_date('Y-m-d H:i:s', current_time('timestamp') - DAY_IN_SECONDS)));
+    $rm_today = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . Bepari\Leads\Repository::table() . ' WHERE reminded_at >= %s', wp_date('Y-m-d H:i:s', time() - DAY_IN_SECONDS)));
     add_filter('bepari_reminder_daily_cap', $rm_cap = static fn() => $rm_today + 1);
     $rm_fake = [$rm_lead('01712' . $rm_n . '011', 45, false), $rm_lead('01712' . $rm_n . '012', 45, false), $rm_lead('01712' . $rm_n . '013', 45, false)];
     $rm::run();
@@ -1818,7 +2009,7 @@ if (Bepari\Catalog\WcProduct::active()) {
     check($up::decline($up_no) && is_wp_error($up::accept(Orders::find((int) $up_no['id']))), '"No, thanks" closes the offer for that order');
     $up_late = $up_place($up_page, '3');
     global $wpdb;
-    $wpdb->update(Orders::table(), ['created_at' => wp_date('Y-m-d H:i:s', current_time('timestamp') - 40 * MINUTE_IN_SECONDS)], ['id' => (int) $up_late['id']]);
+    $wpdb->update(Orders::table(), ['created_at' => wp_date('Y-m-d H:i:s', time() - 40 * MINUTE_IN_SECONDS)], ['id' => (int) $up_late['id']]);
     check($up::offer_for(Orders::find((int) $up_late['id'])) === null, 'after its time the offer is gone');
     $up_ship = $up_place($up_page, '4');
     Orders::update((int) $up_ship['id'], ['status' => 'confirmed']);
@@ -2108,7 +2299,10 @@ if (Bepari\Catalog\WcProduct::active()) {
     $gl_settings = [];
     $gl_secrets = [];
     add_filter('option_bepari_settings', $gl_s = static function ($value) use (&$gl_settings) {
-        return array_replace_recursive($value, $gl_settings);
+        $value = array_replace_recursive($value, $gl_settings);
+        // This site's own couriers stay out of it.
+        $value['couriers']['custom'] = $gl_settings['couriers']['custom'] ?? ['enabled' => false, 'list' => []];
+        return $value;
     });
     add_filter('option_bepari_secrets', $gl_k = static function ($value) use (&$gl_secrets) {
         return array_replace((array) $value, $gl_secrets);
@@ -2124,8 +2318,8 @@ if (Bepari\Catalog\WcProduct::active()) {
     $gl_bad = $gl::report();
     $gl_s1 = $gl_state($gl_bad);
     check(!$gl_bad['ready'] && $gl_bad['sandbox'] && $gl_bad['checks'][0]['state'] === 'fail', 'go live: not ready while things are missing, the red ones first');
-    check($gl_s1['sandbox'] === 'fail' && $gl_s1['wallet_number_bkash'] === 'fail' && $gl_s1['wallet_api_bkash'] === 'fail' && !isset($gl_s1['wallet_number_nagad']) && $gl_s1['sslcommerz'] === 'fail', 'test mode, a bKash with no number or API keys, SSLCommerz with no keys; Nagad off is not checked');
-    check($gl_s1['sms_key'] === 'fail' && $gl_s1['courier_steadfast'] === 'fail' && $gl_s1['courier_pathao'] === 'fail' && !isset($gl_s1['courier_redx']) && $gl_s1['courier_webhook'] === 'warn', 'SMS with no key, couriers with no keys or store, and no webhook secret');
+    check($gl_s1['sandbox'] === 'fail' && $gl_s1['payments_on'] === 'ok' && !isset($gl_s1['wallet_number_bkash']) && !isset($gl_s1['wallet_api_bkash']) && !isset($gl_s1['sslcommerz']), 'test mode is red; with cash on delivery ready, a bKash and an SSLCommerz never set up are no fault');
+    check($gl_s1['sms_key'] === 'fail' && $gl_s1['courier_steadfast'] === 'fail' && $gl_s1['courier_pathao'] === 'fail' && !isset($gl_s1['courier_redx']) && !isset($gl_s1['courier_webhook']), 'SMS with no key, couriers with no keys or store');
     check($gl_s1['meta_test'] === 'fail' && $gl_s1['purchase_later'] === 'fail' && $gl_s1['pixels'] === 'ok', 'a Meta test code left in, and later counting without the Conversions API');
     $gl_settings = [
         'sandbox' => false,
@@ -2135,11 +2329,70 @@ if (Bepari\Catalog\WcProduct::active()) {
         'pixels' => ['meta' => '123', 'meta_test' => '', 'purchase_when' => 'confirmed'],
     ];
     $gl_secrets = ['sms_api_key' => 'k', 'steadfast_api_key' => 'k', 'steadfast_secret_key' => 'k', 'courier_webhook_secret' => 'k', 'meta_capi_token' => 'k'];
+    $gl_heard = [];
+    add_filter('pre_option_bepari_courier_hooks', $gl_h = static function () use (&$gl_heard) {
+        return $gl_heard;
+    });
+    $gl_silent = $gl_state($gl::report());
+    $gl_heard = ['steadfast' => ['ok' => time()]];
     $gl_s2 = $gl_state($gl::report());
+    remove_filter('pre_option_bepari_courier_hooks', $gl_h);
+    check($gl_silent['courier_webhook'] === 'warn', 'a courier never heard from is a warning, until its first update');
     check($gl_s2['sandbox'] === 'ok' && $gl_s2['wallet_number_bkash'] === 'ok' && !isset($gl_s2['wallet_api_bkash']) && $gl_s2['sms_key'] === 'ok' && $gl_s2['courier_steadfast'] === 'ok' && $gl_s2['courier_webhook'] === 'ok' && !isset($gl_s2['meta_test']) && !isset($gl_s2['purchase_later']), 'with the keys in, those checks pass');
     $gl_settings = ['sms' => ['enabled' => false], 'gateways' => ['cod' => ['enabled' => false], 'manual_bkash' => ['enabled' => false], 'manual_nagad' => ['enabled' => false], 'sslcommerz' => ['enabled' => false]]];
     $gl_s3 = $gl_state($gl::report());
     check($gl_s3['sms_off'] === 'warn' && $gl_s3['payments_on'] === 'fail', 'SMS off is a warning; no way to pay stops orders');
+    // One courier that works is enough; the shop's own needs only a name.
+    $gl_ship = new Bepari\Shipping\Manager();
+    $gl_secrets = ['redx_api_key' => 'k', 'steadfast_api_key' => '', 'steadfast_secret_key' => ''];
+    $gl_settings = ['couriers' => ['steadfast' => ['enabled' => true], 'pathao' => ['enabled' => false], 'redx' => ['enabled' => true, 'store_id' => ''], 'custom' => ['enabled' => true, 'list' => []]]];
+    $gl_c1 = $gl_state($gl::report());
+    check($gl_c1['courier_redx'] === 'fail' && $gl_c1['courier_steadfast'] === 'fail' && $gl_c1['courier_custom'] === 'fail' && $gl_ship->available() === [], 'no courier ready: each one that is on is red, and none is offered');
+    $gl_own = [Bepari\Shipping\CustomCourier::class, 'clean_setting'];
+    $gl_settings['couriers']['custom'] = $gl_own(['enabled' => true, 'list' => [['name' => 'Sundarban', 'track_url' => 'https://track.example.com/?c={code}'], ['name' => 'AJR'], ['name' => 'ajr'], ['name' => ' ']]], []);
+    [$own_a, $own_b] = array_column($gl_settings['couriers']['custom']['list'], 'id');
+    $gl_c2 = $gl_state($gl::report());
+    check($gl_c2['courier_custom'] === 'ok' && !isset($gl_c2['courier_redx']) && !isset($gl_c2['courier_steadfast']) && !isset($gl_c2['courier_webhook']) && $gl_ship->available() === [$own_a, $own_b], 'with own couriers added, the others are no fault and only these are offered, each once');
+    global $wpdb;
+    $own_now = current_time('mysql');
+    $wpdb->insert(Orders::table(), ['order_number' => 'BP-OWN-' . wp_rand(1000, 9999), 'status' => 'confirmed', 'customer_name' => 'Own', 'phone' => '01711000009', 'address' => 'Road 1', 'total' => 500, 'collect_amount' => 500, 'payment_method' => 'cod', 'created_at' => $own_now, 'updated_at' => $own_now]);
+    $own_id = (int) $wpdb->insert_id;
+    $own_booked = $gl_ship->book($own_id, $own_a, false, ' SB 123 ');
+    $own_row = Orders::find($own_id);
+    check(is_array($own_booked) && $own_booked['courierName'] === 'Sundarban' && $own_row['status'] === 'shipped' && $own_row['courier'] === $own_a && $own_row['tracking_code'] === 'SB 123', 'an order goes out with the own courier and its tracking code');
+    check(Bepari\Notify\Sms::track_link($own_a, 'SB 123', '') === 'https://track.example.com/?c=SB%20123', 'the buyer gets the shop\'s tracking link');
+    check(str_contains(Bepari\Front\TrackOrder::order($own_row, 'en'), 'Sundarban'), 'the tracking page names the own courier');
+    check(is_wp_error($gl_ship->book($own_id, $own_b)), 'it cannot be sent twice');
+    check(Orders::update($own_id, ['status' => 'delivered']) && Orders::find($own_id)['status'] === 'delivered', 'the shop marks it delivered itself');
+    $own_less = $gl_own(['enabled' => true, 'list' => [['id' => $own_b, 'name' => 'AJR Express']]], $gl_settings['couriers']['custom']);
+    $gl_settings['couriers']['custom'] = $own_less;
+    check($gl_ship->available() === [$own_b] && Orders::detail(Orders::find($own_id))['courierName'] === 'Sundarban', 'a removed courier is not offered, but its old orders keep the name');
+    check(array_column($gl_own(['enabled' => true, 'list' => [['name' => 'sundarban']]], $own_less)['list'], 'id')[0] === $own_a, 'added again, it is the same courier');
+    $own_old = $gl_own(null, ['enabled' => true, 'name' => 'Janani', 'track_url' => '']);
+    remove_filter('option_bepari_settings', $gl_s);
+    $own_before = get_option('bepari_settings');
+    update_option('bepari_settings', array_replace((array) $own_before, ['couriers' => ['custom' => ['enabled' => true, 'name' => 'Janani', 'track_url' => '']]]));
+    Bepari\Options::update_settings(['store_name' => 'Own courier check']);
+    check(array_column(Bepari\Shipping\CustomCourier::listed(), 'name') === ['Janani'], 'saving another setting leaves it alone');
+    update_option('bepari_settings', $own_before);
+    add_filter('option_bepari_settings', $gl_s);
+    check($own_old['enabled'] && $own_old['list'][0]['id'] === 'custom' && $own_old['list'][0]['name'] === 'Janani', 'the single courier of 0.6.9 is kept');
+    $wpdb->delete(Orders::table(), ['id' => $own_id]);
+    $gl_clean = [Bepari\Shipping\CustomCourier::class, 'clean_url'];
+    check($gl_clean('javascript:alert(1)') === '' && $gl_clean('shop.example.com/t/{code}') === 'https://shop.example.com/t/{code}' && $gl_clean('') === '', 'a tracking link must be a web address');
+    $gl_pay = new Bepari\Payments\Manager();
+    $gl_all = Bepari\Payments\Manager::METHODS;
+    $gl_secrets = ['sslcommerz_store_id' => '', 'sslcommerz_store_passwd' => ''];
+    $gl_settings = ['gateways' => ['cod' => ['enabled' => false], 'manual_bkash' => ['enabled' => true, 'number' => ''], 'manual_nagad' => ['enabled' => true, 'number' => ''], 'sslcommerz' => ['enabled' => true]]];
+    $gl_s4 = $gl_state($gl::report());
+    check($gl_s4['payments_on'] === 'fail' && !isset($gl_s4['wallet_number_nagad']) && $gl_pay->available($gl_all) === [], 'methods that are on but not one set up: one red error, and none is offered');
+    $gl_settings['gateways']['manual_bkash']['number'] = '01711000000';
+    $gl_s5 = $gl_state($gl::report());
+    check($gl_s5['payments_on'] === 'ok' && $gl_s5['wallet_number_bkash'] === 'ok' && !isset($gl_s5['wallet_number_nagad']) && !isset($gl_s5['sslcommerz']) && $gl_pay->available($gl_all) === ['manual_bkash'], 'bKash set up: no error about Nagad or SSLCommerz, and buyers are offered bKash only');
+    $gl_settings['gateways']['manual_nagad']['number'] = '0171100';
+    $gl_secrets['sslcommerz_store_id'] = 'shop';
+    $gl_s6 = $gl_state($gl::report());
+    check($gl_s6['wallet_number_nagad'] === 'fail' && $gl_s6['sslcommerz'] === 'fail' && $gl_pay->available($gl_all) === ['manual_bkash'], 'a mistyped number and half the SSLCommerz keys stay red, and are not offered');
     remove_filter('option_bepari_settings', $gl_s);
     remove_filter('option_bepari_secrets', $gl_k);
     $gl_user = get_current_user_id();
@@ -2807,7 +3060,7 @@ if (Bepari\Catalog\WcProduct::active()) {
     $rv_due = $rv_deliver($rv_place($rv_own_page));
     $rv_fresh = $rv_deliver($rv_place($rv_own_page));
     global $wpdb;
-    $wpdb->update(Orders::table(), ['delivered_at' => wp_date('Y-m-d H:i:s', current_time('timestamp') - 3 * HOUR_IN_SECONDS)], ['id' => (int) $rv_due['id']]);
+    $wpdb->update(Orders::table(), ['delivered_at' => wp_date('Y-m-d H:i:s', time() - 3 * HOUR_IN_SECONDS)], ['id' => (int) $rv_due['id']]);
     // Orders delivered by other tests on this site may be due too; only these two are looked at.
     for ($rv_i = 0; $rv_i < 20 && Orders::find((int) $rv_due['id'])['review_asked_at'] === null; $rv_i++) {
         $rv::run();

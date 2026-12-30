@@ -1,5 +1,6 @@
 import './ui.css';
 
+export { Avatar } from './Avatar';
 export { Badge } from './Badge';
 export { Button } from './Button';
 export { Card } from './Card';
@@ -14,6 +15,8 @@ export { IconButton } from './IconButton';
 export { Input } from './Input';
 export { Modal } from './Modal';
 export { RadioCards } from './RadioCards';
+export { RevenueChart } from './RevenueChart';
+export { ScreenIcon } from './ScreenIcon';
 export { SecretField } from './SecretField';
 export { Select } from './Select';
 export { Skeleton } from './Skeleton';

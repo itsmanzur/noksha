@@ -34,7 +34,7 @@ function Sparkline({ data = [], width = 72, height = 24 }) {
 	);
 }
 
-export function StatCard({ label, value, delta, sparkline, className = '' }) {
+export function StatCard({ label, value, delta, sparkline, icon: Icon, tone = 'brand', className = '' }) {
 	const deltaNum = delta != null ? Number(delta) : null;
 	const deltaClass =
 		deltaNum == null ? '' : deltaNum > 0 ? 'is-up' : deltaNum < 0 ? 'is-down' : 'is-flat';
@@ -44,6 +44,7 @@ export function StatCard({ label, value, delta, sparkline, className = '' }) {
 		createElement(
 			'div',
 			{ className: 'bpr-ui-stat-top' },
+			Icon ? createElement('span', { className: `bpr-ui-stat-icon is-${tone}`, 'aria-hidden': true }, createElement(Icon, { size: 18, strokeWidth: 2 })) : null,
 			createElement('span', { className: 'bpr-ui-stat-label' }, label),
 			sparkline ? createElement(Sparkline, { data: sparkline }) : null,
 		),

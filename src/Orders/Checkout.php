@@ -277,7 +277,7 @@ final class Checkout {
         $attribution = self::attribution($input);
         $variant = self::variant((string) ($input['variant'] ?? ''));
 
-        $since = wp_date('Y-m-d H:i:s', current_time('timestamp') - 7 * DAY_IN_SECONDS);
+        $since = wp_date('Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS);
         $repeat = Repository::phone_count($phone, $since);
         $risk = ($repeat >= 2 || \Bepari\Fraud\History::risky($phone)) ? 'review' : 'ok';
         $fraud = Blacklist::score($phone, $risk);

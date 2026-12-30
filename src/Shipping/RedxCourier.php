@@ -18,7 +18,9 @@ final class RedxCourier implements Courier {
         $secrets = Options::secrets();
         $settings = Options::settings();
         return !empty($settings['couriers']['redx']['enabled'])
-            && ($secrets['redx_api_key'] ?? '') !== '';
+            && ($secrets['redx_api_key'] ?? '') !== ''
+            // A parcel is picked up from a store; without one the booking is refused.
+            && ($settings['couriers']['redx']['store_id'] ?? '') !== '';
     }
 
     public function book(array $order): array {

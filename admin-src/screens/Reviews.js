@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from '@wordpress/element';
 import { api } from '../api';
 import { formatRelative } from '../format';
 import { useConfirm, useToast } from '../providers';
-import { Badge, Button, Card, EmptyState, Skeleton, Tabs } from '../ui';
+import { Badge, Button, Card, EmptyState, Skeleton, Tabs, ScreenIcon } from '../ui';
 
 /**
  * Reviews buyers left from the link after delivery. Each waits for approval;
@@ -92,6 +92,7 @@ export function Reviews({ t, locale, go }) {
   return (
     <div className="bpr-screen">
       <header className="bpr-screen-header">
+        <ScreenIcon name="reviews" />
         <div>
           <h1>{t('reviews.title')}</h1>
           <p className="bpr-muted">{t('reviews.help')}</p>
