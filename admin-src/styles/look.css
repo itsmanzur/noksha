@@ -1083,3 +1083,46 @@ body.bepari-fullscreen div.bpr-ui-drawer-root {
 .bpr-app .bpr-action-needed p strong {
   font-size: inherit;
 }
+
+/* The shop's own couriers, and what a connected courier needs to report back. */
+.bpr-own-courier {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--bpr-border);
+  border-radius: var(--bpr-radius);
+}
+
+.bpr-own-courier-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.bpr-own-courier-head > .bpr-ui-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.bpr-app .bpr-own-courier-head > .bpr-ui-btn {
+  min-height: 40px;
+}
+
+.bpr-own-courier-common {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bpr-courier-updates {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--bpr-border);
+}
+
+.bpr-courier-updates h3,
+.bpr-courier-updates p {
+  margin: 0;
+}

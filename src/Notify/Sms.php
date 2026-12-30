@@ -313,8 +313,7 @@ final class Sms {
             'steadfast' => preg_match('/^[A-Za-z0-9_-]{20,64}$/', $track) ? 'https://steadfast.com.bd/t/' . rawurlencode($track) : '',
             'pathao' => 'https://merchant.pathao.com/tracking?consignment_id=' . rawurlencode($track) . '&phone=' . rawurlencode(preg_replace('/\D+/', '', $phone) ?? ''),
             'redx' => 'https://redx.com.bd/track-global-parcel/?trackingId=' . rawurlencode($track),
-            \Bepari\Shipping\CustomCourier::ID => \Bepari\Shipping\CustomCourier::track_link($track),
-            default => '',
+            default => \Bepari\Shipping\CustomCourier::track_link($courier, $track),
         };
     }
 }

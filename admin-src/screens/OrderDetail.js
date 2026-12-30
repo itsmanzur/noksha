@@ -14,6 +14,8 @@ import {
 	Textarea,
 } from '../ui';
 
+// Booked through their own systems; any other courier is the shop's own.
+const CONNECTED = ['steadfast', 'pathao', 'redx'];
 const WALLET_METHODS = ['manual_bkash', 'manual_nagad'];
 
 function waMeUrl(phone) {
@@ -185,8 +187,8 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 
 	function shipOrder() {
 		setBusy(true);
-		api('orders/' + detail.id + '/ship', { method: 'POST', body: { courier, tracking_code: courier === 'custom' ? parcelCode.trim() : '' } })
-			.then((data) => afterMutation(data, t(courier === 'custom' ? 'orders.shippedOwn' : 'orders.shipped')))
+		api('orders/' + detail.id + '/ship', { method: 'POST', body: { courier, tracking_code: !CONNECTED.includes(courier) ? parcelCode.trim() : '' } })
+			.then((data) => afterMutation(data, t(!CONNECTED.includes(courier) ? 'orders.shippedOwn' : 'orders.shipped')))
 			.catch((err) => toastError(err.message))
 			.finally(() => setBusy(false));
 	}
@@ -397,11 +399,11 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 						>
 							{(shipping?.available || []).map((id) => (
 								<option key={id} value={id}>
-									{(id === 'custom' && shipping?.couriers?.custom?.name) || t('courier.' + id)}
+									{shipping?.names?.[id] || id}
 								</option>
 							))}
 						</Select>
-						{courier === 'custom' ? (
+						{!CONNECTED.includes(courier) ? (
 							<Input
 								label={t('orders.parcelCode')}
 								value={parcelCode}
@@ -410,7 +412,7 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 							/>
 						) : null}
 						<Button loading={busy} onClick={shipOrder}>
-							{t(courier === 'custom' ? 'orders.handOver' : 'orders.bookCourier')}
+							{t(!CONNECTED.includes(courier) ? 'orders.handOver' : 'orders.bookCourier')}
 						</Button>
 					</div>
 				) : null}
@@ -435,9 +437,9 @@ export function OrderDetail({ t, locale, go, orderId, variant = 'page', onClose,
 						{[detail.trackingCode, detail.courierName || detail.courier].filter(Boolean).join(' · ')}
 					</p>
 				) : null}
-				{detail.status === 'shipped' && detail.courier === 'custom' ? (
+				{detail.status === 'shipped' ? (
 					<>
-						<p className="bpr-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>{t('orders.ownCourierHelp')}</p>
+						<p className="bpr-muted" style={{ gridColumn: '1 / -1', margin: 0 }}>{t(CONNECTED.includes(detail.courier) ? 'orders.courierHelp' : 'orders.ownCourierHelp')}</p>
 						<Button loading={busy} onClick={() => updateStatus('delivered')}>
 							{t('orders.markDelivered')}
 						</Button>

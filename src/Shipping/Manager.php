@@ -15,8 +15,8 @@ final class Manager {
 
     /** The courier's name for people: the shop's own one goes by the name it was given. */
     public static function label(string $id): string {
-        if ($id === CustomCourier::ID) {
-            return CustomCourier::name();
+        if (CustomCourier::is_own($id)) {
+            return CustomCourier::name($id);
         }
         return self::NAMES[$id] ?? $id;
     }
@@ -27,14 +27,13 @@ final class Manager {
             'steadfast' => new SteadfastCourier(),
             'pathao' => new PathaoCourier(),
             'redx' => new RedxCourier(),
-            CustomCourier::ID => new CustomCourier($tracking),
-            default => null,
+            default => CustomCourier::is_own($id) ? new CustomCourier($id, $tracking) : null,
         };
     }
 
     public function available(): array {
         $ready = [];
-        foreach (['steadfast', 'pathao', 'redx', CustomCourier::ID] as $id) {
+        foreach ([...array_keys(self::NAMES), ...array_column(CustomCourier::listed(), 'id')] as $id) {
             $courier = $this->get($id);
             if ($courier && $courier->ready()) {
                 $ready[] = $id;
@@ -93,7 +92,7 @@ final class Manager {
             'consignment_id' => $result['consignment_id'] ?? '',
             'tracking_code' => $result['tracking_code'] ?? '',
             // No news comes from the shop's own courier.
-            'courier_status' => $courier_id === CustomCourier::ID ? '' : 'booked',
+            'courier_status' => CustomCourier::is_own($courier_id) ? '' : 'booked',
         ], true, 'courier');
         $fresh = Orders::find($order_id);
         return Orders::detail($fresh ?: $order);
@@ -102,8 +101,10 @@ final class Manager {
     public static function public_status(): array {
         $settings = Options::settings();
         $secrets = Options::secrets();
+        $available = (new self())->available();
         return [
-            'available' => (new self())->available(),
+            'available' => $available,
+            'names' => array_combine($available, array_map([self::class, 'label'], $available)),
             'couriers' => [
                 'steadfast' => [
                     'enabled' => !empty($settings['couriers']['steadfast']['enabled']),
@@ -121,11 +122,6 @@ final class Manager {
                     'ready' => (new RedxCourier())->ready(),
                     'store_id' => (string) ($settings['couriers']['redx']['store_id'] ?? ''),
                     'has_keys' => ($secrets['redx_api_key'] ?? '') !== '',
-                ],
-                CustomCourier::ID => [
-                    'enabled' => !empty($settings['couriers'][CustomCourier::ID]['enabled']),
-                    'ready' => (new CustomCourier())->ready(),
-                    'name' => CustomCourier::name(),
                 ],
             ],
         ];

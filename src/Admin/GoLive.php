@@ -85,18 +85,30 @@ final class GoLive {
 
         // Couriers: one that works is enough, the shop's own included. The others that are
         // on without their keys are not offered for booking, so they are a fault only
-        // while no courier works. Updates by themselves need the webhook secret.
+        // while no courier works.
         $built_in = array_keys(\Bepari\Shipping\Manager::NAMES);
         $couriers_on = array_filter(
             [...$built_in, \Bepari\Shipping\CustomCourier::ID],
             static fn (string $id): bool => !empty($settings['couriers'][$id]['enabled'])
         );
         $couriers_ready = (new \Bepari\Shipping\Manager())->available();
-        foreach ($couriers_ready ?: $couriers_on as $courier) {
-            $add('courier_' . $courier, $couriers_ready !== [] ? 'ok' : 'fail', 'payments', ['name' => \Bepari\Shipping\Manager::label($courier)]);
+        $own_names = implode(', ', array_column(\Bepari\Shipping\CustomCourier::listed(), 'name'));
+        foreach ($couriers_ready !== [] ? array_intersect($couriers_on, array_map(
+            static fn (string $id): string => \Bepari\Shipping\CustomCourier::is_own($id) ? \Bepari\Shipping\CustomCourier::ID : $id,
+            $couriers_ready
+        )) : $couriers_on as $courier) {
+            $add('courier_' . $courier, $couriers_ready !== [] ? 'ok' : 'fail', 'payments', ['name' => $own_names]);
         }
-        if (array_intersect($couriers_ready ?: $couriers_on, $built_in) !== []) {
-            $add('courier_webhook', $has('courier_webhook_secret') ? 'ok' : 'warn', 'payments');
+        // Delivered and returned come in by themselves only once the shop gave the courier its address.
+        $silent = [];
+        $connected = array_intersect($built_in, $couriers_ready);
+        foreach ($connected as $courier) {
+            if (\Bepari\Shipping\Webhooks::seen($courier)['ok'] === 0) {
+                $silent[] = \Bepari\Shipping\Manager::label($courier);
+            }
+        }
+        if ($connected !== []) {
+            $add('courier_webhook', $silent === [] ? 'ok' : 'warn', 'payments', ['names' => implode(', ', $silent)]);
         }
 
         // Ads: a test event code sends every purchase as a test; later counting needs the server token.

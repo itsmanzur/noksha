@@ -184,6 +184,7 @@ check(str_contains($html, 'data-geo="division"'), 'checkout renders address fiel
 (static function () use ($id): void {
     global $wpdb;
     $zone = [get_option('timezone_string'), get_option('gmt_offset')];
+    $heard = get_option('bepari_courier_hooks');
     update_option('timezone_string', 'Asia/Dhaka');
     $settings = static function ($value) {
         $value['gateways']['manual_bkash'] = ['enabled' => true, 'number' => '01711000000', 'auto_verify' => true];
@@ -292,6 +293,42 @@ check(str_contains($html, 'data-geo="division"'), 'checkout renders address fiel
     };
     check($hook('Delivery Failed') === 'shipped' && $hook('out_for_delivery') === 'shipped' && $hook('Delivered') === 'delivered', 'only a real delivery finishes the order');
 
+    // Each courier's own way in, in its own words.
+    $hooks = Bepari\Shipping\Webhooks::setup();
+    $knock = static function (string $courier, array $body, array $headers = [], string $token = ''): WP_REST_Response {
+        $call = new WP_REST_Request('POST', '/bepari/v1/webhooks/' . $courier);
+        $call->set_header('content-type', 'application/json');
+        $call->set_body((string) wp_json_encode($body));
+        foreach ($headers as $name => $value) {
+            $call->set_header($name, $value);
+        }
+        if ($token !== '') {
+            $call->set_query_params(['token' => $token]);
+        }
+        return rest_do_request($call);
+    };
+    parse_str((string) wp_parse_url($hooks['redx']['url'], PHP_URL_QUERY), $redx_query);
+    $sf = $make('cod', 'shipped', ['courier' => 'steadfast', 'consignment_id' => 'SF' . wp_rand(100000, 999999), 'courier_status' => 'in_review']);
+    $sf_body = ['notification_type' => 'delivery_status', 'consignment_id' => $sf['consignment_id'], 'invoice' => $sf['order_number'], 'status' => 'Delivered', 'cod_amount' => 100];
+    check($knock('steadfast', $sf_body)->get_status() === 403 && $knock('steadfast', $sf_body, ['authorization' => 'Bearer wrong'])->get_status() === 403
+        && $knock('steadfast', $sf_body, ['authorization' => 'Bearer ' . $hooks['pathao']['key']])->get_status() === 403 && $status($sf) === 'shipped', 'a made-up courier update, or one with another courier\'s key, changes nothing');
+    $sf_ok = ['authorization' => 'Bearer ' . $hooks['steadfast']['key']];
+    $knock('steadfast', ['notification_type' => 'tracking_update', 'consignment_id' => $sf['consignment_id'], 'tracking_message' => 'Delivered to the hub'], $sf_ok);
+    check($status($sf) === 'shipped' && Orders::find((int) $sf['id'])['courier_status'] === 'in_review', 'a Steadfast tracking message is no delivery');
+    check($knock('steadfast', $sf_body, $sf_ok)->get_status() === 200 && $status($sf) === 'delivered', 'Steadfast delivers with its Bearer token');
+    $pt = $make('cod', 'shipped', ['courier' => 'pathao', 'consignment_id' => 'PT' . wp_rand(100000, 999999)]);
+    $pt_ok = ['x-pathao-signature' => $hooks['pathao']['key']];
+    $pt_hello = $knock('pathao', ['event' => 'webhook_integration'], $pt_ok);
+    check($pt_hello->get_status() === 202 && ($pt_hello->get_headers()['X-Pathao-Merchant-Webhook-Integration-Secret'] ?? '') !== '', 'Pathao\'s own test of the address is answered as it asks');
+    check($knock('pathao', ['event' => 'order.returned', 'consignment_id' => $pt['consignment_id'], 'merchant_order_id' => $pt['order_number']], $pt_ok)->get_status() === 202 && $status($pt) === 'returned', 'Pathao returns with its signature');
+    $rx = $make('cod', 'shipped', ['courier' => 'redx', 'consignment_id' => 'RX' . wp_rand(100000, 999999)]);
+    $rx_body = ['tracking_number' => $rx['consignment_id'], 'timestamp' => 'now', 'status' => 'delivered', 'message_en' => 'Parcel delivered', 'invoice_number' => $rx['order_number']];
+    check($knock('redx', $rx_body)->get_status() === 403 && $knock('redx', $rx_body, [], (string) $redx_query['token'])->get_status() === 200 && $status($rx) === 'delivered', 'RedX delivers with the key in its address');
+    $own = $make('cod', 'shipped', ['courier' => 'own_smoke1', 'tracking_code' => $rx['consignment_id'] . 'X']);
+    $knock('redx', ['tracking_number' => $own['tracking_code'], 'invoice_number' => $own['order_number'], 'status' => 'delivered'], [], (string) $redx_query['token']);
+    check($status($own) === 'shipped', 'one courier\'s news never touches an order sent with another');
+    check(Bepari\Shipping\Webhooks::seen('redx')['ok'] > 0 && Bepari\Shipping\Webhooks::seen('redx')['refused'] > 0, 'the settings screen can say when each was heard from');
+
     // The clock: a lead waits its hour, and "today" is today, also in Dhaka.
     $leads = Bepari\Leads\Repository::table();
     $phones = [];
@@ -330,6 +367,7 @@ check(str_contains($html, 'data-geo="division"'), 'checkout renders address fiel
     remove_filter('option_bepari_secrets', $secrets);
     remove_filter('pre_http_request', $http, 10);
     update_option('timezone_string', $zone[0]);
+    $heard === false ? delete_option('bepari_courier_hooks') : update_option('bepari_courier_hooks', $heard, false);
     update_option('gmt_offset', $zone[1]);
 })();
 
@@ -2261,7 +2299,10 @@ if (Bepari\Catalog\WcProduct::active()) {
     $gl_settings = [];
     $gl_secrets = [];
     add_filter('option_bepari_settings', $gl_s = static function ($value) use (&$gl_settings) {
-        return array_replace_recursive($value, $gl_settings);
+        $value = array_replace_recursive($value, $gl_settings);
+        // This site's own couriers stay out of it.
+        $value['couriers']['custom'] = $gl_settings['couriers']['custom'] ?? ['enabled' => false, 'list' => []];
+        return $value;
     });
     add_filter('option_bepari_secrets', $gl_k = static function ($value) use (&$gl_secrets) {
         return array_replace((array) $value, $gl_secrets);
@@ -2278,7 +2319,7 @@ if (Bepari\Catalog\WcProduct::active()) {
     $gl_s1 = $gl_state($gl_bad);
     check(!$gl_bad['ready'] && $gl_bad['sandbox'] && $gl_bad['checks'][0]['state'] === 'fail', 'go live: not ready while things are missing, the red ones first');
     check($gl_s1['sandbox'] === 'fail' && $gl_s1['payments_on'] === 'ok' && !isset($gl_s1['wallet_number_bkash']) && !isset($gl_s1['wallet_api_bkash']) && !isset($gl_s1['sslcommerz']), 'test mode is red; with cash on delivery ready, a bKash and an SSLCommerz never set up are no fault');
-    check($gl_s1['sms_key'] === 'fail' && $gl_s1['courier_steadfast'] === 'fail' && $gl_s1['courier_pathao'] === 'fail' && !isset($gl_s1['courier_redx']) && $gl_s1['courier_webhook'] === 'warn', 'SMS with no key, couriers with no keys or store, and no webhook secret');
+    check($gl_s1['sms_key'] === 'fail' && $gl_s1['courier_steadfast'] === 'fail' && $gl_s1['courier_pathao'] === 'fail' && !isset($gl_s1['courier_redx']) && !isset($gl_s1['courier_webhook']), 'SMS with no key, couriers with no keys or store');
     check($gl_s1['meta_test'] === 'fail' && $gl_s1['purchase_later'] === 'fail' && $gl_s1['pixels'] === 'ok', 'a Meta test code left in, and later counting without the Conversions API');
     $gl_settings = [
         'sandbox' => false,
@@ -2288,7 +2329,15 @@ if (Bepari\Catalog\WcProduct::active()) {
         'pixels' => ['meta' => '123', 'meta_test' => '', 'purchase_when' => 'confirmed'],
     ];
     $gl_secrets = ['sms_api_key' => 'k', 'steadfast_api_key' => 'k', 'steadfast_secret_key' => 'k', 'courier_webhook_secret' => 'k', 'meta_capi_token' => 'k'];
+    $gl_heard = [];
+    add_filter('pre_option_bepari_courier_hooks', $gl_h = static function () use (&$gl_heard) {
+        return $gl_heard;
+    });
+    $gl_silent = $gl_state($gl::report());
+    $gl_heard = ['steadfast' => ['ok' => time()]];
     $gl_s2 = $gl_state($gl::report());
+    remove_filter('pre_option_bepari_courier_hooks', $gl_h);
+    check($gl_silent['courier_webhook'] === 'warn', 'a courier never heard from is a warning, until its first update');
     check($gl_s2['sandbox'] === 'ok' && $gl_s2['wallet_number_bkash'] === 'ok' && !isset($gl_s2['wallet_api_bkash']) && $gl_s2['sms_key'] === 'ok' && $gl_s2['courier_steadfast'] === 'ok' && $gl_s2['courier_webhook'] === 'ok' && !isset($gl_s2['meta_test']) && !isset($gl_s2['purchase_later']), 'with the keys in, those checks pass');
     $gl_settings = ['sms' => ['enabled' => false], 'gateways' => ['cod' => ['enabled' => false], 'manual_bkash' => ['enabled' => false], 'manual_nagad' => ['enabled' => false], 'sslcommerz' => ['enabled' => false]]];
     $gl_s3 = $gl_state($gl::report());
@@ -2296,23 +2345,38 @@ if (Bepari\Catalog\WcProduct::active()) {
     // One courier that works is enough; the shop's own needs only a name.
     $gl_ship = new Bepari\Shipping\Manager();
     $gl_secrets = ['redx_api_key' => 'k', 'steadfast_api_key' => '', 'steadfast_secret_key' => ''];
-    $gl_settings = ['couriers' => ['steadfast' => ['enabled' => true], 'pathao' => ['enabled' => false], 'redx' => ['enabled' => true, 'store_id' => ''], 'custom' => ['enabled' => true, 'name' => '', 'track_url' => 'https://track.example.com/?c={code}']]];
+    $gl_settings = ['couriers' => ['steadfast' => ['enabled' => true], 'pathao' => ['enabled' => false], 'redx' => ['enabled' => true, 'store_id' => ''], 'custom' => ['enabled' => true, 'list' => []]]];
     $gl_c1 = $gl_state($gl::report());
     check($gl_c1['courier_redx'] === 'fail' && $gl_c1['courier_steadfast'] === 'fail' && $gl_c1['courier_custom'] === 'fail' && $gl_ship->available() === [], 'no courier ready: each one that is on is red, and none is offered');
-    $gl_settings['couriers']['custom']['name'] = 'Sundarban';
+    $gl_own = [Bepari\Shipping\CustomCourier::class, 'clean_setting'];
+    $gl_settings['couriers']['custom'] = $gl_own(['enabled' => true, 'list' => [['name' => 'Sundarban', 'track_url' => 'https://track.example.com/?c={code}'], ['name' => 'AJR'], ['name' => 'ajr'], ['name' => ' ']]], []);
+    [$own_a, $own_b] = array_column($gl_settings['couriers']['custom']['list'], 'id');
     $gl_c2 = $gl_state($gl::report());
-    check($gl_c2['courier_custom'] === 'ok' && !isset($gl_c2['courier_redx']) && !isset($gl_c2['courier_steadfast']) && !isset($gl_c2['courier_webhook']) && $gl_ship->available() === ['custom'], 'with the own courier named, the others are no fault and only it is offered');
+    check($gl_c2['courier_custom'] === 'ok' && !isset($gl_c2['courier_redx']) && !isset($gl_c2['courier_steadfast']) && !isset($gl_c2['courier_webhook']) && $gl_ship->available() === [$own_a, $own_b], 'with own couriers added, the others are no fault and only these are offered, each once');
     global $wpdb;
     $own_now = current_time('mysql');
     $wpdb->insert(Orders::table(), ['order_number' => 'BP-OWN-' . wp_rand(1000, 9999), 'status' => 'confirmed', 'customer_name' => 'Own', 'phone' => '01711000009', 'address' => 'Road 1', 'total' => 500, 'collect_amount' => 500, 'payment_method' => 'cod', 'created_at' => $own_now, 'updated_at' => $own_now]);
     $own_id = (int) $wpdb->insert_id;
-    $own_booked = $gl_ship->book($own_id, 'custom', false, ' SB 123 ');
+    $own_booked = $gl_ship->book($own_id, $own_a, false, ' SB 123 ');
     $own_row = Orders::find($own_id);
-    check(is_array($own_booked) && $own_booked['courierName'] === 'Sundarban' && $own_row['status'] === 'shipped' && $own_row['courier'] === 'custom' && $own_row['tracking_code'] === 'SB 123', 'an order goes out with the own courier and its tracking code');
-    check(Bepari\Notify\Sms::track_link('custom', 'SB 123', '') === 'https://track.example.com/?c=SB%20123', 'the buyer gets the shop\'s tracking link');
+    check(is_array($own_booked) && $own_booked['courierName'] === 'Sundarban' && $own_row['status'] === 'shipped' && $own_row['courier'] === $own_a && $own_row['tracking_code'] === 'SB 123', 'an order goes out with the own courier and its tracking code');
+    check(Bepari\Notify\Sms::track_link($own_a, 'SB 123', '') === 'https://track.example.com/?c=SB%20123', 'the buyer gets the shop\'s tracking link');
     check(str_contains(Bepari\Front\TrackOrder::order($own_row, 'en'), 'Sundarban'), 'the tracking page names the own courier');
-    check(is_wp_error($gl_ship->book($own_id, 'custom')), 'it cannot be sent twice');
+    check(is_wp_error($gl_ship->book($own_id, $own_b)), 'it cannot be sent twice');
     check(Orders::update($own_id, ['status' => 'delivered']) && Orders::find($own_id)['status'] === 'delivered', 'the shop marks it delivered itself');
+    $own_less = $gl_own(['enabled' => true, 'list' => [['id' => $own_b, 'name' => 'AJR Express']]], $gl_settings['couriers']['custom']);
+    $gl_settings['couriers']['custom'] = $own_less;
+    check($gl_ship->available() === [$own_b] && Orders::detail(Orders::find($own_id))['courierName'] === 'Sundarban', 'a removed courier is not offered, but its old orders keep the name');
+    check(array_column($gl_own(['enabled' => true, 'list' => [['name' => 'sundarban']]], $own_less)['list'], 'id')[0] === $own_a, 'added again, it is the same courier');
+    $own_old = $gl_own(null, ['enabled' => true, 'name' => 'Janani', 'track_url' => '']);
+    remove_filter('option_bepari_settings', $gl_s);
+    $own_before = get_option('bepari_settings');
+    update_option('bepari_settings', array_replace((array) $own_before, ['couriers' => ['custom' => ['enabled' => true, 'name' => 'Janani', 'track_url' => '']]]));
+    Bepari\Options::update_settings(['store_name' => 'Own courier check']);
+    check(array_column(Bepari\Shipping\CustomCourier::listed(), 'name') === ['Janani'], 'saving another setting leaves it alone');
+    update_option('bepari_settings', $own_before);
+    add_filter('option_bepari_settings', $gl_s);
+    check($own_old['enabled'] && $own_old['list'][0]['id'] === 'custom' && $own_old['list'][0]['name'] === 'Janani', 'the single courier of 0.6.9 is kept');
     $wpdb->delete(Orders::table(), ['id' => $own_id]);
     $gl_clean = [Bepari\Shipping\CustomCourier::class, 'clean_url'];
     check($gl_clean('javascript:alert(1)') === '' && $gl_clean('shop.example.com/t/{code}') === 'https://shop.example.com/t/{code}' && $gl_clean('') === '', 'a tracking link must be a web address');

@@ -162,7 +162,7 @@ final class TrackOrder {
         $courier_html = '';
         $courier_name = \Bepari\Shipping\Manager::label($courier);
         // The shop's own courier may give no code.
-        if ($code !== '' || $courier === \Bepari\Shipping\CustomCourier::ID) {
+        if ($code !== '' || \Bepari\Shipping\CustomCourier::is_own($courier)) {
             $link = Sms::track_link($courier, $code, (string) $order['phone']);
             $courier_html = '<dl class="bpr-t-dl">'
                 . '<div><dt>' . $say('track_courier') . '</dt><dd>' . esc_html($courier_name) . '</dd></div>'

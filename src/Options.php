@@ -84,8 +84,8 @@ final class Options {
                 'steadfast' => ['enabled' => false],
                 'pathao' => ['enabled' => false, 'store_id' => ''],
                 'redx' => ['enabled' => false, 'store_id' => ''],
-                // The shop's own courier, booked by hand.
-                'custom' => ['enabled' => false, 'name' => '', 'track_url' => ''],
+                // The shop's own couriers, booked by hand. name and track_url: the only one 0.6.9 had.
+                'custom' => ['enabled' => false, 'list' => [], 'name' => '', 'track_url' => ''],
             ],
         ];
     }
@@ -307,7 +307,7 @@ final class Options {
                     'enabled' => !empty($couriers['redx']['enabled']),
                     'store_id' => preg_replace('/\D+/', '', (string) ($couriers['redx']['store_id'] ?? '')) ?? '',
                 ],
-                'custom' => self::custom_courier($couriers['custom'] ?? null, $current['couriers']['custom'] ?? []),
+                'custom' => \Bepari\Shipping\CustomCourier::clean_setting(is_array($input['couriers'] ?? null) ? ($couriers['custom'] ?? null) : null, $current['couriers']['custom'] ?? []),
             ],
         ];
 
@@ -364,16 +364,6 @@ final class Options {
     }
 
     /** @param mixed $input @param mixed $current */
-    private static function custom_courier($input, $current): array {
-        $row = (is_array($input) ? $input : []) + (is_array($current) ? $current : []);
-        return [
-            'enabled' => !empty($row['enabled']),
-            'name' => bepari_clip(sanitize_text_field((string) ($row['name'] ?? '')), 40),
-            'track_url' => \Bepari\Shipping\CustomCourier::clean_url((string) ($row['track_url'] ?? '')),
-        ];
-    }
-
-    /** @param mixed $input @param mixed $current */
     private static function cleanup($input, $current): array {
         $input = is_array($input) ? $input : [];
         $current = is_array($current) ? $current : [];
@@ -417,10 +407,11 @@ final class Options {
             'bkash' => \Bepari\Payments\WalletVerifier::ready('manual_bkash'),
             'nagad' => \Bepari\Payments\WalletVerifier::ready('manual_nagad'),
         ];
-        $settings['webhookUrls'] = [
-            'steadfast' => rest_url('bepari/v1/webhooks/steadfast'),
-            'pathao' => rest_url('bepari/v1/webhooks/pathao'),
-            'redx' => rest_url('bepari/v1/webhooks/redx'),
+        // The keys in it let anyone report a parcel as delivered: only for those who may change settings.
+        $settings['courierHooks'] = Caps::can_settings() ? \Bepari\Shipping\Webhooks::setup() : new \stdClass();
+        $settings['couriers'][\Bepari\Shipping\CustomCourier::ID] = [
+            'enabled' => !empty($settings['couriers'][\Bepari\Shipping\CustomCourier::ID]['enabled']),
+            'list' => \Bepari\Shipping\CustomCourier::listed(),
         ];
         $settings['shipping'] = \Bepari\Shipping\Manager::public_status();
         $settings['onboarding'] = self::onboarding();
@@ -459,7 +450,8 @@ final class Options {
             if (!array_key_exists($key, $stored)) {
                 continue;
             }
-            if (is_array($value) && is_array($stored[$key])) {
+            // An empty default is an open list: take what is stored whole.
+            if (is_array($value) && $value !== [] && is_array($stored[$key])) {
                 $defaults[$key] = self::merge_settings($value, $stored[$key]);
             } else {
                 $defaults[$key] = $stored[$key];

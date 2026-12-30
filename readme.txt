@@ -3,7 +3,7 @@ Contributors: bepari
 Requires at least: 6.6
 Requires PHP: 8.1
 Tested up to: 7.1
-Stable tag: 0.6.9
+Stable tag: 0.6.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -148,6 +148,11 @@ BulkSMSBD for SMS; Steadfast, Pathao and RedX for parcels. Each needs your own a
 Landing pages load only Bepari's own scripts. Add that plugin's shortcode with a Shortcode section, which keeps every script on that page, or turn off Settings > Advanced > "Fast landing pages".
 
 == Changelog ==
+
+= 0.6.10 =
+* Your own couriers can be several (Sundarban, AJR and so on); choose one for each order.
+* Fix: parcel updates from Steadfast, Pathao and RedX now get in. Each courier proves itself in its own way, with its own key. The address and key to paste are under Payments & couriers > Set up, with the time of the last update.
+* Any shipped order can be marked delivered or returned by hand.
 
 = 0.6.9 =
 * New: your own courier. Add its name (and a tracking link) in Payments & couriers, then ship orders with it and mark them delivered or returned yourself. No API key needed.
